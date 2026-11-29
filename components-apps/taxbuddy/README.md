@@ -192,6 +192,11 @@ Digest auto-bump: taxbuddy's `release.yml` regex replaces **all**
 `taxbuddy-app.yaml`, so this controller and the bmf-watcher CronJob move to
 each new digest together — no separate regex/manifest wiring was needed.
 
+## Browser auth (taxbuddy ADR-0036)
+
+- web-ui (`taxbuddy.apps.altus.janz.digital`): HTTP Basic, any user name, password `TAXBUDDY_WEB_TOKEN`; `/healthz` stays open, and without the token the service answers 503.
+- knowledge-service (`taxbuddy-knowledge.apps.altus.janz.digital`, the pack links in `[STEUERPAKET]`/`[CHECKLISTE]` cards): the same Basic password, any user name; `/healthz` open, 503 without the token.
+
 ## Backup (Doppler `homelab`/`home` via ESO)
 
 - `backup/database/`: `templates/psql-backup` + `templates/volsync/rest`
@@ -214,5 +219,6 @@ each new digest together — no separate regex/manifest wiring was needed.
 | `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET` | ingestion-api `INGESTBUDDY_INTAKE_SECRET` for `POST /intake/ingestbuddy` (taxbuddy#109); shared with ingestbuddy's `TAXBUDDY_WEBHOOK_SECRET` |
 | `TAXBUDDY_LITELLM_BASE_URL` / `TAXBUDDY_DOCPIPELINE_LITELLM_KEY` / `TAXBUDDY_LLMCLIENT_LITELLM_KEY` | LLM proxy |
 | `TAXBUDDY_DOCLING_SERVE_API_KEY` | docling-serve |
+| `TAXBUDDY_WEB_TOKEN` | Basic password (any user name) for web-ui and knowledge-service (taxbuddy ADR-0036) |
 | `ACTUAL_BUDGET_PASSWORD` | Actual server password, file-mounted for the sync worker |
 | `ACTUAL_BUDGET_SYNC_ID` | Actual budget sync ID (matches the live budget; `TAXBUDDY_ACTUAL_SYNC_ID` is stale) |

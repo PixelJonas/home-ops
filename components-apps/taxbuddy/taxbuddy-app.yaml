@@ -520,6 +520,14 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: PAPERLESS_TOKEN
+                  # taxbuddy ADR-0036: Basic password (any user name) for
+                  # every path but /healthz; images from taxbuddy#303 on
+                  # answer 503 without it. Older images ignore it.
+                  TAXBUDDY_WEB_TOKEN:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-credentials
+                        key: TAXBUDDY_WEB_TOKEN
                 probes:
                   liveness:
                     enabled: true
@@ -630,6 +638,14 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-db-connection
                         key: uri
+                  # taxbuddy ADR-0036: same Basic password as
+                  # knowledge-service; images from taxbuddy#303 on answer 503
+                  # without it. Older images ignore it.
+                  TAXBUDDY_WEB_TOKEN:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-credentials
+                        key: TAXBUDDY_WEB_TOKEN
                 probes:
                   liveness:
                     enabled: true
