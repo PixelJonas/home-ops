@@ -34,6 +34,8 @@ visible to every user; objects that have an owner are visible to the group
 only when it holds an explicit view grant.
 The knowhere document reader `friday` (infra-ops #353) reuses the same
 token, so any change to this group's rights applies to both.
+taxbuddy's lookup-mcp reads as its own user `taxbuddy-lookup`, also a member
+of `mcp-readers` (taxbuddy#226, ADR-0024), so the same rights apply to it too.
 
 The workflow `mcp:grant view to mcp-readers`
 (`workflows/mcp-view-group.workflow.json`, applied by the
@@ -49,6 +51,8 @@ document (consume folder, API upload, mail fetch, web UI).
   its API token lives in Doppler (`homelab/home` `PAPERLESS_MCP_API_TOKEN`).
   Recreate it by hand as a non-staff, non-superuser member of `mcp-readers`
   with no direct permissions, mint a token, and update that Doppler key.
+  The same holds for `taxbuddy-lookup`, whose token is
+  `TAXBUDDY_LOOKUP_PAPERLESS_TOKEN`.
 - Existing documents, tags and correspondents were bulk-granted once on
   2026-10-13 (`set_permissions`, `merge: true`).
 - **Gap:** tags, correspondents, document types and storage paths created

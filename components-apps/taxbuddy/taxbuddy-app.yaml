@@ -573,11 +573,14 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: PAPERLESS_URL
+                  # View-only Paperless user taxbuddy-lookup (group
+                  # mcp-readers; taxbuddy#226, ADR-0024), not the writer
+                  # token the other controllers use.
                   PAPERLESS_TOKEN:
                     valueFrom:
                       secretKeyRef:
                         name: taxbuddy-credentials
-                        key: PAPERLESS_TOKEN
+                        key: LOOKUP_PAPERLESS_TOKEN
                   QDRANT_URL: http://qdrant-app.qdrant.svc:6333
                   QDRANT_COLLECTION: ingestbuddy_documents
                   QDRANT_API_KEY:
