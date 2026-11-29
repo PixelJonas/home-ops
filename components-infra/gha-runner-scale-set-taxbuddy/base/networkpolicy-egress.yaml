@@ -1,4 +1,6 @@
-# Egress lockdown for the taxbuddy canary runner pods only (SEC-13). The
+# Egress lockdown for the taxbuddy runner pods only (SEC-13, taxbuddy #245
+# item 4.7). Proven on a canary scale set on 2026-11-29 (taxbuddy CI run
+# 46267852522: all 22 jobs green, every private target blocked). The
 # selector matches the label ARC puts on every EphemeralRunner pod; the
 # listener runs in actions-runner-system, and the other scale sets in this
 # shared namespace keep their unrestricted network.
@@ -20,12 +22,12 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: arc-runner-set-taxbuddy-canary-egress
+  name: arc-runner-set-taxbuddy-egress
   namespace: arc-runners
 spec:
   podSelector:
     matchLabels:
-      actions.github.com/scale-set-name: arc-runner-set-taxbuddy-canary
+      actions.github.com/scale-set-name: arc-runner-set-taxbuddy
   policyTypes:
     - Ingress
     - Egress
