@@ -1,0 +1,27 @@
+# Valkey password (taxbuddy ADR-0035). `password` feeds Valkey's
+# requirepass and its probes' REDISCLI_AUTH; `url` is every client's
+# QUEUE_URL. The `default:` user form also authenticates against a Valkey
+# without a password, so the clients and the server can switch together.
+# The Doppler value is hex: no URL encoding needed.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: taxbuddy-valkey
+  namespace: taxbuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: taxbuddy-valkey
+    template:
+      engineVersion: v2
+      data:
+        password: "{{ .password }}"
+        url: "redis://default:{{ .password }}@taxbuddy-app-valkey:6379/0"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: TAXBUDDY_VALKEY_PASSWORD

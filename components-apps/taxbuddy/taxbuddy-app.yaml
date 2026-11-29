@@ -35,7 +35,13 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-db-connection
                         key: uri
-                  QUEUE_URL: redis://taxbuddy-app-valkey:6379/0
+                  # redis://default:<password>@taxbuddy-app-valkey:6379/0
+                  # (external-taxbuddy-valkey.yaml, taxbuddy ADR-0035).
+                  QUEUE_URL:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-valkey
+                        key: url
                   POLL_INTERVAL: 15m
                   PAPERLESS_URL:
                     valueFrom:
@@ -102,7 +108,13 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-db-connection
                         key: uri
-                  QUEUE_URL: redis://taxbuddy-app-valkey:6379/0
+                  # Password-bearing (taxbuddy ADR-0035); the worker CMD
+                  # hands it to rq as RQ_REDIS_URL, never as --url.
+                  QUEUE_URL:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-valkey
+                        key: url
                   PAPERLESS_URL:
                     valueFrom:
                       secretKeyRef:
@@ -186,7 +198,12 @@ spec:
                   TZ: Europe/Berlin
                   AGENT_RUNTIME: hermes
                   OWNER_PROFILE_PATH: /data/owner-profile/owner.md
-                  QUEUE_URL: redis://taxbuddy-app-valkey:6379/0
+                  # Password-bearing (taxbuddy ADR-0035).
+                  QUEUE_URL:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-valkey
+                        key: url
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
@@ -657,10 +674,36 @@ spec:
                   repository: valkey/valkey
                   tag: 9.1.3
                   pullPolicy: IfNotPresent
+                # taxbuddy ADR-0035: Valkey requires a password.
+                env:
+                  VALKEY_PASSWORD:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-valkey
+                        key: password
+                  # valkey-cli reads this, so the probes need no -a flag.
+                  REDISCLI_AUTH:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-valkey
+                        key: password
+                # requirepass arrives as a config line on stdin, never on a
+                # command line (ADR-0035): the image's PID 1 is tini, which
+                # keeps its argv for the pod's lifetime, so a
+                # `--requirepass $(VALKEY_PASSWORD)` arg would sit in
+                # /proc/1/cmdline. `exec` keeps valkey-server tini's direct
+                # child (SIGTERM still flushes the AOF), and
+                # docker-entrypoint.sh still drops root to uid 999, the owner
+                # of /data.
                 args:
-                  - valkey-server
-                  - --appendonly
-                  - "yes"
+                  - sh
+                  - -c
+                  - |
+                    exec docker-entrypoint.sh valkey-server - --appendonly yes <<EOF
+                    requirepass "$VALKEY_PASSWORD"
+                    EOF
+                # valkey-cli exits 0 on a NOAUTH error reply, so the probes
+                # match PONG instead of trusting its exit code.
                 probes:
                   liveness:
                     enabled: true
@@ -668,8 +711,9 @@ spec:
                     spec:
                       exec:
                         command:
-                          - valkey-cli
-                          - ping
+                          - sh
+                          - -c
+                          - valkey-cli ping | grep -q PONG
                       initialDelaySeconds: 10
                       periodSeconds: 10
                   readiness:
@@ -678,8 +722,9 @@ spec:
                     spec:
                       exec:
                         command:
-                          - valkey-cli
-                          - ping
+                          - sh
+                          - -c
+                          - valkey-cli ping | grep -q PONG
                       initialDelaySeconds: 5
                       periodSeconds: 5
 
