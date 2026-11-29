@@ -771,7 +771,7 @@ spec:
               matching-engine:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/matching_engine
-                  digest: "sha256:cd1d32a4bc40951746667645b69b80a72452ab71bbbd5e7f58c21579ead2fecb"
+                  digest: "sha256:d93eff7464b6791ad9e6e5b9509ed0396792c603369b30fb15dd1bffd3d15f9f"
                   pullPolicy: IfNotPresent
                 command: ["python", "-m", "matching_engine.main", "--once"]
                 env:
