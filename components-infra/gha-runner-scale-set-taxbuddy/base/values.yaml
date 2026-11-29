@@ -6,7 +6,9 @@ minRunners: 0
 # 12-23 parallel runners stalled etcd for seconds and hit DiskPressure on
 # 2026-11-10. Caps total 16 across the five scale sets (infra-ops
 # docs/agents/sakaar-runner-disk-io-2026-11-10.md).
-maxRunners: 4
+# Temporarily 2 (normally 4): arc-runner-set-taxbuddy-canary holds the other
+# 2 while the egress canary runs; restore 4 when the canary is removed.
+maxRunners: 2
 controllerServiceAccount:
   namespace: actions-runner-system
   name: arc-gha-rs-controller

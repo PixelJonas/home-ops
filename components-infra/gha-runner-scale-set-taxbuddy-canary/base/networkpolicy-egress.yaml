@@ -1,0 +1,64 @@
+# Egress lockdown for the taxbuddy canary runner pods only (SEC-13). The
+# selector matches the label ARC puts on every EphemeralRunner pod; the
+# listener runs in actions-runner-system, and the other scale sets in this
+# shared namespace keep their unrestricted network.
+#
+# No inbound at all: nothing connects to a runner (no probes, no metrics,
+# no container hooks). Outbound: cluster DNS, and HTTP/HTTPS to the
+# internet. A runner needs nothing in-cluster: it gets its JIT config from
+# the controller through the pod spec and then talks only to GitHub;
+# containerMode is empty, so no Kubernetes API calls either. podman
+# containers with --network=host share the pod's netns and the default
+# netavark bridge NATs through the pod IP, so job containers are limited
+# too; loopback (the CI Postgres on 127.0.0.1) is never filtered.
+#
+# The internet rule excludes RFC 1918, CGNAT (100.64.0.0/10) and
+# link-local. That covers the cluster network (10.128.0.0/14), the Service
+# network (172.30.0.0/16, policies see the backend after DNAT anyway),
+# OVN's join/transit/masquerade subnets, the API server on the node
+# (192.168.122.10:6443) and the home LAN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arc-runner-set-taxbuddy-canary-egress
+  namespace: arc-runners
+spec:
+  podSelector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-runner-set-taxbuddy-canary
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+          podSelector:
+            matchLabels:
+              dns.operator.openshift.io/daemonset-dns: default
+      # Policies see the pod port after DNAT: CoreDNS listens on 5353
+      # behind the dns-default Service's 53.
+      ports:
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
