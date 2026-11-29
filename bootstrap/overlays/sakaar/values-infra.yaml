@@ -120,6 +120,17 @@ applications:
     source:
       path: components-infra/gha-runner-scale-set-taxbuddy/base
 
+  # TEMPORARY: taxbuddy egress canary (#245 item 4.7). Removing this entry
+  # orphans the Application (cluster-config-manager doesn't prune): a one-off
+  # prune sync of the wrapper is part of the cleanup.
+  gha-runner-scale-set-taxbuddy-canary:
+    annotations:
+      argocd.argoproj.io/sync-wave: "3"
+    destination:
+      namespace: arc-runners
+    source:
+      path: components-infra/gha-runner-scale-set-taxbuddy-canary/base
+
   gha-runner-scale-set-recordbuddy:
     annotations:
       argocd.argoproj.io/sync-wave: "3"
