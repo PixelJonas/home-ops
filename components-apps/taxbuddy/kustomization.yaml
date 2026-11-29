@@ -12,6 +12,7 @@ resources:
   - external-taxbuddy-db.yaml
   - external-taxbuddy-db-connection.yaml
   - external-taxbuddy-ghcr-pull.yaml
+  - external-taxbuddy-valkey.yaml
   - migration-sa.yaml
   - migration-job.yaml
   - postgresql-database.yaml
