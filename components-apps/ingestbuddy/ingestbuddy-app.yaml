@@ -26,7 +26,7 @@ spec:
               api:
                 image:
                   repository: ghcr.io/pixeljonas/ingestbuddy/pipeline_api
-                  digest: "sha256:cc4b19ce4fa7e715f0d52e25f33d5305b70b769006fb92bb151af8bdd8b05714"
+                  digest: "sha256:55658632447f4299265b570ae5f02c8458e68687074f364413aa1cab4d6c7abf"
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
