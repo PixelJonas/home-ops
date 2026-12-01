@@ -53,11 +53,6 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: PAPERLESS_TOKEN
-                  PAPERLESS_WEBHOOK_SECRET:
-                    valueFrom:
-                      secretKeyRef:
-                        name: taxbuddy-credentials
-                        key: PAPERLESS_WEBHOOK_SECRET
                   INGESTBUDDY_INTAKE_SECRET:
                     valueFrom:
                       secretKeyRef:
@@ -125,12 +120,6 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: PAPERLESS_TOKEN
-                  DOCLING_URL: http://docling-serve-app.docling-serve.svc.cluster.local:5001
-                  DOCLING_SERVE_API_KEY:
-                    valueFrom:
-                      secretKeyRef:
-                        name: taxbuddy-credentials
-                        key: DOCLING_SERVE_API_KEY
                   LITELLM_BASE_URL:
                     valueFrom:
                       secretKeyRef:
@@ -155,7 +144,7 @@ spec:
                       initialDelaySeconds: 15
                       periodSeconds: 15
                       # taxbuddy#129: process_document jobs now legitimately
-                      # run up to 15min (large docling OCR). Under node memory
+                      # run up to 15min (large extractions). Under node memory
                       # pressure the exec probe (cold python start + valkey
                       # ping) timed out 3x and kubelet SIGKILLed the worker
                       # mid-job twice in one afternoon — an abandoned-job
