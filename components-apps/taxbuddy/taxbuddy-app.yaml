@@ -26,7 +26,7 @@ spec:
               ingestion-api:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/ingestion_api
-                  digest: "sha256:553cdbcefe376d9a8aa5c64ff8a5ecf7ca9e43217660f0e2c3c6605bafcc0f28"   # PLACEHOLDER — Task 3 / release.yml updates this once real images exist
+                  digest: "sha256:3d09360968a20c0b8b872fddf08c99e4a0f92b39ebffc6496371ead1f5c95e23"   # PLACEHOLDER — Task 3 / release.yml updates this once real images exist
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
