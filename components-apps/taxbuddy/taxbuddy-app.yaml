@@ -574,7 +574,7 @@ spec:
               lookup-mcp:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/lookup_mcp
-                  digest: "sha256:e114acccc912166ce9af50b73ff73e83704019c37a29245723cd186bec80c6cc"   # taxbuddy@b76951c (release run 36858356279); release.yml bumps on subsequent main builds
+                  digest: "sha256:26a68bc35c4d8b50cf70b98e16453ff607156ac817ac7d75dce2b703df80a781"   # taxbuddy@b76951c (release run 36858356279); release.yml bumps on subsequent main builds
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
