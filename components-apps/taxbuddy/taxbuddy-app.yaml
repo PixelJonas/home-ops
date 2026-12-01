@@ -99,7 +99,7 @@ spec:
               doc-pipeline:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/doc_pipeline
-                  digest: "sha256:33a40e67bcd22710916ed168c8d88f2139d3398dc760f91f4d47f36615e82a1e"   # PLACEHOLDER — Task 3 / release.yml updates this once real images exist
+                  digest: "sha256:79203c297daaa57fc6192f510631f7b7903a51877d694eb73f2b10033f106a02"   # PLACEHOLDER — Task 3 / release.yml updates this once real images exist
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
