@@ -1,0 +1,97 @@
+# Compare the restored assets with the live capture manifest
+# (verify-assets.sh, asset-manifest.sh).
+#
+# NON-EXECUTING AS COMMITTED: suspend: true creates no pod, and the script
+# refuses while ConfigMap penpot-assets-verify-t5adfedec holds its sentinels.
+# Resume only after the assets RD reported Successful for the drill's token
+# and is paused again, the ConfigMap carries the capture manifest, and before
+# any scratch Penpot pod mounts penpot-restore-assets (README.md step R4).
+#
+# restricted-v2 pinned, dedicated ServiceAccount without a token, no fixed
+# UID/GID/fsGroup. The PVC volume is readOnly, so the kubelet applies no
+# fsGroup to it (no group chown/chmod of the files being compared).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: penpot-assets-verify-t5adfedec
+  namespace: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "350"
+spec:
+  suspend: true
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: penpot-assets-verify
+      annotations:
+        openshift.io/required-scc: restricted-v2
+    spec:
+      serviceAccountName: penpot-assets-verify
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify
+          image: registry.access.redhat.com/ubi9/ubi:9.9-1795197514@sha256:6636b79fba9e5044360366f189333c30b5ce528efd92c40c68b074592b971fcd
+          command: ["/bin/bash", "/scripts/verify-assets.sh"]
+          env:
+            # mktemp in asset-manifest.sh; the root filesystem is read-only.
+            - name: TMPDIR
+              value: /work
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: assets
+              mountPath: /assets
+              readOnly: true
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: assets
+          persistentVolumeClaim:
+            claimName: penpot-restore-assets
+            readOnly: true
+        - name: scripts
+          configMap:
+            name: penpot-assets-verify-t5adfedec
+            items:
+              - key: verify-assets.sh
+                path: verify-assets.sh
+              - key: asset-manifest.sh
+                path: asset-manifest.sh
+        - name: config
+          configMap:
+            name: penpot-assets-verify-t5adfedec
+            items:
+              - key: RECOVERY_SET_ID
+                path: RECOVERY_SET_ID
+              - key: EXPECTED_ENTRY_COUNT
+                path: EXPECTED_ENTRY_COUNT
+              - key: EXPECTED_MANIFEST_SHA256
+                path: EXPECTED_MANIFEST_SHA256
+              - key: manifest.tsv
+                path: manifest.tsv
+        - name: work
+          emptyDir:
+            sizeLimit: 256Mi

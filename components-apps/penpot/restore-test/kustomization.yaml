@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Penpot restore drill (kanban t_5adfedec, plan section 4.2 / PR C).
+# Temporary: PR D reverts this directory and its line in ../kustomization.yaml.
+# Rendered by the mid-tier Application `penpot` only (no entry in
+# values-apps.yaml), so it adds exactly one Application: the scratch chart
+# leaf penpot-restore-app. Everything else lives in the scratch namespace
+# penpot-restore (scratch/ pins it with a namespace transformer); nothing here
+# touches the live namespace penpot. Procedure: README.md.
+#
+# Sync waves 300-350 are all above every live penpot object (max 200), so a
+# scratch object that never turns Healthy (the WaitForFirstConsumer assets
+# PVC, the suspended verify Jobs) can't hold back a live object in the same
+# mid-tier sync.
+resources:
+  - scratch
+  - penpot-restore-app.yaml

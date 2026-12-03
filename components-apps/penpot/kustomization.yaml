@@ -18,3 +18,6 @@ resources:
   - backup
   # Ingress only, like ingestbuddy/taxbuddy: no egress rules.
   - networkpolicy.yaml
+  # Temporary restore drill (plan PR C): namespace penpot-restore plus one
+  # leaf Application penpot-restore-app. PR D removes this line.
+  - restore-test

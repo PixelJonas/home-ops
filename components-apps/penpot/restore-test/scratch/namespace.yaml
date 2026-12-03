@@ -1,0 +1,15 @@
+# Scratch namespace of the Penpot restore drill (../README.md). Holds a
+# duplicate of the pilot's data (designs, users, assets) only while the drill
+# runs; PR D removes it, and the restored copy with it.
+# No volsync.backube/privileged-movers: the restore movers run unprivileged
+# under restricted-v2 with this namespace's UID/fsGroup, the same identity the
+# scratch Penpot pods get (see job-assets-verify.yaml for how ownership is
+# compared against the live capture).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "300"
+  labels:
+    app.kubernetes.io/part-of: penpot-restore-drill
