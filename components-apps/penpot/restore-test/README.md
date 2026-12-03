@@ -78,8 +78,10 @@ used below:
 | `<SYNC_POLICY_PENPOT>`, `<SYNC_POLICY_RESTORE_APP>` | saved `spec.syncPolicy` JSON | step R1 |
 
 **Asset manifest format.** Both sides use the same file,
-[`scratch/asset-manifest.sh`](scratch/asset-manifest.sh) (format v1). The live
-capture Job `penpot-asset-manifest-t5adfedec` must run exactly that file:
+[`scratch/asset-manifest.sh`](scratch/asset-manifest.sh) (format v1). The
+approved live capture used the identical `find` invocation embedded in that
+file, producing 76 regular-file entries and no directory entries. For a fresh
+capture, run exactly that file:
 same pinned UBI image as the verify Jobs, `command: ["/bin/bash", "-c"]`,
 `args: [<file content>, "asset-manifest.sh", "/assets"]` (inject with
 `SCRIPT="$(cat scratch/asset-manifest.sh)" yq '.spec.template.spec.containers[0].args = [strenv(SCRIPT), "asset-manifest.sh", "/assets"]'`),
