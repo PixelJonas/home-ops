@@ -1,0 +1,26 @@
+# Valkey password. `password` feeds Valkey's requirepass and its probes'
+# REDISCLI_AUTH (valkey.yaml); `uri` is Penpot's PENPOT_REDIS_URI (chart
+# config.redis.secretKeys.redisUriKey). The Doppler value is URL-safe, so
+# the templated URI needs no escaping. Database 0 matches config.redis.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: external-penpot-valkey
+  namespace: penpot
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: penpot-valkey-secret
+    template:
+      engineVersion: v2
+      data:
+        password: "{{ .password }}"
+        uri: "redis://default:{{ .password }}@penpot-valkey:6379/0"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: PENPOT_REDIS_PASSWORD

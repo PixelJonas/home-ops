@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Local restic-rest-server only, no B2 (Penpot pilot plan, kanban t_5adfedec):
+# the NAS tailsafe copy is the off-site leg. Valkey is not backed up.
+resources:
+  - ./database
+  - ./assets

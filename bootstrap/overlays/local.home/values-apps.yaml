@@ -27,6 +27,7 @@ projects:
       - https://bjw-s-labs.github.io/helm-charts
       - https://nextcloud.github.io/helm/
       - https://dl.gitea.com/charts
+      - https://helm.penpot.app
     destinations: |
       - namespace: '*'
         server: https://kubernetes.default.svc
@@ -136,3 +137,8 @@ applications:
       argocd.argoproj.io/sync-wave: "300"
     source:
       path: components-apps/influxdb3
+  penpot:
+    annotations:
+      argocd.argoproj.io/sync-wave: "300"
+    source:
+      path: components-apps/penpot
