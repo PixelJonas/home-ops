@@ -63,6 +63,10 @@ spec:
                   - paperless
                   - paperless-mcp
                   - penpot
+                  # Scratch namespace of the Penpot restore drill
+                  # (components-apps/penpot/restore-test): its restore
+                  # movers read the penpot repos. Removed again in PR D.
+                  - penpot-restore
                   - qdrant
                   - resilio-sync
                   - taxbuddy

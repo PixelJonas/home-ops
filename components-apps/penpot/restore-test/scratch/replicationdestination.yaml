@@ -1,0 +1,47 @@
+# The two restores of one recovery set (shape: templates/replicationdestination.yaml,
+# volsync-restore.md section 2), copyMethod Direct into the PVCs of pvc.yaml,
+# from the live pilot's local rest-server repositories (no B2).
+#
+# Committed SAFE: spec.paused true, plus SENTINEL trigger token and
+# restoreAsOf. Applied from git, VolSync starts no mover at all; even if
+# unpaused unchanged, restic finds no snapshot before 1970 and restores
+# nothing. The drill (README.md step R2) live-patches restoreAsOf to the
+# recorded capture time, a unique manual token and paused false, waits for
+# lastManualSync == token + Successful, then sets paused true again BEFORE
+# anything mounts the PVC. Never trigger: {} (continuous sync), never remove
+# trigger.manual. Git keeps paused: true, so a later self-heal re-pauses.
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationDestination
+metadata:
+  name: database-restore-once-t5adfedec
+  namespace: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "350"
+spec:
+  paused: true
+  trigger:
+    manual: drill-sentinel-unset
+  restic:
+    repository: restic-config-database
+    destinationPVC: database-restore-dump
+    copyMethod: Direct
+    cacheStorageClassName: lvms-vg1
+    restoreAsOf: "1970-01-01T00:00:00Z"
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationDestination
+metadata:
+  name: assets-restore-once-t5adfedec
+  namespace: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "350"
+spec:
+  paused: true
+  trigger:
+    manual: drill-sentinel-unset
+  restic:
+    repository: restic-config-assets
+    destinationPVC: penpot-restore-assets
+    copyMethod: Direct
+    cacheStorageClassName: lvms-vg1
+    restoreAsOf: "1970-01-01T00:00:00Z"

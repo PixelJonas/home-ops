@@ -1,0 +1,43 @@
+# Restore destinations (volsync-restore.md section 1 step 5): same class,
+# mode, access mode and size as their live sources, no dataSource/dataSourceRef.
+#
+# database-restore-dump mirrors database-syno-db-backup-capacity-20gi
+# (../../backup/database/pvc-capacity-20gi.yaml); synology-iscsi-storage binds
+# immediately.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: database-restore-dump
+  namespace: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "330"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: synology-iscsi-storage
+  resources:
+    requests:
+      storage: 20Gi
+---
+# penpot-restore-assets mirrors the chart's penpot-app-data-assets
+# (persistence.assets in ../../penpot-app.yaml) and is the scratch chart's
+# persistence.assets.existingClaim (../penpot-restore-app.yaml), so the
+# scratch Penpot reads exactly the restored files. lvms-vg1 is
+# WaitForFirstConsumer: it stays Pending (Argo CD health Progressing) until
+# the assets restore mover binds it, hence the last sync wave.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: penpot-restore-assets
+  namespace: penpot-restore
+  annotations:
+    argocd.argoproj.io/sync-wave: "350"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: lvms-vg1
+  resources:
+    requests:
+      storage: 20Gi
