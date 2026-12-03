@@ -10,12 +10,11 @@
 #   fsGroup 1001 even when adapting. The frontend container's runAsUser/
 #   runAsGroup/runAsNonRoot are nulled so the Helm test pod is admitted too.
 #   Result: no fixed UID/GID/fsGroup anywhere; restricted-v2 assigns them.
-# - Flags: bootstrap set (registration, MCP and access tokens on for the guided
-#   setup). Onboarding modals are disabled: the survey stays local without
-#   telemetry, and the optional newsletter sends the subscriber email and
-#   Penpot version upstream even when general telemetry is off. The final
-#   release switches to `disable-registration enable-login-with-password
-#   enable-smtp disable-onboarding` (plan PR D).
+# - Flags: registration, MCP and access-token issuance are disabled after the
+#   bootstrap and restore drill. Password login and SMTP stay enabled for the
+#   invited users. Onboarding modals are disabled: the survey stays local
+#   without telemetry, and the optional newsletter sends the subscriber email
+#   and Penpot version upstream even when general telemetry is off.
 # - route.enabled: false. Exposure is the cloudflared tunnel to Service
 #   penpot-app:8080 only (infra-ops), see networkpolicy.yaml.
 # - persistence.assets creates PVC penpot-app-data-assets, the sourcePVC of
@@ -43,7 +42,7 @@ spec:
               adaptSecurityContext: force
         config:
           publicUri: https://penpot.janz.digital
-          flags: enable-registration enable-login-with-password enable-smtp enable-mcp enable-access-tokens disable-onboarding
+          flags: disable-registration enable-login-with-password enable-smtp disable-mcp disable-access-tokens disable-onboarding
           telemetryEnabled: false
           existingSecret: penpot-secrets
           secretKeys:
