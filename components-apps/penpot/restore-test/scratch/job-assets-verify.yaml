@@ -33,6 +33,10 @@ spec:
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
+        # Avoid recursive kubelet chmod/chown on verification. The CSI root
+        # already has the SCC-allocated GID, so OnRootMismatch preserves the
+        # restored snapshot modes instead of adding group-write bits.
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:

@@ -192,8 +192,11 @@ oc logs <ASSETS_VERIFY_POD> -n $NS > <evidence>/assets-verify.log
 Required: `RESULT PASS`, i.e. identical path/type/mode/size/sha256 sets, a
 bijective `OWNER_MAP` (the scratch namespace has its own UID range, so the
 live `uid:gid` maps to the scratch one; recorded as evidence), `UNREADABLE 0`,
-and `SCRIPT_SHA256 manifest=` equal to `<MANIFEST_SCRIPT_SHA256>`. SELinux MCS
-labels are per namespace and not compared. Save logs promptly: the
+matching `MANIFEST_SHA256` and a restricted-v2 pod. The Job uses
+`fsGroupChangePolicy: OnRootMismatch` so kubelet does not recursively add
+group-write bits while mounting the restored PVC and create a false mode diff.
+The recorded `SCRIPT_SHA256 manifest=` must equal `<MANIFEST_SCRIPT_SHA256>`.
+SELinux MCS labels are per namespace and not compared. Save logs promptly: the
 completed-pod cleaner deletes Succeeded pods daily at 11:00 UTC.
 
 ### R5. Replay PostgreSQL into penpot-restore-db
