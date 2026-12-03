@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # No volsync.backube/privileged-movers: every Penpot workload runs under
+    # restricted-v2 with the namespace UID/fsGroup, so the unprivileged
+    # assets-backup mover gets the same IDs and reads the files as they are
+    # (same as gitea/packages-backup).
+  name: penpot

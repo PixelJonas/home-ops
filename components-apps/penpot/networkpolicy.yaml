@@ -1,0 +1,32 @@
+# Ingress to the Penpot frontend (Service penpot-app:8080) only from the
+# cloudflared tunnel pod and from pods in this namespace (the exporter and
+# admin console call it as PENPOT_INTERNAL_URI). No Route exists, so the
+# OpenShift router needs no rule. Egress stays open (see kustomization.yaml).
+# Kubelet probes come from the node's management port, which OVN-Kubernetes
+# always allows.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: penpot-frontend-ingress
+  namespace: penpot
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: penpot-app
+      app.kubernetes.io/name: penpot-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Every pod in this namespace.
+        - podSelector: {}
+        # components-infra/cloudflared (k8s tunnel, penpot.janz.digital).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflared
+          podSelector:
+            matchLabels:
+              app: cloudflared
+      ports:
+        - protocol: TCP
+          port: 8080

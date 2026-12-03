@@ -98,6 +98,15 @@
       ],
     },
     {
+      description: "Penpot chart (components-apps/penpot/penpot-app.yaml, https://helm.penpot.app): the chart version pins every Penpot image, and the backend runs database migrations at startup that old images can't run against. No automerge: every bump is a reviewed PR (Penpot pilot plan, kanban t_5adfedec).",
+      matchDatasources: ["helm"],
+      matchPackageNames: ["penpot"],
+      automerge: false,
+      prBodyNotes: [
+        "**Penpot migrates its database at startup. Before merging:** read the Penpot and chart release notes, take a fresh validated dump (`database-psql-backup`) and restic snapshots of `penpot/database-backup` and `penpot/assets-backup` (note the IDs), and keep native `.penpot` exports. Rollback after a migration means restoring the pre-upgrade DB + assets pair, not reverting the pin.",
+      ],
+    },
+    {
       description: "Own images: bumped by each project's release workflow (digest-only refs) or deployed from :latest / sha-<commit> tags that Renovate can't order. Lookups only produce dashboard warnings.",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/pixeljonas/**"],

@@ -62,6 +62,7 @@ spec:
                   - nextcloud
                   - paperless
                   - paperless-mcp
+                  - penpot
                   - qdrant
                   - resilio-sync
                   - taxbuddy

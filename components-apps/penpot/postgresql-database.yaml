@@ -1,0 +1,42 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: penpot-db
+  namespace: penpot
+  annotations:
+    argocd.argoproj.io/sync-wave: "100"
+spec:
+  # Single instance: two-editor pilot, not HA. Image chosen by the operator.
+  instances: 1
+  enablePDB: false
+  bootstrap:
+    initdb:
+      database: penpot
+      owner: penpot
+      secret:
+        name: penpot-db-app-secret
+  storage:
+    # Penpot's guidance is an elastic 50-100 GB database for up to ten
+    # editors; config.fileDataBackend=legacy-db keeps file data in here.
+    # lvms-vg1 supports online expansion.
+    size: 50Gi
+    storageClass: lvms-vg1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+  # Same probe tolerance as ingestbuddy-db: transient node contention on
+  # Altus must not trip the liveness probe and restart postgres.
+  probes:
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5
