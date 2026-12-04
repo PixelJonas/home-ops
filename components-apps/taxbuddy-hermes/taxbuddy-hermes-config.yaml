@@ -371,6 +371,11 @@ data:
       one, `locality` is the town from OpenStreetMap reverse geocoding (point
       rounded to ~100 m; district in big cities, country code outside Germany;
       null until looked up), else only `lat`/`lon` are known.
+    - Trip `wake_stamp_hint`: set only on a kept Lückenfahrt (`source: odometer_gap`,
+      no driver), else null. Its km are probably the start of the drive
+      `next_trip_key`: its closing reading `reading_km` came with the car's wake-up
+      and lies at most 1 km above `limit_km` (`ref_km` − `gps_km`, the most the car
+      can have shown at departure). When the gap comes up, say the two likely are one trip.
     - `deductible`: Werbungskosten from the cost per km, after reimbursement.
       `est_tax_benefit_max` is an upper bound only. `km_since`: km before this date
       aren't covered by any trip, so the year's cost per km reads too high.
