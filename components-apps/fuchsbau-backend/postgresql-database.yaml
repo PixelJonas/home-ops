@@ -1,0 +1,30 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: fuchsbau-backend-db
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "100"
+spec:
+  instances: 1
+  enablePDB: false
+  bootstrap:
+    initdb:
+      database: fuchsbau_backend
+      owner: fuchsbau_backend
+      secret:
+        name: fuchsbau-backend-db-app-secret
+  storage:
+    size: 2Gi
+    storageClass: lvms-vg1
+  # Loosened like vehicle-pipeline-db: node contention on altus must not
+  # trip the liveness probe.
+  probes:
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5

@@ -1,0 +1,23 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: fuchsbau-backend-config
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: fuchsbau-backend-config
+  data:
+    - secretKey: API_TOKEN
+      remoteRef:
+        key: FUCHSBAU_BACKEND_API_TOKEN
+    - secretKey: LITELLM_BASE_URL
+      remoteRef:
+        key: FUCHSBAU_BACKEND_LITELLM_BASE_URL
+    - secretKey: LITELLM_API_KEY
+      remoteRef:
+        key: FUCHSBAU_BACKEND_LITELLM_API_KEY

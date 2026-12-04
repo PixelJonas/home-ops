@@ -1,0 +1,25 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: fuchsbau-backend-db-app-secret
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: fuchsbau-backend-db-app-secret
+    template:
+      engineVersion: v2
+      type: kubernetes.io/basic-auth
+      data:
+        username: "fuchsbau_backend"
+        password: "{{ .password }}"
+        # psycopg_pool takes a plain libpq URI (same as vehicle-pipeline).
+        uri: "postgresql://fuchsbau_backend:{{ .password }}@fuchsbau-backend-db-rw.fuchsbau-backend.svc:5432/fuchsbau_backend"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: FUCHSBAU_BACKEND_POSTGRES_PASSWORD

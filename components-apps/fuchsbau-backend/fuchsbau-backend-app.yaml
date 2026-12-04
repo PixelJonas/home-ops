@@ -1,0 +1,106 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fuchsbau-backend-app
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "111"
+spec:
+  project: cluster-apps
+  destination:
+    namespace: fuchsbau-backend
+    server: "https://kubernetes.default.svc"
+  source:
+    chart: app-template
+    repoURL: https://bjw-s-labs.github.io/helm-charts
+    targetRevision: 5.3.0
+    helm:
+      values: |-
+        controllers:
+          fuchsbau-backend:
+            # CI patches deployment/fuchsbau-backend; keep that name.
+            forceRename: fuchsbau-backend
+            replicas: 1
+            containers:
+              app:
+                image:
+                  repository: git.janz.digital/ci/fuchsbau-backend
+                  tag: latest
+                  pullPolicy: Always
+                env:
+                  TZ: Europe/Berlin
+                  # The Kimi model HA's own key uses; LiteLLM has no OpenAI
+                  # chat model, and the Claude routes aren't for family use.
+                  LITELLM_MODEL: kimi-k3.1
+                  DATABASE_URL:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-db-app-secret, key: uri}
+                  API_TOKEN:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: API_TOKEN}
+                  LITELLM_BASE_URL:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: LITELLM_BASE_URL}
+                  LITELLM_API_KEY:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: LITELLM_API_KEY}
+                resources:
+                  requests: {cpu: 20m, memory: 128Mi}
+                  limits: {memory: 512Mi}
+                probes:
+                  # Generous: etcd and disk stalls on altus. Liveness only checks
+                  # the port: /healthz answers 503 while Postgres is down, and a
+                  # database restart must not restart the app in a loop.
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      tcpSocket: {port: 8000}
+                      initialDelaySeconds: 15
+                      periodSeconds: 20
+                      timeoutSeconds: 10
+                      failureThreshold: 5
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet: {path: /healthz, port: 8000}
+                      initialDelaySeconds: 5
+                      periodSeconds: 10
+                      timeoutSeconds: 10
+                      failureThreshold: 3
+
+        service:
+          fuchsbau-backend:
+            controller: fuchsbau-backend
+            forceRename: fuchsbau-backend
+            ports:
+              http:
+                port: 8000
+
+        ingress:
+          fuchsbau-backend:
+            className: openshift-default
+            annotations:
+              route.openshift.io/termination: "edge"
+              # One edition can take up to about 2 minutes (two LLM attempts).
+              haproxy.router.openshift.io/timeout: 180s
+            hosts:
+              - host: fuchsbau-backend.apps.altus.janz.digital
+                paths:
+                  - path: /
+                    service:
+                      identifier: fuchsbau-backend
+                      port: http
+
+        persistence:
+          tmp:
+            type: emptyDir
+            globalMounts:
+              - path: /tmp
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
