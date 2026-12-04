@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# No ./backup: the database only holds the Tagesprophet archive, which keeps
+# topics from repeating (fuchsbau spec 2026-12-04, section 7.2).
+resources:
+  - namespace.yaml
+  - external-fuchsbau-backend-db.yaml
+  - external-fuchsbau-backend-config.yaml
+  - postgresql-database.yaml
+  - ci-rollout.yaml
+  - fuchsbau-backend-app.yaml

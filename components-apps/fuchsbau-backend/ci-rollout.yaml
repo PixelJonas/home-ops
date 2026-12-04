@@ -1,0 +1,51 @@
+# CI in git.janz.digital/jonas/fuchsbau-backend restarts the deployment after
+# pushing :latest. This account may get and patch that one deployment, and
+# nothing else (fuchsbau spec 2026-12-04, section 7.1).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fuchsbau-backend-ci
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fuchsbau-backend-rollout
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["fuchsbau-backend"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fuchsbau-backend-rollout
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fuchsbau-backend-rollout
+subjects:
+  - kind: ServiceAccount
+    name: fuchsbau-backend-ci
+    namespace: fuchsbau-backend
+---
+# A long-lived token for the Gitea secret ALTUS_ROLLOUT_TOKEN. Deleting this
+# Secret revokes it; ArgoCD recreates it with a new token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fuchsbau-backend-ci-token
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "31"
+    kubernetes.io/service-account.name: fuchsbau-backend-ci
+type: kubernetes.io/service-account-token
