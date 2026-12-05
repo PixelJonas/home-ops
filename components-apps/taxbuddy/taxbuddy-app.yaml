@@ -680,7 +680,7 @@ spec:
               valkey:
                 image:
                   repository: valkey/valkey
-                  tag: 9.1.3
+                  tag: 9.2.0
                   pullPolicy: IfNotPresent
                 # taxbuddy ADR-0035: Valkey requires a password.
                 env:
