@@ -21,4 +21,5 @@ config.yaml
 **/charts/
 /.claude/*
 !/.claude/skills/
+!/.claude/rules/
 CLAUDE.local.md

@@ -79,6 +79,10 @@ See **[docs/adding-apps.md](docs/adding-apps.md)** for the full guide covering:
 
 Procedures live in `docs/runbooks/`: [volsync-restore.md](docs/runbooks/volsync-restore.md) (one PVC from restic), [database-restore.md](docs/runbooks/database-restore.md) (logical dumps), [storage-rebuild-playbook.md](docs/runbooks/storage-rebuild-playbook.md) (pool rebuild / mass restore), plus app runbooks. Never leave a VolSync `ReplicationSource` or `ReplicationDestination` with `trigger: {}` (that means continuous sync), and never pipe a dump through `oc exec ... | psql`.
 
+## Cluster gotchas
+
+Path-scoped notes live in `.claude/rules/` (ArgoCD wrappers, storage, LVMS, VolSync, CNPG, KubeVirt, Gitea runners). Claude Code loads one when you read a file under its `paths:`; other agents read the matching file before changing that area. Live ArgoCD operations, SCCs and etcd load: infra-ops `.claude/rules/kubernetes-argocd.md`.
+
 ## Conventions
 
 - **Kustomize-first:** prefer `kustomization.yaml` overlays over raw YAML duplication.

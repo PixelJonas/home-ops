@@ -135,10 +135,17 @@ What in `config.php` the database depends on:
 | `version` | Must match the DB schema and the image tag of that night. | `needsDbUpgrade` or a refused downgrade. |
 | `dbtype`/`dbhost`/`dbname`/`dbuser` | Must point at `pgsql` / `nextcloud-db-rw` / `nextcloud` (since 2026-11-03). `config.php.pre-pgsql` next to it still points at MariaDB: never restore that one as `config.php`. | Nextcloud talks to a database that no longer exists. |
 | `dbpassword` | Comes from `nextcloud-db-nextcloud-secret` (ESO/CNPG), not from the backup; must equal the `POSTGRES_PASSWORD` env of the pod. | Login to Postgres fails. |
-| `installed` | Must be `true` before the first start, or the entrypoint runs `maintenance:install` and wipes the data dir (infra-ops `kubernetes-argocd.md`, "Restoring into a fresh PVC"). | Data loss. |
+| `installed` | Must be `true` before the first start, or the entrypoint runs `maintenance:install` and wipes the data dir (see below). | Data loss. |
 
 Share passwords and 2FA backup codes are hashes, not `secret`-encrypted;
 they survive a `secret` mismatch.
+
+**`installed` after a DB restore.** Unless `config.php` has
+`'installed' => true`, the entrypoint runs `occ maintenance:install`, loops
+failing and **wipes the data dir**. When a `config.php` lacks it, insert
+`'installed' => true,` by hand as the first key of `$CONFIG = array (`
+(`occ` refuses config commands before install), *then* restore the data, and
+verify with `php -l config.php` and `occ status`.
 
 `secret` itself only changes when Nextcloud installs anew, so any
 `config.php` from the same installation decrypts the DB. Same-night pairing
