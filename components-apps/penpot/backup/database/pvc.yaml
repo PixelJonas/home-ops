@@ -1,8 +1,0 @@
-# The shared template's 5Gi syno-db-backup PVC is replaced by
-# pvc-capacity-20gi.yaml (room for 1.5x the dump while the next one is
-# written); drop it.
-$patch: delete
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: syno-db-backup
