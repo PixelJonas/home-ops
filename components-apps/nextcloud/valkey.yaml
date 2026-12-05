@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: valkey
-          image: docker.io/valkey/valkey:9.1.3
+          image: docker.io/valkey/valkey:9.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: VALKEY_PASSWORD
