@@ -78,17 +78,10 @@ spec:
             # on the home network; sakaar's pool (components-apps/
             # gitea-runners-sakaar) has neither. Everything else uses
             # ubuntu-* and may land on either pool.
-            # Polling every 20 s (backoff off: fetch_interval_max = interval;
-            # its 5 s default would sit below the interval) lets sakaar's
-            # runners (1-2 s) take a waiting job first; these take the
-            # overflow within ~20 s. Keys checked against gitea/runner v5.2.3
-            # internal/pkg/config/config.example.yaml.
             config: |
               log:
                 level: debug
               runner:
-                fetch_interval: 20s
-                fetch_interval_max: 20s
                 labels:
                   - "ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-latest"
                   - "ubuntu-24.04:docker://docker.gitea.com/runner-images:ubuntu-24.04"
