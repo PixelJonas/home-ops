@@ -27,3 +27,7 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 "aqua:zizmorcore/zizmor" = "1.33.1"
 "pipx:yamllint" = "1.38.0"
 "github:prometheus/prometheus" = "v3.16.0"
+
+[tasks.verify]
+description = "Lean local check for agents: changed files only, renders only the kustomizations a change reaches (-j 2); CI runs everything"
+run = "nice -n 10 ./scripts/verify.sh"
