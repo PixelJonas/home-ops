@@ -1,4 +1,4 @@
-# Gitea Actions runner pool on sakaar, phase B: four runners (capacity 1 each)
+# Gitea Actions runner pool on sakaar, phase B: two runners (capacity 1 each)
 # that take ordinary ubuntu-* jobs first; altus' runners take the overflow.
 #
 # Same chart and pod layout as altus' runners (components-apps/gitea/
@@ -13,18 +13,20 @@
 # the home network say `runs-on: altus`, which only altus' runners serve
 # (components-apps/gitea/gitea-actions-chart-app.yaml). Preference for
 # sakaar comes from polling: these runners fetch every 1-2 s, altus' runners
-# every 20 s, so sakaar picks up a waiting job first while one of its four
+# every 20 s, so sakaar picks up a waiting job first while one of its two
 # slots is free (Gitea hands a job to the first runner that asks; a busy runner
 # stops asking). Heavy jobs (infra-ops python-ansible, fuchsbau Playwright)
 # say `runs-on: sakaar` and never land on altus (infra-ops
 # docs/agents/ci-test-posture-review-2026-12-05.md, D4/D15).
 #
-# Size: four replicas (CI plan phase B). Each requests 360m CPU (runner, dind,
-# prune), which puts sakaar at about 94 % of allocatable CPU requested (actual
-# use ~25 %). Job I/O stays on the per-pod LVMS volumes (host disk sda), not
-# the root disk with etcd (sdb); the store settles at ~2-5 GiB per runner after
-# pruning, and lvms-fstrim releases freed blocks every 6 h. Scale down here
-# first if other sakaar workloads stop scheduling or the thin pool passes 70 %.
+# Size: two replicas. Four (CI plan phase B, #1576) saturated sakaar's 12
+# cores on 2026-12-05: node CPU 12/12 and load 65-108 for 3 h next to the ARC
+# runners, and fuchsbau Playwright went from 6-10 min green to 35-58 min red.
+# A python-ansible job alone takes ~3 cores. Disk was not the limit: job I/O
+# stays on the per-pod LVMS volumes (host disk sda), not the root disk with
+# etcd (sdb); the store settles at ~2-5 GiB per runner after pruning, and
+# lvms-fstrim releases freed blocks every 6 h. Scaling down removes the
+# highest ordinals and kills their running jobs.
 #
 # No Docker socket in jobs: either Gitea account may run jobs here.
 # container.docker_host "-" keeps the dind socket out of job, service and
@@ -80,7 +82,7 @@ spec:
         statefulset:
           # Scaling to 0 needs the quoted string "0": the chart renders
           # `replicas | default 1`, so an integer 0 becomes 1.
-          replicas: 4
+          replicas: 2
           serviceAccountName: gitea-actions-runner
           persistence:
             size: 1Gi

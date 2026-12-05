@@ -11,7 +11,7 @@ Workflow side (which label to pick, mise-action, cache, required checks): `~/pro
 ## Pools
 
 - **altus**: ns `gitea`, chart `actions`, 3 replicas, runner 5.2.3 (the chart's default image). Labels `ubuntu-*` and `altus`.
-- **sakaar**: ns `gitea-runners` (`components-apps/gitea-runners-sakaar`), 4 replicas (phase B), runner 5.4.1, polls every 1-2 s. Labels `ubuntu-*` and `sakaar`; heavy jobs say `runs-on: sakaar` so they never run on altus.
+- **sakaar**: ns `gitea-runners` (`components-apps/gitea-runners-sakaar`), 2 replicas (4 saturated sakaar's CPU, 2026-12-05), runner 5.4.1, polls every 1-2 s. Labels `ubuntu-*` and `sakaar`; heavy jobs say `runs-on: sakaar` so they never run on altus.
   - Job containers get no Docker socket (`container.docker_host: "-"`), and a NetworkPolicy blocks private ranges. Anything needing `docker` (image builds, registry pushes) runs on altus.
   - It reaches Gitea through Cloudflare (Free: 100 MB request-body limit), so no big uploads or layer pushes from there.
 - Gitea gives a job to the first runner that polls. Preference comes only from `fetch_interval` (sakaar short, altus long from phase B).
