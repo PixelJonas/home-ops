@@ -26,7 +26,7 @@ spec:
               api:
                 image:
                   repository: ghcr.io/pixeljonas/ingestbuddy/pipeline_api
-                  digest: "sha256:d645e19330f9a30783f66baf063d0bd320ef5bb5a18e13f1270ec4b0877c7a53"
+                  digest: "sha256:d29ae0e931cbe1e3c54fd7f34ae2ff3adddb08ab15689107bf4b1a84f3642b69"
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
@@ -203,7 +203,7 @@ spec:
               worker:
                 image:
                   repository: ghcr.io/pixeljonas/ingestbuddy/pipeline_worker
-                  digest: "sha256:32a28e1d1d26fcc7383d2c922789c13022f73003910b0af00913ef58550e9e04"
+                  digest: "sha256:8c6d2e129bb62c28a60217164d51c1cc29bc3fb6c46558847864735e5a017e52"
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
