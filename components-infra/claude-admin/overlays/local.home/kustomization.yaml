@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# Rotated token for altus only (sakaar keeps the base name). A legacy
+# service-account token is derived from the Secret name and the
+# ServiceAccount UID alone, so deleting and recreating the Secret under the
+# same name brings back the identical token: rotating means a new name.
+# ArgoCD prunes the old Secret, which revokes its token.
+patches:
+  - target:
+      kind: Secret
+      name: claude-admin-token
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: claude-admin-token-2026-12-05
