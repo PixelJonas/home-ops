@@ -116,6 +116,18 @@ jobs:
         uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d  # v5.2.9
         with:
           cache: true
+      # kubeconform's schema downloads, one cache per ISO week; the script
+      # also drops cached schemas older than 7 days, so a restored older
+      # cache refreshes them instead of pinning stale schemas.
+      - name: Schema cache key
+        id: schema-week
+        run: echo "week=$(date -u +%G-%V)" >>"$GITHUB_OUTPUT"
+      - name: Restore kubeconform schema cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-${{ steps.schema-week.outputs.week }}
+          restore-keys: kubeconform-
       # yamllint has its own job. Pushes and PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.

@@ -10,23 +10,19 @@ A GitOps-managed home lab Kubernetes/OpenShift cluster. All cluster state is dec
 
 All lint/validation tools are pinned in `mise.toml` — run `mise install` first, then call tools directly or via `mise exec -- <tool>`. `mise.lock` records each tool's version, URL and checksum for linux-x64 and macos-arm64, and CI installs `--locked`, so a pin change without a matching lock fails CI. After changing a pin, run `mise lock <tool>` and commit both files. Keep `lockfile_version = 1` (no `mise lock --upgrade`) until every machine runs mise ≥ 2026.11: an older mise ignores a newer format and rewrites the file.
 
+**Local check: `mise run verify`, nothing heavier.** It checks only what your branch changed against `origin/main` (merge base plus uncommitted and untracked files): yamllint, shellcheck, actionlint/zizmor, hadolint on changed files, gitleaks over the branch, and a render of only the build targets that pull in a changed path (a changed base or template selects its dependents), at most 2 in parallel (`VERIFY_JOBS`), with the hogwarts drill or promtool tests only when their inputs changed. A change to a validator input (`validate_manifests.sh`, `.kube-linter.yaml`, a renderer pin) or a path it can't map renders every top-level target; `VERIFY_FULL=1` forces that. It prints what it ran and skipped. CI renders everything on the PR and `--all` nightly, so don't run the full `validate_manifests.sh` or `--all` locally unless you are debugging the script itself.
+
 ```bash
-# Full validation: yamllint → kustomize build → kubeconform → kube-linter
-./scripts/validate_manifests.sh
-
-# Validate a specific directory
-./scripts/validate_manifests.sh -d components-apps/immich
-
-# Skip the schema (kubeconform) or lint (kube-linter) phases
-./scripts/validate_manifests.sh --skip-schema --skip-lint
-
-# Build every kustomization directory, not only the top-level ones
-./scripts/validate_manifests.sh --all
+mise run verify                                          # the local check
+./scripts/validate_manifests.sh -d components-apps/immich -j 2   # one directory
+# CI only: full top-level render (no -d), --all (every directory)
 ```
 
-`validate_manifests.sh` runs yamllint once over the target tree (`--skip-yamllint` skips it), then per build target: `kustomize build --enable-helm`, kubeconform `-strict` schema validation (upstream Kubernetes schemas plus the datreeio CRDs catalog; CRDs missing from both are ignored), and kube-linter (config: `.kube-linter.yaml`). Build targets are the top-level kustomizations: a directory that another kustomization under the target pulls in via `resources`/`components`/`bases` is rendered and checked as part of its parent instead (about half as many builds). Dirs with a `.skip_validation` marker are never built and don't count as parents. `--all` builds every directory. Builds run in parallel (`-j N`, default CPU count); targets that render the same `helmCharts` dir run in one worker, since concurrent chart pulls into one `charts/` collide.
+`validate_manifests.sh` runs yamllint once over the target tree (`--skip-yamllint` skips it), then per build target: `kustomize build --enable-helm`, kubeconform `-strict` schema validation (upstream Kubernetes schemas plus the datreeio CRDs catalog; CRDs missing from both are ignored), and kube-linter (config: `.kube-linter.yaml`). Build targets are the top-level kustomizations: a directory that another kustomization under the target pulls in via `resources`/`components`/`bases` is rendered and checked as part of its parent instead (about half as many builds). Dirs with a `.skip_validation` marker are never built and don't count as parents. `--all` builds every directory. Builds run in parallel (`-j N`, default CPU count); targets that render the same `helmCharts` dir run in one worker, since concurrent chart pulls into one `charts/` collide. kubeconform caches schemas in `~/.cache/kubeconform` (`KUBECONFORM_CACHE`; entries older than 7 days are re-fetched), and CI keeps that cache per ISO week. `validate_manifests.sh` and `verify.sh` are identical in private-ops: port a change to both repos.
 
 CI (`.github/workflows/validate-manifests.yaml`, push to `main` + PRs) runs parallel jobs: yamllint, actionlint, zizmor, gitleaks, shellcheck, hadolint, validate-manifests (top-level builds, `--skip-yamllint`), hogwarts-drill, prometheus-rules, and a renovate-config validator (only when `.github/renovate.json5`, `.github/renovate/**` or the workflow file itself changes). A nightly schedule (03:17 UTC) and `workflow_dispatch` run everything in full: validate-manifests with `--all`, the renovate validator unconditionally. Equivalent local hooks live in `.pre-commit-config.yaml` (`pre-commit install`).
+
+**Tests: what earns a permanent one.** Add one for a bug fix with a cheap reproduction (shown failing first), new behaviour at an agreed seam, a mistake seen twice (as a lint or invariant), or a critical guard (leak gates, restore-drill guard rails, destructive-operation and data-safety checks). No permanent test for literal wording, values mirrored from YAML, file existence or duplicates of an existing check; put the one-off proof (command + output) in the PR body. Weakening an assertion, adding a skip or deleting a test needs a reason in the PR, and pruning goes in its own PR.
 
 ## Repository Structure
 

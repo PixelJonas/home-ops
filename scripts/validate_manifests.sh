@@ -15,17 +15,33 @@
 # Build targets: by default only top-level kustomizations, i.e. directories
 # that no other kustomization under the target directory pulls in through
 # `resources`, `components` or `bases` (local paths, resolved relative to the
-# referencing directory). An included directory is rendered, schema-checked
-# and linted as part of its parent's output. Directories containing a
-# .skip_validation marker file are never built and don't count as parents,
-# so a directory included only by such directories is still built. --all
-# builds every kustomization directory (nightly CI run).
+# referencing directory; remote github.com/... references don't count). An
+# included directory is rendered, schema-checked and linted as part of its
+# parent's output. Directories containing a .skip_validation marker file are
+# never built and don't count as parents, so a directory included only by
+# such directories is still built. --all builds every kustomization directory
+# (nightly CI run).
+#
+# --changed FILE (used by scripts/verify.sh) keeps only the build targets that
+# render a changed path: FILE lists repo-relative paths, one per line. A path
+# maps to its nearest kustomization directory and to every kustomization that
+# references it (or a directory above it) directly, so a changed base or
+# template selects the top-level kustomizations that pull it in. Paths that
+# map to nothing are written to FILE.unmapped for the caller to decide.
 #
 # Builds run in parallel (-j, default: CPU count). Targets that render the
 # same helmCharts directory share one worker and run one after another:
 # kustomize pulls a missing chart into that directory's charts/, and two
 # concurrent pulls into the same place collide. Paths must not contain tabs
 # or newlines.
+#
+# kubeconform caches downloaded schemas in $KUBECONFORM_CACHE (default
+# ${XDG_CACHE_HOME:-~/.cache}/kubeconform; empty disables the cache). Cached
+# schemas older than 7 days are deleted at start, so upstream fixes still
+# arrive.
+#
+# This script is kept identical in home-ops and private-ops: port a change
+# to both copies.
 #
 # All tools are pinned in mise.toml (run `mise install` first); yq parses
 # the kustomization files to find the build targets.
@@ -41,6 +57,8 @@ SKIP_LINT=0
 SKIP_YAMLLINT=0
 BUILD_ALL=0
 JOBS=""
+CHANGED_FILE=""
+KUBECONFORM_CACHE="${KUBECONFORM_CACHE-${XDG_CACHE_HOME:-$HOME/.cache}/kubeconform}"
 SCHEMA_LOCATION='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
 usage() {
@@ -56,6 +74,8 @@ Options:
       --all             Build every kustomization directory, not only the
                         top-level ones
   -j, --jobs N          Parallel builds (default: number of CPUs)
+      --changed FILE    Build only the targets that render a path listed
+                        in FILE (repo-relative, one per line)
       --skip-yamllint   Skip the yamllint phase
       --skip-schema     Skip the kubeconform schema-validation phase
       --skip-lint       Skip the kube-linter phase
@@ -69,13 +89,14 @@ err() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -d | --directory | -j | --jobs)
+    -d | --directory | -j | --jobs | --changed)
       if [ $# -lt 2 ]; then
         err "Error: $1 requires an argument"
         exit 2
       fi
       case "$1" in
         -d | --directory) TARGET_DIR="$2" ;;
+        --changed) CHANGED_FILE="$2" ;;
         *) JOBS="$2" ;;
       esac
       shift 2
@@ -86,6 +107,10 @@ while [ $# -gt 0 ]; do
       ;;
     -j=* | --jobs=*)
       JOBS="${1#*=}"
+      shift
+      ;;
+    --changed=*)
+      CHANGED_FILE="${1#*=}"
       shift
       ;;
     --all)
@@ -125,6 +150,16 @@ case "$JOBS" in
     exit 2
     ;;
 esac
+
+UNMAPPED=/dev/null
+if [ -n "$CHANGED_FILE" ]; then
+  if [ ! -r "$CHANGED_FILE" ]; then
+    err "Error: --changed file not readable: $CHANGED_FILE"
+    exit 2
+  fi
+  UNMAPPED="$CHANGED_FILE.unmapped"
+  : >"$UNMAPPED"
+fi
 
 if [ "$SKIP_YAMLLINT" -eq 0 ] && ! command -v yamllint >/dev/null 2>&1; then
   err "yamllint not found — install repo tools with: mise install (or pass --skip-yamllint)"
@@ -166,13 +201,26 @@ if [ "$SKIP_YAMLLINT" -eq 0 ]; then
   echo
 fi
 
+if [ "$SKIP_SCHEMA" -eq 0 ] && [ -n "$KUBECONFORM_CACHE" ]; then
+  if mkdir -p "$KUBECONFORM_CACHE"; then
+    find "$KUBECONFORM_CACHE" -type f -mtime +7 -delete 2>/dev/null
+  else
+    err "Cannot create $KUBECONFORM_CACHE; validating without a schema cache"
+    KUBECONFORM_CACHE=""
+  fi
+fi
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # --- Build plan -------------------------------------------------------------
 # graph lines: K <dir> (kustomization dir), S <dir> (.skip_validation),
 # R <kustomization file> <reference>, H <kustomization file> (has helmCharts).
-find "$TARGET_DIR" -name "kustomization.yaml" -print0 | sort -z >"$WORK/kfiles"
+# Hidden and charts/ directories are pruned by name below the start directory
+# only: a -path "*/.*" filter would also match a dot-directory above it (e.g.
+# a worktree under ~/projects/.worktrees) and silently find nothing.
+find "$TARGET_DIR" \( -name ".?*" -o -name charts \) -prune -o -name "kustomization.yaml" -print0 |
+  sort -z >"$WORK/kfiles"
 if [ ! -s "$WORK/kfiles" ]; then
   echo "No kustomization.yaml found under $TARGET_DIR"
   exit 0
@@ -196,8 +244,17 @@ if ! xargs -0 yq -N "$YQ_REFS" <"$WORK/kfiles" >>"$WORK/graph"; then
   exit 1
 fi
 
+# C <absolute path>: a changed path (--changed).
+if [ -n "$CHANGED_FILE" ]; then
+  while IFS= read -r changed || [ -n "$changed" ]; do
+    [ -n "$changed" ] && printf 'C\t%s/%s\n' "$REPO_ROOT" "$changed" >>"$WORK/graph"
+  done <"$CHANGED_FILE"
+fi
+
 # Output: $WORK/targets ("<n>\t<dir>" per build target, in path order) and
 # one line per worker group ("<n>\t<dir>[\t<n>\t<dir>...]") on stdout.
+# Paths are keyed absolute (relative ones resolved against cwd) so changed
+# paths compare with what find printed; output keeps find's spelling.
 # shellcheck disable=SC2016 # awk program, not shell
 PLAN_AWK='
 function norm(p,    n, a, i, k, s, out) {
@@ -213,6 +270,7 @@ function norm(p,    n, a, i, k, s, out) {
   for (i = 1; i <= k; i++) out = out (i > 1 ? "/" : "") s[i]
   return out == "" ? "." : out
 }
+function abs(p) { return norm(substr(p, 1, 1) == "/" ? p : cwd "/" p) }
 function dirof(f) { sub(/\/[^\/]*$/, "", f); return f }
 function root(x) { while (uf[x] != x) x = uf[x]; return x }
 function visit(d, t,    j, a, b) {
@@ -228,15 +286,16 @@ function visit(d, t,    j, a, b) {
   for (j = 1; j <= nkid[d]; j++) visit(kid[d, j], t)
 }
 function add_target(d) { target[++nt] = d; uf[d] = d; visit(d, d) }
-$1 == "K" { d = norm($2); path[d] = $2; order[++nk] = d; next }
-$1 == "S" { skip[norm($2)] = 1; nskip++; next }
-$1 == "H" { helm[norm(dirof($2))] = 1; next }
+$1 == "K" { d = abs($2); path[d] = $2; order[++nk] = d; next }
+$1 == "S" { skip[abs($2)] = 1; nskip++; next }
+$1 == "H" { helm[abs(dirof($2))] = 1; next }
 $1 == "R" {
-  p = norm(dirof($2))
+  p = abs(dirof($2))
   c = substr($3, 1, 1) == "/" ? norm($3) : norm(p "/" $3)
   ref[p, c] = 1
   next
 }
+$1 == "C" { changed[++nc] = norm($2); next }
 END {
   for (pc in ref) {
     split(pc, e, SUBSEP)
@@ -254,26 +313,52 @@ END {
     d = order[i]
     if (!(d in skip) && !(d in rendered)) add_target(d)
   }
+  # --changed: touch the nearest kustomization dir of each changed path and
+  # every kustomization that references the path or a directory above it
+  # (file resources, deleted or marker-less directories).
+  for (i = 1; i <= nc; i++) {
+    f = changed[i]; hit = 0
+    for (pc in ref) {
+      split(pc, e, SUBSEP)
+      if (f == e[2] || index(f, e[2] "/") == 1) { touched[e[1]] = 1; hit = 1 }
+    }
+    for (a = dirof(f); a != ""; a = dirof(a)) {
+      if (a in path) { touched[a] = 1; hit = 1; break }
+    }
+    if (!hit) print substr(f, length(rootdir) + 2) > unmapped
+  }
+  ns = 0
   for (i = 1; i <= nt; i++) {
     d = target[i]
-    print i "\t" path[d] > targets
+    if (changes) {
+      keep = 0
+      for (k in touched) if ((d, k) in seen) { keep = 1; break }
+      if (!keep) continue
+    }
+    ns++
+    print ns "\t" path[d] > targets
     g = root(d)
     if (!(g in gid)) { gid[g] = ++ng; line[ng] = "" }
-    line[gid[g]] = line[gid[g]] (line[gid[g]] == "" ? "" : "\t") i "\t" path[d]
+    line[gid[g]] = line[gid[g]] (line[gid[g]] == "" ? "" : "\t") ns "\t" path[d]
   }
   for (i = 1; i <= ng; i++) print line[i]
-  printf "%d %d %d %d\n", nk, nskip, nt, ng > stats
+  printf "%d %d %d %d %d\n", nk, nskip, ns, ng, nt > stats
 }'
 : >"$WORK/targets"
 if ! awk -F'\t' -v all="$BUILD_ALL" -v targets="$WORK/targets" -v stats="$WORK/stats" \
+  -v cwd="$PWD" -v rootdir="$REPO_ROOT" -v changes="${CHANGED_FILE:+1}" \
+  -v unmapped="$UNMAPPED" \
   "$PLAN_AWK" "$WORK/graph" >"$WORK/groups"; then
   err "Could not compute the build plan"
   exit 1
 fi
-read -r n_kust n_skip n_targets n_groups <"$WORK/stats"
+read -r n_kust n_skip n_targets n_groups n_all <"$WORK/stats"
 
 echo
-if [ "$BUILD_ALL" -eq 1 ]; then
+if [ -n "$CHANGED_FILE" ]; then
+  echo "Building $n_targets of $n_all build targets that render a changed path," \
+    "in $n_groups worker groups, $JOBS in parallel"
+elif [ "$BUILD_ALL" -eq 1 ]; then
   echo "Building all $n_targets kustomization directories ($n_skip skipped by marker) in $n_groups worker groups, $JOBS in parallel"
 else
   echo "Building $n_targets top-level of $n_kust kustomization directories" \
@@ -308,6 +393,7 @@ validate_dir() {
           -ignore-missing-schemas \
           -schema-location default \
           -schema-location "$SCHEMA_LOCATION" \
+          ${KUBECONFORM_CACHE:+-cache "$KUBECONFORM_CACHE"} \
           -; then
           err "Schema validation failed for $dir"
           errs=$((errs + 1))
@@ -335,7 +421,7 @@ run_group() {
   done
 }
 
-export WORK REPO_ROOT KUSTOMIZE_FLAVOUR SKIP_SCHEMA SKIP_LINT SCHEMA_LOCATION ERROR_COLOR NO_COLOR
+export WORK REPO_ROOT KUSTOMIZE_FLAVOUR SKIP_SCHEMA SKIP_LINT SCHEMA_LOCATION KUBECONFORM_CACHE ERROR_COLOR NO_COLOR
 export -f err kbuild validate_dir run_group
 # Exit status is collected from the rc files, not from xargs.
 if [ "$n_targets" -gt 0 ]; then
