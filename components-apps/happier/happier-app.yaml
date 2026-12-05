@@ -86,7 +86,7 @@ spec:
                   limits:
                     memory: 1Gi
                 # Generous timeouts: altus etcd stalls make tight probes flap
-                # (.claude/rules/kubernetes-argocd.md "Altus control plane").
+                # (infra-ops .claude/rules/kubernetes-argocd.md "Altus control plane").
                 # Startup allows 30 x 5s = 150s for SQLite migrations.
                 probes:
                   startup:

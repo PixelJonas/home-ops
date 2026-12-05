@@ -52,7 +52,7 @@ spec:
                         storage: 10Gi
           # Requests only, no limits: unset = BestEffort, which starves dind's
           # 1s exec liveness probe under CI load; a cap would OOM-kill job builds.
-          # Runner/dind write-up: infra-ops repo .claude/rules/kubernetes-argocd.md
+          # Runner/dind write-up: .claude/rules/gitea-runners.md
           runner:
             resources:
               requests:

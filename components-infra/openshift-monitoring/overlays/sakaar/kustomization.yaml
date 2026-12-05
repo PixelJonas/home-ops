@@ -15,9 +15,9 @@ kind: Kustomization
 # Files below (except configmap-cluster-monitoring.yaml, which is
 # sakaar-specific) are COPIES of the matching ../../base/*.yaml, not references
 # — kustomize's default load restrictor blocks a resource path escaping an
-# overlay's own directory tree (see .claude/rules/kubernetes-argocd.md
-# equivalent gotcha in infra-ops for the sibling case). Keep both copies in
-# sync by hand if either changes.
+# overlay's own directory tree (see docs/adding-apps.md, "The overlay-copy
+# pattern", for the sibling case). Keep both copies in sync by hand if either
+# changes.
 resources:
   - service-account.yaml
   - token-secret.yaml
