@@ -66,7 +66,7 @@ applications:
     annotations:
       argocd.argoproj.io/sync-wave: "11"
     source:
-      path: components-infra/claude-admin/base
+      path: components-infra/claude-admin/overlays/sakaar
   mordo-admin:
     annotations:
       argocd.argoproj.io/sync-wave: "11"

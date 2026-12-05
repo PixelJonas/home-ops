@@ -4,11 +4,12 @@ kind: Kustomization
 resources:
   - ../../base
 
-# Rotated token for altus only (sakaar keeps the base name). A legacy
+# Rotated token for altus (sakaar: overlays/sakaar). A legacy
 # service-account token is derived from the Secret name and the
 # ServiceAccount UID alone, so deleting and recreating the Secret under the
 # same name brings back the identical token: rotating means a new name.
-# ArgoCD prunes the old Secret, which revokes its token.
+# ArgoCD never prunes a token Secret (it counts as the ServiceAccount's
+# child): delete the old one by hand once consumers use the new token.
 patches:
   - target:
       kind: Secret
