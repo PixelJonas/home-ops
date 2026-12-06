@@ -62,3 +62,18 @@ applications:
       argocd.argoproj.io/sync-wave: "300"
     source:
       path: components-apps/gitea-runners-sakaar
+    # Without RespectIgnoreDifferences every sync of this wrapper would put
+    # the git placeholder back into the egress Service's externalName until
+    # the operator rewrites it, and the runners would lose Gitea meanwhile.
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    extraFields: |
+      ignoreDifferences:
+        # The Tailscale operator writes the egress Service's externalName
+        # (components-apps/gitea-runners-sakaar/gitea-egress.yaml). No
+        # `group:` key, as for litellm-egress in values-infra.yaml.
+        - kind: Service
+          name: gitea
+          namespace: gitea-runners
+          jsonPointers:
+            - /spec/externalName

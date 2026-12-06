@@ -1,0 +1,64 @@
+# The runners' path to Gitea without Cloudflare: a dedicated egress
+# ProxyGroup on the tailnet to altus' Service gitea/gitea-actions-tailnet
+# (Gitea's plain-HTTP port, components-apps/gitea/
+# gitea-actions-tailnet-service.yaml). The runners register
+# http://gitea.gitea-runners.svc.cluster.local:3000 as their address, and Gitea
+# echoes that host back in the artifact upload URLs, so the runner protocol and
+# artifacts skip Cloudflare, which challenges sakaar's chunk uploads. Checkout
+# and API calls from jobs still use the public URL (Gitea's ROOT_URL).
+# Plan: infra-ops docs/agents/sakaar-gitea-direct-plan-2026-12-06.md.
+#
+# Own ProxyGroup, not egress-proxies: the runner NetworkPolicy opens this proxy
+# pod, and egress-proxies also forwards litellm-egress to the NAS Caddy. The
+# infra-ops Tailscale ACL lets tag:sakaar-gitea-egress reach only
+# tag:gitea-actions on tcp:3000.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: gitea-egress
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  type: egress
+  replicas: 1
+  tags:
+    - tag:sakaar-gitea-egress
+---
+# The egress proxy pods run privileged (iptables NAT) under an SA named after
+# the ProxyGroup, like egress-proxies (components-infra/tailscale-operator/
+# base/egress-rbac-fixes.yaml).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: system:openshift:scc:privileged-gitea-egress
+  namespace: tailscale
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+subjects:
+  - kind: ServiceAccount
+    name: gitea-egress
+    namespace: tailscale
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:openshift:scc:privileged
+---
+# The operator points externalName at the ClusterIP Service it creates in
+# tailscale (ignoreDifferences in bootstrap/overlays/sakaar/values-apps.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea
+  namespace: gitea-runners
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    tailscale.com/tailnet-fqdn: "gitea-actions.tailbcdef.ts.net"
+    tailscale.com/proxy-group: "gitea-egress"
+spec:
+  type: ExternalName
+  externalName: "placeholder"
+  ports:
+    - port: 3000
+      protocol: TCP
+      name: http
