@@ -115,7 +115,7 @@ spec:
               install-taxbuddy-inbox:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/agent_runtime
-                  digest: "sha256:b8c3f5953d3d18f7450b89c55e1ef6794e300316dd5fbd206901c72c4371e133"
+                  digest: "sha256:1ab56c8b6bcb764e0a06786d6039fce9f64819a3649ed9b9529b7ee9f8eab5e5"
                   pullPolicy: IfNotPresent
                 command:
                   - /bin/sh
