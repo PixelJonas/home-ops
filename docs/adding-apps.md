@@ -93,6 +93,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false   # only if the app keeps data, see below
     argocd.argoproj.io/sync-wave: "0"
   name: <app-name>
 ```
@@ -168,6 +169,8 @@ spec:
             accessMode: ReadWriteOnce
             storageClass: lvms-vg1   # same class name on both clusters (each has its own LVM Operator vg1 device class)
             size: 5Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false   # see "Stateful objects" below
 
   project: cluster-apps
   syncPolicy:
@@ -181,6 +184,19 @@ spec:
 The PVC created for a persistence key `data` on an app named `<app-name>-app`
 will be named `<app-name>-app-data`. This name is what the volsync backup
 patches reference as `sourcePVC`.
+
+**Stateful objects: the Argo prune/delete guard.** Every object that owns
+persistent data carries `argocd.argoproj.io/sync-options: Prune=false,Delete=false`:
+raw PVCs, DataVolumes, CNPG `Cluster`s, every PVC-creating `persistence`
+item of a helm Application (under the item's `annotations`), and the app's
+Namespace. Merge it into an existing value (`SkipDryRunOnMissingResource=true,Prune=false,Delete=false`);
+never put `Replace=true`/`Force=true` on these objects. A cache that may be
+lost goes into `.github/stateful-guard-optout.txt` with a reason instead.
+`scripts/check_stateful_guards.py` reports gaps in `validate_manifests.sh`
+(report-only for now). Consequence: removing a guarded PVC from git leaves it
+in the cluster and the app OutOfSync ("requires pruning") until someone
+deletes it by hand after a final backup. That is intended: deleting data is
+an explicit human step. Rule and rationale: `.claude/rules/argocd.md`.
 
 **Storage class choice:**
 - `lvms-vg1` — local LVM storage, same class name on both clusters, default

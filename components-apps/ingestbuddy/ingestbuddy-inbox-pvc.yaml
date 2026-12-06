@@ -32,6 +32,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: nfs-ingestbuddy-inbox
   namespace: ingestbuddy
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteMany

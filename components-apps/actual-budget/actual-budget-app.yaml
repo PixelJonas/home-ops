@@ -111,6 +111,8 @@ spec:
             globalMounts:
               - path: /data
             size: 5Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   syncPolicy:
     automated:

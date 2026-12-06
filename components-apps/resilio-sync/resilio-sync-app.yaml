@@ -68,24 +68,32 @@ spec:
             globalMounts:
               - path: /config
             size: 5Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           media:
             storageClass: local-xandar
             accessMode: ReadWriteOnce
             size: 10Gi
             globalMounts:
               - path: /media
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           downloads:
             storageClass: local-xandar
             accessMode: ReadWriteOnce
             globalMounts:
               - path: /downloads
             size: 10Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           sync:
             storageClass: local-xandar
             accessMode: ReadWriteOnce
             globalMounts:
               - path: /sync
             size: 150Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   syncPolicy:
     automated:

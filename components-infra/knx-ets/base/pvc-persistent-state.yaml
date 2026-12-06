@@ -11,6 +11,7 @@ metadata:
   labels:
     persistent-state-for: windows-11-virtio-ets
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "0"
 spec:
   storageClassName: lvms-vg1

@@ -412,6 +412,8 @@ spec:
                   - path: /opt/data
                 tools:
                   - path: /opt/data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           hermes-config:
             enabled: true
             type: configMap

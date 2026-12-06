@@ -124,6 +124,8 @@ spec:
             size: 100Gi
             globalMounts:
               - path: /var/lib/influxdb3/data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           plugins:
             enabled: true
             accessMode: ReadWriteOnce
@@ -131,6 +133,8 @@ spec:
             size: 1Gi
             globalMounts:
               - path: /var/lib/influxdb3/plugins
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   project: cluster-apps
   syncPolicy:

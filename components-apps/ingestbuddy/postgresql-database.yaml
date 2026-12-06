@@ -4,6 +4,7 @@ metadata:
   name: ingestbuddy-db
   namespace: ingestbuddy
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "100"
 spec:
   instances: 1

@@ -168,6 +168,8 @@ spec:
               paperless-mcp:
                 proxy:
                   - path: /data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           tmp:
             type: emptyDir
             advancedMounts:

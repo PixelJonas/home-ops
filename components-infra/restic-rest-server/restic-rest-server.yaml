@@ -34,6 +34,8 @@ spec:
             storageClass: synology-nfs-storage
             accessMode: ReadWriteMany
             size: 50Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
         service:
           restic-rest:

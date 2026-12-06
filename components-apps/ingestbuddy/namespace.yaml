@@ -2,6 +2,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "0"
     # VolSync movers run privileged (root + DAC_OVERRIDE/CHOWN/FOWNER via the
     # operator's volsync-privileged-mover SCC, no fsGroup) so the valkey-backup

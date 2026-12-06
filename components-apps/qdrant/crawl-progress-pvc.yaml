@@ -10,6 +10,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: cosmere-knowledge-index-progress
   namespace: qdrant
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

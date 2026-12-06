@@ -1,0 +1,19 @@
+# Objects that own persistent data but may skip the Argo prune/delete guard
+# (argocd.argoproj.io/sync-options: Prune=false,Delete=false), read by
+# scripts/check_stateful_guards.py. Rule and rationale: .claude/rules/argocd.md
+# ("Stateful objects: Prune=false,Delete=false").
+#
+# One entry per line: <selector> <reason>. The reason is required: say why
+# losing the data is fine. Selectors:
+#   Kind:namespace/name          PersistentVolumeClaim, DataVolume, Cluster, VirtualMachine
+#   Namespace:name
+#   Application:app/persistence/<key>   a PVC from a helm Application's inline values
+#   Application:app              every item of that Application (e.g. an unknown chart)
+#   path:dir/                    every render target under dir
+# An entry that matches nothing in the rendered tree is reported as stale.
+
+Application:docling-serve-app/persistence/docling-cache         model/HF cache, re-downloaded on start
+Application:recordbuddy-worker-app/persistence/models           re-downloadable models (~2.9 GB); decided 2026-11-03: recreate, no backup
+Application:recordbuddy-worker-de-app/persistence/models        re-downloadable models, same as recordbuddy-worker-app
+PersistentVolumeClaim:openshift-image-registry/image-registry   internal image registry (altus + sakaar); images rebuildable from their BuildConfigs
+path:components-infra/hogwarts/drill/                           restore-drill objects, applied by hand by the drill script, never Argo-managed

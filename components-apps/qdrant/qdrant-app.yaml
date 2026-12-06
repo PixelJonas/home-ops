@@ -108,6 +108,8 @@ spec:
             size: 10Gi
             globalMounts:
               - path: /qdrant/storage
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           # /qdrant/snapshots is NOT part of the storage volume above — it
           # lives on the container's root filesystem layer (owned by root
           # from the image build), so fsGroup (PR #384) never chowns it and
@@ -122,6 +124,8 @@ spec:
             size: 5Gi
             globalMounts:
               - path: /qdrant/snapshots
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
         # Chart-managed ingress -> OpenShift Route. Qdrant's own API-key
         # check (QDRANT__SERVICE__API_KEY above) is the actual auth gate;
