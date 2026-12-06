@@ -41,7 +41,7 @@ spec:
           # ingestbuddy-app.yaml — ingestbuddy's release.yml bumps both in
           # the same PR, so the migrations applied here always match the
           # code being rolled out.
-          image: "ghcr.io/pixeljonas/ingestbuddy/pipeline_api@sha256:b83faa4cf3239bb6a49486f27b018050467ca516929471895459f11903a4b192"
+          image: "ghcr.io/pixeljonas/ingestbuddy/pipeline_api@sha256:44f1b08aa6fdf430b2c6af6f1ec2a8c9074c39d16240431479a78863c8aec7ff"
           # ingest_core ships an alembic.ini + `alembic` CLI, but alembic.ini
           # lives at packages/ingest_core/alembic.ini (repo-root-relative,
           # alongside pyproject.toml) — it is NOT part of the installed
