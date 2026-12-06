@@ -6,4 +6,5 @@ resources:
   - rbac.yaml
   - externalsecret.yaml
   - networkpolicy.yaml
+  - gitea-egress.yaml
   - gitea-runners-sakaar-app.yaml
