@@ -1,0 +1,31 @@
+# Gitea's plain-HTTP port on the tailnet, for sakaar's Actions runners only.
+# They register this path (through the gitea-egress ProxyGroup on sakaar,
+# components-apps/gitea-runners-sakaar) instead of the public URL, because
+# Cloudflare challenges their artifact chunk uploads. Gitea builds the artifact
+# upload URL from the request's Host header, so uploads follow the runner's
+# address. Plan: infra-ops docs/agents/sakaar-gitea-direct-plan-2026-12-06.md.
+#
+# Not gitea-app-http: the operator rejects headless Services, so this one has
+# a cluster IP. The infra-ops Tailscale ACL lets only tag:sakaar-gitea-egress
+# reach tag:gitea-actions, on tcp:3000. The operator's ingress proxy runs as
+# SA proxies in tailscale, which has the privileged SCC (proxies-scc-fix.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea-actions-tailnet
+  namespace: gitea
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: gitea-actions
+    tailscale.com/tags: tag:gitea-actions
+    ignore-check.kube-linter.io/dangling-service: "selects the Gitea pod of the gitea-app Helm chart Application (not rendered here)"
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: gitea-app
+    app.kubernetes.io/name: gitea
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
