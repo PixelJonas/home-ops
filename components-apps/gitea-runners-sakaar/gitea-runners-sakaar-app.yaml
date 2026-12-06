@@ -4,9 +4,27 @@
 # Same chart and pod layout as altus' runners (components-apps/gitea/
 # gitea-actions-chart-app.yaml): dind sidecar on a per-pod LVMS volume, socket
 # directory + DOCKER_HOST instead of the chart's subPath socket mount, MTU and
-# ndots flags, docker-prune sidecar. Differences: the public Gitea URL (no
-# in-cluster Service here), a smaller dind store, an explicit StorageClass
-# (sakaar has no default one, so /data would never bind), runner 5.x.
+# ndots flags, docker-prune sidecar. Differences: Gitea over the tailnet
+# instead of an in-cluster Service (see "Gitea address" below), a smaller dind
+# store, an explicit StorageClass (sakaar has no default one, so /data would
+# never bind), runner 5.x.
+#
+# Gitea address: both runners registered the public URL and were switched by
+# hand on 2026-12-06 to http://gitea.gitea-runners.svc.cluster.local:3000, the
+# egress Service over the tailnet to Gitea on altus (gitea-egress.yaml).
+# Cloudflare challenges artifact chunk uploads from sakaar, and Gitea builds
+# the upload URL from the host the runner uses. The address lives in
+# /data/.runner on the PVC, next to /data/.runner.public.bak (the public
+# address). Runner 5.4.1 also sets github.server_url and api_url from it, so
+# checkout, API calls and `self:` actions use the tailnet too; `uses:` actions
+# still come from github.com. The relay path is slower (about 1.3 MB/s against
+# 18 MB/s through Cloudflare; checkout +2 to 4 s). giteaRootURL below stays on
+# the public URL: a runner that registers afresh (lost PVC) lands back on
+# Cloudflare and needs the same edit (infra-ops
+# docs/agents/sakaar-gitea-direct-plan-2026-12-06.md, outcome).
+# Back to Cloudflare, per pod: cp -p /data/.runner.public.bak /data/.runner in
+# the runner container, then delete the pod while it runs no job
+# (shutdown_timeout is 0, so a restart kills a running job).
 #
 # Labels: the shared ubuntu-* labels (same job images as altus) plus
 # `sakaar` for jobs that must run here. Jobs that need the Docker socket or
@@ -64,7 +82,9 @@ spec:
       values: |-
         enabled: true
         # Public ROOT_URL (components-apps/gitea/gitea-chart-app.yaml) through
-        # Cloudflare; the init container's busybox wget handles https.
+        # Cloudflare; the init container's busybox wget handles https. Only a
+        # fresh registration and the init container's wait read it; the
+        # registered runners use the tailnet address (see "Gitea address").
         giteaRootURL: "https://git.janz.digital"
         existingSecret: "gitea-actions-runner-token"
         existingSecretKey: "token"
