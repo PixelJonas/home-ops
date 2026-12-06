@@ -49,43 +49,24 @@ enqueues each as a bundle with `intake_source: nfs`, then deletes the file;
 the worker uploads the result to Paperless, tagged `ingestbuddy:verarbeitet`.
 The directories are `1000:1000`, mode `0777` (the api runs as uid 1000).
 
-## Known gaps / provisional wiring
+## Wiring notes
 
-Two pieces of config here are placeholders, deliberately, because the thing
-they point at doesn't exist yet:
-
-- **`PLUGINS_WEBHOOK_INSTANCES__TAXBUDDY__URL`** (worker env,
-  `ingestbuddy-app.yaml`; was `PLUGINS_TAXBUDDY_INTAKE_URL` until
-  ingestbuddy#62 C4) points at taxbuddy's in-cluster `ingestion-api`
-  `POST /intake/ingestbuddy` (taxbuddy#109, shipped in taxbuddy#148). This is
-  no longer a placeholder. A failed delivery is recorded per bundle as a
-  failed `SinkDispatch`, not a worker crash.
+- **`PLUGINS_WEBHOOK_INSTANCES__TAXBUDDY__URL`** (worker env) points at
+  taxbuddy's in-cluster `ingestion-api` `POST /intake/ingestbuddy`, which
+  also receives the re-OCR callbacks. A failed delivery is recorded per
+  bundle as a failed sink dispatch, not a worker crash.
 - **`TAXBUDDY_WEBHOOK_SECRET`** (`external-ingestbuddy-credentials.yaml`,
-  Doppler key `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET`) was generated fresh by
-  this ticket (#6) since there is nothing on the taxbuddy side to match yet.
-  Named following taxbuddy's own `TAXBUDDY_<source>_WEBHOOK_SECRET`
-  convention (see `TAXBUDDY_PAPERLESS_WEBHOOK_SECRET`) so whoever implements
-  #109 finds and reuses this value via `hmac.compare_digest` rather than
-  minting a second, mismatched one.
+  Doppler key `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET`) signs the deliveries
+  (Standard Webhooks HMAC, ingestbuddy ADR-0009). taxbuddy's
+  `INGESTBUDDY_INTAKE_SECRET` reads the same Doppler key.
 - **Image digests** (`api`/`worker` controllers, `migration-job.yaml`) are
-  `sha256:` placeholders — every `release.yml` run on the ingestbuddy repo
-  to date is `cancelled`, not `success`, so no real image has been pushed to
-  `ghcr.io/pixeljonas/ingestbuddy/*` yet. `release.yml` only regex-bumps
-  `ingestbuddy-app.yaml`'s `repository:`/`digest:` pairs, **not**
-  `migration-job.yaml`'s — unlike taxbuddy's equivalent, which keeps both in
-  sync in the same auto-merging PR. Recommend extending `release.yml` (in
-  the ingestbuddy repo) to also bump `migration-job.yaml` once real images
-  exist, so the migration Job doesn't silently drift behind the app image.
-- **`migration-job.yaml`'s migration command** runs alembic programmatically
-  (`Config().set_main_option("script_location", ...)` against the installed
-  `ingest_core.migrations` package) instead of the CLI + `-c alembic.ini`,
-  because `packages/ingest_core/alembic.ini` is a project-root file, not
-  part of the installed Python package, so it never lands in the built
-  image. taxbuddy solves the equivalent problem with a real
-  `tax_core.migrations.__main__` CLI entrypoint (taxbuddy#107); ingestbuddy
-  has no analogous entrypoint yet. Recommend adding
-  `python -m ingest_core.migrations upgrade head` to the ingestbuddy repo as
-  a fast-follow so this Job can shed the inline script.
+  bumped by ingestbuddy's `release.yml` job `bump-home-ops`
+  (`.github/scripts/bump_home_ops.py`): one PR edits `ingestbuddy-app.yaml`
+  and the pipeline_api image in `migration-job.yaml` together.
+- **`migration-job.yaml`** runs alembic inline against the installed
+  `ingest_core.migrations` package. ingestbuddy now ships
+  `ingestbuddy migrate` (`python -m ingest_core.migrate`), which does the
+  same; the Job hasn't been switched to it.
 
 ## Backup (Doppler `homelab`/`home` via ESO)
 
@@ -130,6 +111,6 @@ out.
 | `INGESTBUDDY_DATABASE_REST_REPO_LOCAL` | restic REST repo for the Postgres backup |
 | `INGESTBUDDY_VALKEY_REST_REPO_LOCAL` | restic REST repo for the Valkey queue PVC backup |
 | `INGESTBUDDY_PAPERLESS_PUBLIC_URL` | External Paperless route, used only to build human-clickable doc links (`TaxbuddySink.doc_url`) — copy of `TAXBUDDY_PAPERLESS_URL`'s value |
-| `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET` | See "Known gaps" above |
+| `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET` | Signs deliveries to taxbuddy; see "Wiring notes" above |
 | `PAPERLESS_API_TOKEN` | Shared, app-neutral (infra-ops#61) — same value as `TAXBUDDY_PAPERLESS_TOKEN`; taxbuddy migrates to this key at cutover (#9) and `TAXBUDDY_PAPERLESS_TOKEN` retires |
 | `QDRANT_API_KEY` | Shared — the one QDrant instance's one API key (`components-apps/qdrant`) |
