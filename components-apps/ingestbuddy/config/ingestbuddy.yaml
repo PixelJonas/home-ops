@@ -53,7 +53,7 @@ plugins: {}
 # ingestbuddy uploads get their title either way. An unknown value fails
 # the boot. Production pins `always` (env PLUGINS_PAPERLESS_TITLE_POLICY).
 #
-# The tag gate's names (#61, CONTEXT.md "Tag gate"): tag_inbox marks a
+# The tag gate's names (#61, GLOSSARY.md "Tag gate"): tag_inbox marks a
 # document still to process, tag_done one processed, tag_duplicate a
 # byte-identical copy of another document (it replaces the inbox tag). The
 # Paperless workflow trigger must filter on the same inbox and done tags.
@@ -73,7 +73,7 @@ plugins: {}
 # llm.roles.embedding resolves to) and dense_size in its QDrant metadata; an
 # existing unstamped one is adopted once (WARNING), a different stamp fails
 # the boot. Building a new one side by side: `bootstrap --create-only`, then
-# `reembed`, then `--repoint-alias` (CONTEXT.md, "Switching the physical
+# `reembed`, then `--repoint-alias` (docs/operations.md, "Switching the physical
 # collection").
 # Production pins the defaults (env PLUGINS_QDRANT_PHYSICAL_COLLECTION /
 # PLUGINS_QDRANT_DENSE_SIZE); `url` and `api_key` belong in env.
@@ -199,7 +199,7 @@ llm:
     # Exactly one model, never fallbacks (#61): the qdrant plugin stamps its
     # collection with this model id and fails the boot otherwise, because a
     # fallback would mix two models' vectors in one collection. Changing it
-    # means a new physical collection and a re-embed (CONTEXT.md, QDrant).
+    # means a new physical collection and a re-embed (GLOSSARY.md, "Model stamp").
     embedding:
       primary: bge-m3@litellm-main
       fallbacks: []
