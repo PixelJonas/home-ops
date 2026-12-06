@@ -181,7 +181,7 @@ spec:
               agent-runtime:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/agent_runtime
-                  digest: "sha256:6ebb4d94360f55089dbee7ecdee327112409d865dcbf58131588696953e21cf0"
+                  digest: "sha256:1ab56c8b6bcb764e0a06786d6039fce9f64819a3649ed9b9529b7ee9f8eab5e5"
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
