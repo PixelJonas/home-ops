@@ -4,6 +4,7 @@ metadata:
   name: tymeslot-db
   namespace: tymeslot
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "100"
 spec:
   instances: 1

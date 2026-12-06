@@ -3,4 +3,5 @@ kind: Namespace
 metadata:
   name: knowhere
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "-1"

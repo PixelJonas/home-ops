@@ -10,10 +10,11 @@
 #   - validate_manifests.sh --changed: renders only the build targets that
 #     pull in a changed path (bases and templates select their dependents),
 #     at most 2 in parallel. A change to a validator input (this script,
-#     validate_manifests.sh, .kube-linter.yaml, a renderer pin in mise.toml/
-#     mise.lock) or a path it can't map renders every top-level target.
-#   - repo-specific tests whose inputs changed (hogwarts drill, promtool),
-#     when the repo has them
+#     validate_manifests.sh, .kube-linter.yaml, the stateful-guards checker
+#     or its opt-out list, a renderer pin in mise.toml/mise.lock) or a path
+#     it can't map renders every top-level target.
+#   - repo-specific tests whose inputs changed (hogwarts drill, promtool,
+#     the stateful-guards checker's unit tests), when the repo has them
 #
 # CI runs everything in full on the PR (and --all nightly); don't run the
 # full validate_manifests.sh locally unless you are debugging it.
@@ -126,7 +127,7 @@ run "gitleaks (branch commits, staged, unstaged, untracked)" leaks
 
 # --- manifests ---------------------------------------------------------------
 global_reason=""
-for f in scripts/validate_manifests.sh .kube-linter.yaml; do
+for f in scripts/validate_manifests.sh .kube-linter.yaml scripts/check_stateful_guards.py .github/stateful-guard-optout.txt; do
   grep -qx "$f" "$work/all" && global_reason="$f changed"
 done
 if git diff "$base" -- mise.toml mise.lock |
@@ -172,6 +173,14 @@ if [ -x scripts/test_hogwarts_drill.sh ]; then
     run "hogwarts drill guard rails" ./scripts/test_hogwarts_drill.sh
   else
     skip "hogwarts drill (inputs unchanged)"
+  fi
+fi
+
+if [ -f scripts/test_check_stateful_guards.py ]; then
+  if grep -qE '^scripts/(test_)?check_stateful_guards\.py$' "$work/all"; then
+    run "stateful-guards unit tests" python3 -I scripts/test_check_stateful_guards.py
+  else
+    skip "stateful-guards unit tests (checker unchanged)"
   fi
 fi
 

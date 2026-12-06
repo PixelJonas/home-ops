@@ -4,6 +4,7 @@ metadata:
   name: syno-db-backup
   namespace: paperless
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "200"
 spec:
   accessModes:

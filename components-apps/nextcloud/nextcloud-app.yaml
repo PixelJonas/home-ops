@@ -162,6 +162,10 @@ spec:
             storageClass: synology-nfs-storage
             accessMode: ReadWriteOnce
             size: 100Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+          annotations:
+            argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
         # Distributed cache + file locking: nextcloud-valkey (valkey.yaml)
         # instead of the bitnami Redis subchart.

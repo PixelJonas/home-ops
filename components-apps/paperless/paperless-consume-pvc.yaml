@@ -21,6 +21,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: nfs-paperless-consume
   namespace: paperless
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteMany

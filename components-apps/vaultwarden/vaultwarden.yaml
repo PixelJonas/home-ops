@@ -78,6 +78,8 @@ spec:
             storageClass: lvms-vg1
             accessMode: ReadWriteOnce
             size: 1Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   project: cluster-apps
   syncPolicy:

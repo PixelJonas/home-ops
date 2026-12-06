@@ -115,6 +115,8 @@ spec:
           enabled: true
           size: 20Gi
           storageClass: lvms-vg1
+          annotations:
+            argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   project: cluster-apps
   syncPolicy:

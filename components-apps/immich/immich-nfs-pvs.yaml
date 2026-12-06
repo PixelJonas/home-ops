@@ -26,6 +26,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: immich-app-library
   namespace: immich
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce
@@ -64,6 +66,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: immich-app-cache
   namespace: immich
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

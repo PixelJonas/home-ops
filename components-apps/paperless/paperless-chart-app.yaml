@@ -157,6 +157,8 @@ spec:
             accessMode: ReadWriteOnce
             storageClass: lvms-vg1
             size: 3Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           media:
             enabled: true
             globalMounts:
@@ -164,6 +166,8 @@ spec:
             accessMode: ReadWriteOnce
             storageClass: lvms-vg1
             size: 15Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           export:
             enabled: true
             globalMounts:
@@ -171,6 +175,8 @@ spec:
             accessMode: ReadWriteOnce
             storageClass: synology-nfs-storage
             size: 20Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           consume:
             # Only the `legacy/` subdir of the share (ingestbuddy#9) -- its
             # sibling `inbox/` belongs to ingestbuddy's NFS poller and must

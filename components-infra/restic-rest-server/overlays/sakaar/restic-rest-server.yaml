@@ -38,6 +38,8 @@ spec:
             storageClass: lvms-vg1
             accessMode: ReadWriteOnce
             size: 200Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           htpasswd:
             type: secret
             name: restic-rest-server-htpasswd

@@ -128,6 +128,10 @@ jobs:
           path: ~/.cache/kubeconform
           key: kubeconform-${{ steps.schema-week.outputs.week }}
           restore-keys: kubeconform-
+      # Unit tests of the checker validate_manifests.sh runs per target
+      # (report-only stateful guards, D8).
+      - name: Stateful-guards checker unit tests
+        run: python3 -I scripts/test_check_stateful_guards.py
       # yamllint has its own job. Pushes and PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.

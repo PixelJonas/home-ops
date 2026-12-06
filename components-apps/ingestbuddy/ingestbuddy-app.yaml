@@ -433,6 +433,8 @@ spec:
               valkey:
                 valkey:
                   - path: /data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           # NFS scan inbox (ingestbuddy#9) -- static PV/PVC in
           # ingestbuddy-inbox-pvc.yaml, NAS path
           # /volume1/configs/paperless/consume/inbox. api controller only:

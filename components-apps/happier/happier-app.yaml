@@ -159,6 +159,8 @@ spec:
             globalMounts:
               - path: /data
             size: 5Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
           tmp:
             # Writable scratch in case the server or its Node runtime
             # writes to /tmp (unverified, see upstream #211).
