@@ -9,6 +9,7 @@ resources:
   - external-gitea-ssh-key.yaml
   - packages-pvc.yaml
   - gitea-chart-app.yaml
+  - gitea-actions-tailnet-service.yaml
   - ./backup
   - bootstrap-rbac.yaml
   - bootstrap-job.yaml
