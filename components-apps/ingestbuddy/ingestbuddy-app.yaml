@@ -45,8 +45,8 @@ spec:
                   # generic webhook plugin (was the taxbuddy plugin). The
                   # instance name is the sink name, so it must stay
                   # `taxbuddy` (sink_dispatches history, re-OCR callback).
-                  # Never also set PLUGINS_TAXBUDDY_ENABLED: both at once fail
-                  # boot on the duplicate `taxbuddy` sink.
+                  # Never set PLUGINS_TAXBUDDY_ENABLED: the taxbuddy plugin is
+                  # gone, so boot fails with "enabled but not installed".
                   PLUGINS_WEBHOOK_ENABLED: "true"
                   PLUGINS_WEBHOOK_INSTANCES__TAXBUDDY__REQUIRES_NAMESPACE: tax
                   # taxbuddy's review marker: never offered as a topic tag.
@@ -222,8 +222,8 @@ spec:
                   # generic webhook plugin (was the taxbuddy plugin). The
                   # instance name is the sink name, so it must stay
                   # `taxbuddy` (sink_dispatches history, re-OCR callback).
-                  # Never also set PLUGINS_TAXBUDDY_ENABLED: both at once fail
-                  # boot on the duplicate `taxbuddy` sink.
+                  # Never set PLUGINS_TAXBUDDY_ENABLED: the taxbuddy plugin is
+                  # gone, so boot fails with "enabled but not installed".
                   PLUGINS_WEBHOOK_ENABLED: "true"
                   PLUGINS_WEBHOOK_INSTANCES__TAXBUDDY__REQUIRES_NAMESPACE: tax
                   # taxbuddy's review marker: never offered as a topic tag.
@@ -272,8 +272,8 @@ spec:
                         name: ingestbuddy-credentials
                         key: QDRANT_API_KEY
                   # taxbuddy's ingestion-api POST /intake/ingestbuddy
-                  # (taxbuddy#109/#148), worker only. Auth is the static
-                  # X-Ingestbuddy-Signature header carrying
+                  # (taxbuddy#109/#148), worker only. Deliveries are signed
+                  # (Standard Webhooks HMAC, ingestbuddy ADR-0009) with
                   # TAXBUDDY_WEBHOOK_SECRET (Doppler
                   # TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET, the same key
                   # taxbuddy's INGESTBUDDY_INTAKE_SECRET reads). The re-OCR
