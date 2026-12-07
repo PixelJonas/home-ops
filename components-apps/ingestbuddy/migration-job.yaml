@@ -37,11 +37,11 @@ spec:
         - name: ingestbuddy-ghcr-pull-secret
       containers:
         - name: migrate
-          # Same image + digest as the api controller in
-          # ingestbuddy-app.yaml — ingestbuddy's release.yml bumps both in
-          # the same PR, so the migrations applied here always match the
-          # code being rolled out.
-          image: "ghcr.io/pixeljonas/ingestbuddy/pipeline_api@sha256:3ae34a80610cf0f05232f48bc1cf7bfdd2fcedddffc304e4fc7366719a736cfb"
+          # Same image + tag + digest as the api controller in
+          # ingestbuddy-app.yaml — each grouped release-image PR updates both
+          # together, so the migrations applied here always match the code
+          # being rolled out.
+          image: "ghcr.io/pixeljonas/ingestbuddy-api:0.2.0@sha256:4a62414d8fa620ec30a73afa4f66805ef5f5728264070f5f72a4e22c979b500f"
           # ingest_core ships an alembic.ini + `alembic` CLI, but alembic.ini
           # lives at packages/ingest_core/alembic.ini (repo-root-relative,
           # alongside pyproject.toml) — it is NOT part of the installed
