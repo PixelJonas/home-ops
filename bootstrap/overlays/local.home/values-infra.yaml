@@ -249,12 +249,6 @@ applications:
           namespace: starknet
           jsonPointers:
             - /spec
-        - group: cdi.kubevirt.io
-          kind: DataVolume
-          name: starknet-home
-          namespace: starknet
-          jsonPointers:
-            - /spec
         - group: kubevirt.io
           kind: VirtualMachine
           name: starknet

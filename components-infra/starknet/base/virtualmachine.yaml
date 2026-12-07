@@ -3,7 +3,7 @@
 # can use idle capacity. Memory requests equal limits, 1 GiB above the guest for
 # QEMU/libvirt, making memory the only hard limit.
 #
-# Both disks are node-local lvms-vg1 volumes. evictionStrategy None makes a node
+# The root disk is node-local lvms-vg1. evictionStrategy None makes a node
 # drain stop the VM rather than wait for an impossible live migration.
 # The only NIC is the default pod network; infra-ops installs tailnet access later.
 apiVersion: kubevirt.io/v1
@@ -13,10 +13,11 @@ metadata:
   namespace: starknet
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
-    # After the cloud-init Secret and together with the WaitForFirstConsumer disks.
+    # After the cloud-init Secret and together with the WaitForFirstConsumer disk.
     argocd.argoproj.io/sync-wave: "1"
 spec:
-  runStrategy: Always
+  # Power on manually after bootstrap; ArgoCD ignores later runStrategy changes.
+  runStrategy: Halted
   template:
     metadata:
       labels:
@@ -42,10 +43,6 @@ spec:
               bootOrder: 1
               disk:
                 bus: virtio
-            - name: homedisk
-              disk:
-                bus: virtio
-              serial: homedisk
             - name: cloudinitdisk
               disk:
                 bus: virtio
@@ -59,9 +56,6 @@ spec:
         - name: rootdisk
           dataVolume:
             name: starknet-rootdisk
-        - name: homedisk
-          dataVolume:
-            name: starknet-home
         - name: cloudinitdisk
           cloudInitNoCloud:
             secretRef:

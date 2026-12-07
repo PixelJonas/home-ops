@@ -1,7 +1,5 @@
 resources:
   - namespace.yaml
   - datavolume-rootdisk.yaml
-  - datavolume-home.yaml
   - external-secret-cloudinit.yaml
   - virtualmachine.yaml
-  - ./backup

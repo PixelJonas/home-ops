@@ -1,5 +1,5 @@
-# Disposable Ubuntu 24.04 root disk; infra-ops Ansible rebuilds its configuration.
-# The dated cloud-image pin matches hogwarts. Persistent state lives on starknet-home.
+# Ubuntu 24.04 root disk; infra-ops Ansible rebuilds its configuration.
+# The dated cloud-image pin matches hogwarts. Prune/Delete guards preserve the disk.
 apiVersion: cdi.kubevirt.io/v1beta1
 kind: DataVolume
 metadata:

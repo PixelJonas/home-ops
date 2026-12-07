@@ -35,12 +35,15 @@ spec:
         # touched all its RAM left ~36 MB of file cache in the virt-launcher
         # cgroup: QEMU's binaries were evicted and re-read at ~260 MB/s from
         # the altus root SSD, and guest disk latency hit seconds
-        # (2026-11-27). Requests == limits keeps the pod out of the eviction
+        # (2026-11-27). Memory requests == limits keeps the pod out of the eviction
         # order.
         memory:
           guest: 18Gi
         resources:
+          # ADR 0004: knowhere gets a 4:1 CPU weight over Starknet, with no
+          # CPU limit, at its next restart. Memory requests still equal limits.
           requests:
+            cpu: "4"
             memory: 19Gi
           limits:
             memory: 19Gi

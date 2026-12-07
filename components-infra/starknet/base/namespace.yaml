@@ -3,6 +3,6 @@ kind: Namespace
 metadata:
   name: starknet
   annotations:
-    # Removing this Application must not delete the VM disks with the namespace.
+    # Removing this Application must not delete the VM root disk with the namespace.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "-1"
