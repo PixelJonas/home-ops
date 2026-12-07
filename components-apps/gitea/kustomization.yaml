@@ -24,5 +24,6 @@ configMapGenerator:
       - install-workflow-lock.sh
       - workflow-lock-repos
     options:
+      disableNameSuffixHash: true
       annotations:
         argocd.argoproj.io/sync-wave: "30"

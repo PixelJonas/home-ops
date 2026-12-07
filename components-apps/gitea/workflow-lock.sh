@@ -13,6 +13,7 @@ locked_paths=(
 default_ref=""
 default_tip=""
 status=0
+git_read=(git --no-replace-objects)
 
 while read -r old_tip new_tip ref extra; do
   if [ -z "${old_tip:-}" ] || [ -z "${new_tip:-}" ] || [ -z "${ref:-}" ] || [ -n "${extra:-}" ]; then
@@ -22,6 +23,11 @@ while read -r old_tip new_tip ref extra; do
   fi
 
   case "$ref" in
+    refs/replace/*)
+      echo "Workflow lock: replacement refs are forbidden for starknet; refused $ref." >&2
+      status=1
+      continue
+      ;;
     refs/heads/*) ;;
     *) continue ;;
   esac
@@ -31,21 +37,21 @@ while read -r old_tip new_tip ref extra; do
   fi
 
   if [ -z "$default_tip" ]; then
-    if ! default_ref=$(git symbolic-ref --quiet HEAD) ||
-      ! default_tip=$(git rev-parse --verify "$default_ref^{commit}" 2>/dev/null); then
+    if ! default_ref=$("${git_read[@]}" symbolic-ref --quiet HEAD) ||
+      ! default_tip=$("${git_read[@]}" rev-parse --verify "$default_ref^{commit}" 2>/dev/null); then
       echo "Workflow lock: cannot resolve the current default branch; refusing safely. Contact the Infrastructure Service Team." >&2
       status=1
       continue
     fi
   fi
 
-  if ! git cat-file -e "$new_tip^{commit}" 2>/dev/null; then
+  if ! "${git_read[@]}" cat-file -e "$new_tip^{commit}" 2>/dev/null; then
     echo "Workflow lock: cannot resolve the new tip of $ref; refusing safely. Contact the Infrastructure Service Team." >&2
     status=1
     continue
   fi
 
-  if ! differences=$(git diff --name-status "$default_tip" "$new_tip" -- "${locked_paths[@]}"); then
+  if ! differences=$("${git_read[@]}" diff --name-status "$default_tip" "$new_tip" -- "${locked_paths[@]}"); then
     echo "Workflow lock: cannot compare $ref with the default branch; refusing safely. Contact the Infrastructure Service Team." >&2
     status=1
     continue

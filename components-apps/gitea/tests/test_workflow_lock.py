@@ -108,6 +108,27 @@ class WorkflowLockTest(unittest.TestCase):
         result = self.push("review", pusher="starknet-review")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_replacement_ref_cannot_hide_workflow_changes(self):
+        clean_tip = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("checkout", "-b", "replacement-attack")
+        malicious_tip = self.commit(
+            {".gitea/workflows/ci.yml": "name: malicious\n"},
+            "modified workflow",
+        )
+        self.git("replace", malicious_tip, clean_tip)
+        replacement_ref = f"refs/replace/{malicious_tip}"
+        result = self.push(replacement_ref, pusher="jonas")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.assert_locked(self.push("replacement-attack"))
+        self.assert_locked(self.push(f":{replacement_ref}"))
+
+        self.git("--no-replace-objects", "checkout", "main")
+        self.git("checkout", "-b", "ordinary-with-replacement")
+        self.commit({"ordinary.txt": "ordinary change\n"}, "ordinary change")
+        result = self.push("ordinary-with-replacement")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_old_commit_and_force_back_move_are_refused(self):
         self.commit({".gitea/workflows/ci.yml": "name: old\n"}, "old workflow")
         old_tip = self.git("rev-parse", "HEAD").stdout.strip()
@@ -157,10 +178,13 @@ class WorkflowLockInstallerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"
-            source.mkdir()
+            projected = source / "..data"
+            projected.mkdir(parents=True)
             for name in ("workflow-lock.sh", "install-workflow-lock.sh"):
-                shutil.copyfile(COMPONENT / name, source / name)
-            (source / "workflow-lock-repos").write_text("Owner/Enabled\n")
+                shutil.copyfile(COMPONENT / name, projected / name)
+            (projected / "workflow-lock-repos").write_text("Owner/Enabled\n")
+            for name in ("workflow-lock.sh", "install-workflow-lock.sh", "workflow-lock-repos"):
+                (source / name).symlink_to(f"..data/{name}")
             data = root / "data"
             enabled = data / "git/gitea-repositories/owner/enabled.git"
             other = data / "git/gitea-repositories/owner/other.git"
@@ -182,6 +206,61 @@ class WorkflowLockInstallerTest(unittest.TestCase):
             self.assertEqual(Path(os.readlink(link)), data / "gitea/starknet/workflow-lock")
             self.assertEqual(link.stat().st_mode & 0o777, 0o555)
             self.assertFalse((other / "hooks/pre-receive.d/starknet-workflow-lock").exists())
+
+    def test_unsafe_repository_components_are_refused(self):
+        for entry in ("../escape", "./escape", "owner/..", "owner/.", "owner/../../escape"):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                source = root / "source"
+                source.mkdir()
+                for name in ("workflow-lock.sh", "install-workflow-lock.sh"):
+                    shutil.copyfile(COMPONENT / name, source / name)
+                (source / "workflow-lock-repos").write_text(f"{entry}\n")
+                data = root / "data"
+                repo_root = data / "git/gitea-repositories"
+                repo_root.mkdir(parents=True)
+                env = os.environ.copy()
+                env["GITEA_DATA_ROOT"] = str(data)
+
+                result = subprocess.run(
+                    ["bash", str(source / INSTALLER.name)],
+                    env=env,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((root / "escape.git").exists())
+                self.assertFalse((repo_root / "escape.git").exists())
+
+    def test_repository_symlink_cannot_escape_repo_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            source.mkdir()
+            for name in ("workflow-lock.sh", "install-workflow-lock.sh"):
+                shutil.copyfile(COMPONENT / name, source / name)
+            (source / "workflow-lock-repos").write_text("owner/escape\n")
+            data = root / "data"
+            repo_root = data / "git/gitea-repositories"
+            repo_root.mkdir(parents=True)
+            outside = root / "outside"
+            (outside / "escape.git").mkdir(parents=True)
+            (repo_root / "owner").symlink_to(outside, target_is_directory=True)
+            env = os.environ.copy()
+            env["GITEA_DATA_ROOT"] = str(data)
+
+            result = subprocess.run(
+                ["bash", str(source / INSTALLER.name)],
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse((outside / "escape.git/hooks/pre-receive.d/starknet-workflow-lock").exists())
 
 
 if __name__ == "__main__":

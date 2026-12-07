@@ -8,6 +8,9 @@ repo_root=${GITEA_REPOSITORY_ROOT:-"$data_root/git/gitea-repositories"}
 lock_dir="$data_root/gitea/starknet"
 lock="$lock_dir/workflow-lock"
 
+mkdir -p "$repo_root"
+repo_root=$(realpath -m -- "$repo_root")
+
 mkdir -p "$lock_dir"
 cp "$script_dir/workflow-lock.sh" "$lock.tmp"
 chmod 0555 "$lock.tmp"
@@ -17,12 +20,23 @@ while IFS= read -r repo || [ -n "$repo" ]; do
   case "$repo" in
     "" | \#*) continue ;;
   esac
-  if [[ ! "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+  owner=${repo%%/*}
+  name=${repo#*/}
+  if [[ ! "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+    [ "$owner" = "." ] || [ "$owner" = ".." ] ||
+    [ "$name" = "." ] || [ "$name" = ".." ]; then
     echo "Invalid workflow-lock repository entry: $repo" >&2
     exit 1
   fi
 
-  repo_dir="$repo_root/${repo,,}.git"
+  repo_dir=$(realpath -m -- "$repo_root/${owner,,}/${name,,}.git")
+  case "$repo_dir" in
+    "$repo_root"/*) ;;
+    *)
+      echo "Workflow-lock repository escapes the repository root: $repo" >&2
+      exit 1
+      ;;
+  esac
   if [ ! -d "$repo_dir" ]; then
     echo "Workflow-lock repository does not exist: $repo" >&2
     exit 1

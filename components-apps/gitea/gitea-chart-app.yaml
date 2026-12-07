@@ -72,6 +72,29 @@ spec:
           - name: packages
             persistentVolumeClaim:
               claimName: gitea-packages
+          - name: workflow-lock
+            configMap:
+              name: gitea-workflow-lock
+              defaultMode: 0555
+
+        postExtraInitContainers:
+          - name: install-workflow-lock
+            image: quay.io/openshift/origin-cli:5.1
+            command: ["/bin/bash", "/opt/starknet-workflow-lock/install-workflow-lock.sh"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+              runAsNonRoot: true
+              seccompProfile:
+                type: RuntimeDefault
+            volumeMounts:
+              - name: data
+                mountPath: /data
+              - name: workflow-lock
+                mountPath: /opt/starknet-workflow-lock
+                readOnly: true
+
         # Main container only: the init containers never touch package storage.
         extraContainerVolumeMounts:
           - name: packages
