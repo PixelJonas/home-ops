@@ -89,7 +89,7 @@ jobs:
         with:
           cache: true
       - name: shellcheck
-        run: mise exec -- shellcheck scripts/*.sh bootstrap.sh
+        run: mise exec -- shellcheck scripts/*.sh bootstrap.sh components-apps/gitea/install-workflow-lock.sh components-apps/gitea/workflow-lock.sh
 
   hadolint:
     runs-on: ubuntu-latest
@@ -132,6 +132,8 @@ jobs:
       # (report-only stateful guards, D8).
       - name: Stateful-guards checker unit tests
         run: python3 -I scripts/test_check_stateful_guards.py
+      - name: Gitea workflow-lock seam tests
+        run: python3 -I components-apps/gitea/tests/test_workflow_lock.py
       # yamllint has its own job. Pushes and PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.

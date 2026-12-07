@@ -45,6 +45,10 @@ spec:
               DOMAIN: "git.janz.digital"
             service:
               DISABLE_REGISTRATION: true
+            repository:
+              ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: false
+            "cron.deleted_branches_cleanup":
+              OLDER_THAN: 168h
             security:
               REVERSE_PROXY_TRUSTED_PROXIES: "10.42.0.11/32,10.128.0.0/14"
               # Hosts webhooks (and OAuth2 clients) may call. Default

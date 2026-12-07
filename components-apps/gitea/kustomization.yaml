@@ -15,3 +15,14 @@ resources:
   - bootstrap-job.yaml
   - gitea-actions-privileged-clusterrolebinding.yaml
   - gitea-actions-chart-app.yaml
+
+configMapGenerator:
+  - name: gitea-workflow-lock
+    namespace: gitea
+    files:
+      - workflow-lock.sh
+      - install-workflow-lock.sh
+      - workflow-lock-repos
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "30"

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+COMPONENT = Path(__file__).resolve().parents[1]
+HOOK = COMPONENT / "workflow-lock.sh"
+INSTALLER = COMPONENT / "install-workflow-lock.sh"
+
+
+class WorkflowLockTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.server = self.root / "server.git"
+        self.work = self.root / "work"
+        self.git("init", "--bare", "--initial-branch=main", str(self.server), cwd=self.root)
+        self.git("init", "--initial-branch=main", str(self.work), cwd=self.root)
+        self.git("config", "user.name", "Test User")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("remote", "add", "origin", str(self.server))
+        self.commit({"README.md": "initial\n"}, "initial")
+        self.push("main", pusher="jonas")
+
+        hooks = self.server / "hooks"
+        custom_dir = hooks / "pre-receive.d"
+        custom_dir.mkdir()
+        custom = custom_dir / "starknet-workflow-lock"
+        shutil.copyfile(HOOK, custom)
+        custom.chmod(0o555)
+        dispatcher = hooks / "pre-receive"
+        dispatcher.write_text(
+            "#!/bin/sh\n"
+            "data=$(cat)\n"
+            'for hook in "${GIT_DIR:-.}/hooks/pre-receive.d"/*; do\n'
+            '  test -x "$hook" && test -f "$hook" || continue\n'
+            '  echo "$data" | "$hook" || exit $?\n'
+            "done\n"
+        )
+        dispatcher.chmod(0o755)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def git(self, *args, cwd=None, env=None, check=True):
+        command_env = os.environ.copy()
+        for key in list(command_env):
+            if key.startswith("GIT_"):
+                command_env.pop(key)
+        if env:
+            command_env.update(env)
+        return subprocess.run(
+            ["git", *args],
+            cwd=cwd or self.work,
+            env=command_env,
+            check=check,
+            capture_output=True,
+            text=True,
+        )
+
+    def commit(self, files, message):
+        for name, content in files.items():
+            path = self.work / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        self.git("add", "--all")
+        self.git("commit", "-m", message)
+        return self.git("rev-parse", "HEAD").stdout.strip()
+
+    def push(self, refspec, pusher="starknet", force=False):
+        args = ["push", "origin"]
+        if force:
+            args.append("--force")
+        args.append(refspec)
+        return self.git(*args, env={"GITEA_PUSHER_NAME": pusher}, check=False)
+
+    def assert_locked(self, result):
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Workflow lock:", result.stderr)
+
+    def test_every_locked_path_is_refused_and_other_changes_pass(self):
+        paths = (
+            ".gitea/workflows/ci.yml",
+            ".github/workflows/ci.yml",
+            ".gitea/actions/test/action.yml",
+            ".github/actions/test/action.yml",
+        )
+        for index, path in enumerate(paths):
+            with self.subTest(path=path):
+                branch = f"locked-{index}"
+                self.git("checkout", "-b", branch, "main")
+                self.commit({path: "name: test\n"}, "workflow change")
+                self.assert_locked(self.push(branch))
+                self.git("checkout", "main")
+
+        self.git("checkout", "-b", "ordinary", "main")
+        self.commit({"src/main.txt": "ordinary change\n"}, "ordinary change")
+        result = self.push("ordinary")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_non_starknet_pusher_is_not_locked(self):
+        self.git("checkout", "-b", "review")
+        self.commit({".gitea/workflows/ci.yml": "name: review\n"}, "review workflow")
+        result = self.push("review", pusher="starknet-review")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_old_commit_and_force_back_move_are_refused(self):
+        self.commit({".gitea/workflows/ci.yml": "name: old\n"}, "old workflow")
+        old_tip = self.git("rev-parse", "HEAD").stdout.strip()
+        self.commit({".gitea/workflows/ci.yml": "name: current\n"}, "current workflow")
+        current_tip = self.git("rev-parse", "HEAD").stdout.strip()
+        result = self.push("main", pusher="jonas")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.git("branch", "old", old_tip)
+        self.assert_locked(self.push("old"))
+
+        self.git("branch", "moving", current_tip)
+        result = self.push("moving")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.git("branch", "-f", "moving", old_tip)
+        self.assert_locked(self.push("moving", force=True))
+
+    def test_refusal_explains_merge_in_and_merge_makes_push_pass(self):
+        self.commit({".gitea/workflows/ci.yml": "name: old\n"}, "old workflow")
+        old_tip = self.git("rev-parse", "HEAD").stdout.strip()
+        self.commit({".gitea/workflows/ci.yml": "name: current\n"}, "current workflow")
+        result = self.push("main", pusher="jonas")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.git("checkout", "-b", "task", old_tip)
+        self.commit({"task.txt": "task\n"}, "task work")
+
+        result = self.push("task")
+        self.assert_locked(result)
+        self.assertIn("Merge the current default branch ('main')", result.stderr)
+
+        self.git("merge", "main", "-m", "merge current workflows")
+        result = self.push("task")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_branch_deletion_is_allowed(self):
+        self.git("checkout", "-b", "disposable")
+        self.commit({".gitea/workflows/ci.yml": "name: different\n"}, "different workflow")
+        result = self.push("disposable", pusher="jonas")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        result = self.push(":refs/heads/disposable")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class WorkflowLockInstallerTest(unittest.TestCase):
+    def test_only_listed_repository_gets_server_owned_hook(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            source.mkdir()
+            for name in ("workflow-lock.sh", "install-workflow-lock.sh"):
+                shutil.copyfile(COMPONENT / name, source / name)
+            (source / "workflow-lock-repos").write_text("Owner/Enabled\n")
+            data = root / "data"
+            enabled = data / "git/gitea-repositories/owner/enabled.git"
+            other = data / "git/gitea-repositories/owner/other.git"
+            enabled.mkdir(parents=True)
+            other.mkdir(parents=True)
+            env = os.environ.copy()
+            env["GITEA_DATA_ROOT"] = str(data)
+
+            subprocess.run(
+                ["bash", str(source / INSTALLER.name)],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+            link = enabled / "hooks/pre-receive.d/starknet-workflow-lock"
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(Path(os.readlink(link)), data / "gitea/starknet/workflow-lock")
+            self.assertEqual(link.stat().st_mode & 0o777, 0o555)
+            self.assertFalse((other / "hooks/pre-receive.d/starknet-workflow-lock").exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

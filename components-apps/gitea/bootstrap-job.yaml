@@ -12,9 +12,18 @@ spec:
     spec:
       serviceAccountName: gitea-bootstrap
       restartPolicy: Never
+      volumes:
+        - name: workflow-lock
+          configMap:
+            name: gitea-workflow-lock
+            defaultMode: 0555
       containers:
         - name: bootstrap
           image: quay.io/openshift/origin-cli:5.1
+          volumeMounts:
+            - name: workflow-lock
+              mountPath: /opt/starknet-workflow-lock
+              readOnly: true
           env:
             - name: GITEA_URL
               value: "http://gitea-app-http.gitea.svc.cluster.local:3000"
@@ -43,6 +52,25 @@ spec:
                 sleep 5
               done
               echo "Gitea is up."
+
+              echo "Installing the reusable workflow lock..."
+              POD=$(oc get pods -n gitea \
+                -l app.kubernetes.io/name=gitea,app.kubernetes.io/instance=gitea-app \
+                --field-selector status.phase=Running \
+                -o jsonpath='{.items[0].metadata.name}')
+              if [ -z "$POD" ]; then
+                echo "ERROR: no running Gitea pod found" >&2
+                exit 1
+              fi
+              tar -C /opt/starknet-workflow-lock -cf - \
+                workflow-lock.sh install-workflow-lock.sh workflow-lock-repos |
+                oc exec -i -n gitea "$POD" -c gitea -- /bin/bash -c '
+                  set -euo pipefail
+                  work=$(mktemp -d /tmp/starknet-workflow-lock.XXXXXX)
+                  trap "rm -rf \"$work\"" EXIT
+                  tar -x -C "$work"
+                  /bin/bash "$work/install-workflow-lock.sh"
+                '
 
               echo "Authorizing SSH key..."
               curl -sf -u "$GITEA_ADMIN_USER:$GITEA_ADMIN_PASSWORD" \

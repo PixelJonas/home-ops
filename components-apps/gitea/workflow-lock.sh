@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+set -u
+
+[ "${GITEA_PUSHER_NAME:-}" = "starknet" ] || exit 0
+
+locked_paths=(
+  .gitea/workflows
+  .github/workflows
+  .gitea/actions
+  .github/actions
+)
+default_ref=""
+default_tip=""
+status=0
+
+while read -r old_tip new_tip ref extra; do
+  if [ -z "${old_tip:-}" ] || [ -z "${new_tip:-}" ] || [ -z "${ref:-}" ] || [ -n "${extra:-}" ]; then
+    echo "Workflow lock: malformed ref update; refusing safely. Contact the Infrastructure Service Team." >&2
+    status=1
+    continue
+  fi
+
+  case "$ref" in
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+
+  if [[ "$new_tip" =~ ^0+$ ]]; then
+    continue
+  fi
+
+  if [ -z "$default_tip" ]; then
+    if ! default_ref=$(git symbolic-ref --quiet HEAD) ||
+      ! default_tip=$(git rev-parse --verify "$default_ref^{commit}" 2>/dev/null); then
+      echo "Workflow lock: cannot resolve the current default branch; refusing safely. Contact the Infrastructure Service Team." >&2
+      status=1
+      continue
+    fi
+  fi
+
+  if ! git cat-file -e "$new_tip^{commit}" 2>/dev/null; then
+    echo "Workflow lock: cannot resolve the new tip of $ref; refusing safely. Contact the Infrastructure Service Team." >&2
+    status=1
+    continue
+  fi
+
+  if ! differences=$(git diff --name-status "$default_tip" "$new_tip" -- "${locked_paths[@]}"); then
+    echo "Workflow lock: cannot compare $ref with the default branch; refusing safely. Contact the Infrastructure Service Team." >&2
+    status=1
+    continue
+  fi
+
+  if [ -n "$differences" ]; then
+    default_branch=${default_ref#refs/heads/}
+    {
+      echo "Workflow lock: refused $ref because its tip differs from default branch '$default_branch' in locked CI paths:"
+      echo "$differences"
+      echo "Merge the current default branch ('$default_branch') into your branch so these paths match exactly, then retry."
+      echo "If you intended to change CI, ask the Infrastructure Service Team to make that change instead."
+    } >&2
+    status=1
+  fi
+done
+
+exit "$status"
