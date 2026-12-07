@@ -1,0 +1,13 @@
+- op: replace
+  path: /spec/sourcePVC
+  value: starknet-home
+- op: replace
+  path: /spec/restic/repository
+  value: restic-config-home
+# Snapshot avoids mounting and SELinux-relabeling the live VM disk.
+- op: replace
+  path: /spec/restic/copyMethod
+  value: Snapshot
+- op: add
+  path: /spec/restic/volumeSnapshotClassName
+  value: lvms-vg1
