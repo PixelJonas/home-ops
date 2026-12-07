@@ -50,6 +50,9 @@ spec:
                   LITELLM_API_KEY:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-config, key: LITELLM_API_KEY}
+                  DESK_LOCAL_FEEDS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: DESK_LOCAL_FEEDS, optional: true}
                 resources:
                   requests: {cpu: 20m, memory: 128Mi}
                   limits: {memory: 512Mi}
