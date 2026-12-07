@@ -1,0 +1,124 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: starknet-db
+  namespace: starknet-db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "100"
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  enablePDB: false
+
+  affinity:
+    nodeSelector:
+      kubernetes.io/hostname: xandar
+
+  bootstrap:
+    initdb:
+      database: paperclip
+      owner: paperclip
+      secret:
+        name: paperclip-db-secret
+      postInitSQL:
+        # Roles are created here so the second database can be created with
+        # its owner. managed.roles below reconciles their passwords and
+        # attributes from the ExternalSecrets.
+        - CREATE ROLE starknet_migrate LOGIN
+        - CREATE ROLE starknet_quartermaster LOGIN
+        - CREATE ROLE starknet_control LOGIN
+        - CREATE ROLE starknet_sync LOGIN
+        - CREATE ROLE starknet_bridge LOGIN
+        - CREATE ROLE starknet_merge LOGIN
+        - CREATE ROLE starknet_watchdog LOGIN
+        - CREATE ROLE starknet_pause LOGIN
+        - CREATE DATABASE starknet OWNER starknet_migrate
+        # Database ACLs are the hard seam: PUBLIC retains no access to either
+        # application database, and no Starknet role receives paperclip access.
+        - REVOKE ALL ON DATABASE paperclip FROM PUBLIC
+        - REVOKE ALL ON DATABASE starknet FROM PUBLIC
+        - GRANT CONNECT, TEMPORARY ON DATABASE paperclip TO paperclip
+        - GRANT CONNECT, TEMPORARY ON DATABASE starknet TO starknet_migrate
+        - GRANT CONNECT ON DATABASE starknet TO starknet_quartermaster, starknet_control, starknet_sync, starknet_bridge, starknet_merge, starknet_watchdog, starknet_pause
+
+  managed:
+    roles:
+      - name: starknet_migrate
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Owns the starknet schema; forward-only migrations apply the table grants"
+        passwordSecret:
+          name: starknet-db-migrate
+      - name: starknet_quartermaster
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Quartermaster writes its ledger, usage, API-client, daily-report, Notify Log, provenance and unit rows"
+        passwordSecret:
+          name: starknet-db-quartermaster
+      - name: starknet_control
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Control writes company logins, projects, refused runs, its Notify Log, provenance and unit rows"
+        passwordSecret:
+          name: starknet-db-control
+      - name: starknet_sync
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Gitea sync writes its ledger, sync-cursor, Notify Log and provenance rows"
+        passwordSecret:
+          name: starknet-db-sync
+      - name: starknet_bridge
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Director bridge writes only its Notify Log and provenance rows"
+        passwordSecret:
+          name: starknet-db-bridge
+      - name: starknet_merge
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Merge step writes only its Notify Log and provenance rows"
+        passwordSecret:
+          name: starknet-db-merge
+      - name: starknet_watchdog
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Watchdog writes only watchdog nudges and its provenance rows"
+        passwordSecret:
+          name: starknet-db-watchdog
+      - name: starknet_pause
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        comment: "Pause handler's API path is the only role allowed to write pause and its Notify Log rows"
+        passwordSecret:
+          name: starknet-db-pause
+
+  storage:
+    size: 20Gi
+    storageClass: local-xandar
+
+  probes:
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 5

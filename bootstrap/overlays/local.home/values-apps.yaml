@@ -141,3 +141,8 @@ applications:
       argocd.argoproj.io/sync-wave: "300"
     source:
       path: components-apps/influxdb3
+  starknet-db:
+    annotations:
+      argocd.argoproj.io/sync-wave: "300"
+    source:
+      path: components-apps/starknet

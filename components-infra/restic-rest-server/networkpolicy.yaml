@@ -64,6 +64,7 @@ spec:
                   - paperless-mcp
                   - qdrant
                   - resilio-sync
+                  - starknet-db
                   - taxbuddy
                   - taxbuddy-hermes
                   - tymeslot
