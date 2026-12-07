@@ -388,7 +388,7 @@ spec:
               bmf-watcher:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/knowledge_service
-                  digest: "sha256:426a26f60b2ab8ae20cb212a04c3b05ab9e86d41ccf16a559036f023f4d7da1a"   # PLACEHOLDER — release.yml pins the real digest on the first taxbuddy main build that includes the watcher (P3-T02)
+                  digest: "sha256:2cf41b114097cd39bc1e46b0046a922b48605afbe85c813c67d4d60a9ef5b1ae"   # PLACEHOLDER — release.yml pins the real digest on the first taxbuddy main build that includes the watcher (P3-T02)
                   pullPolicy: IfNotPresent
                 # The image's default CMD is the HTTP service; the watcher
                 # is a one-shot module entry point.
@@ -453,7 +453,7 @@ spec:
               bgbl-watcher:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/knowledge_service
-                  digest: "sha256:426a26f60b2ab8ae20cb212a04c3b05ab9e86d41ccf16a559036f023f4d7da1a"   # taxbuddy@bc79f4b (release run 38442907648, includes #206); release.yml bumps all knowledge_service digests together
+                  digest: "sha256:2cf41b114097cd39bc1e46b0046a922b48605afbe85c813c67d4d60a9ef5b1ae"   # taxbuddy@bc79f4b (release run 38442907648, includes #206); release.yml bumps all knowledge_service digests together
                   pullPolicy: IfNotPresent
                 # The image's default CMD is the HTTP service; the watcher
                 # is a one-shot module entry point.
@@ -503,7 +503,7 @@ spec:
               knowledge-service:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/knowledge_service
-                  digest: "sha256:426a26f60b2ab8ae20cb212a04c3b05ab9e86d41ccf16a559036f023f4d7da1a"   # taxbuddy@04e4d97 (release run 35530978907); release.yml bumps on subsequent main builds
+                  digest: "sha256:2cf41b114097cd39bc1e46b0046a922b48605afbe85c813c67d4d60a9ef5b1ae"   # taxbuddy@04e4d97 (release run 35530978907); release.yml bumps on subsequent main builds
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
