@@ -1,0 +1,62 @@
+# 6 vCPU / 9 GiB guest for about eight concurrent company agent runs. The pod
+# reserves 1 CPU but has no CPU limit: knowhere wins contention while Starknet
+# can use idle capacity. Memory requests equal limits, 1 GiB above the guest for
+# QEMU/libvirt, making memory the only hard limit.
+#
+# The root disk is node-local lvms-vg1. evictionStrategy None makes a node
+# drain stop the VM rather than wait for an impossible live migration.
+# The only NIC is the default pod network; infra-ops installs tailnet access later.
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: starknet
+  namespace: starknet
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    # After the cloud-init Secret and together with the WaitForFirstConsumer disk.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # Power on manually after bootstrap; ArgoCD ignores later runStrategy changes.
+  runStrategy: Halted
+  template:
+    metadata:
+      labels:
+        kubevirt.io/domain: starknet
+    spec:
+      evictionStrategy: None
+      domain:
+        cpu:
+          model: Skylake-Client-noTSX-IBRS
+          cores: 6
+        memory:
+          guest: 9Gi
+        resources:
+          requests:
+            cpu: "1"
+            memory: 10Gi
+          limits:
+            memory: 10Gi
+        devices:
+          rng: {}
+          disks:
+            - name: rootdisk
+              bootOrder: 1
+              disk:
+                bus: virtio
+            - name: cloudinitdisk
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              masquerade: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: rootdisk
+          dataVolume:
+            name: starknet-rootdisk
+        - name: cloudinitdisk
+          cloudInitNoCloud:
+            secretRef:
+              name: starknet-cloudinit

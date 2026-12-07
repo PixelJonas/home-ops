@@ -1,0 +1,5 @@
+resources:
+  - namespace.yaml
+  - datavolume-rootdisk.yaml
+  - external-secret-cloudinit.yaml
+  - virtualmachine.yaml

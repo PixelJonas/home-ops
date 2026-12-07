@@ -229,6 +229,33 @@ applications:
           jsonPointers:
             - /spec
 
+  starknet:
+    annotations:
+      argocd.argoproj.io/sync-wave: "40"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    destination:
+      namespace: starknet
+    source:
+      path: components-infra/starknet/base
+    # DataVolume specs are immutable; never replace a disk to reconcile drift.
+    # RespectIgnoreDifferences also keeps manual runStrategy changes in effect.
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    extraFields: |
+      ignoreDifferences:
+        - group: cdi.kubevirt.io
+          kind: DataVolume
+          name: starknet-rootdisk
+          namespace: starknet
+          jsonPointers:
+            - /spec
+        - group: kubevirt.io
+          kind: VirtualMachine
+          name: starknet
+          namespace: starknet
+          jsonPointers:
+            - /spec/runStrategy
+
   hogwarts:
     annotations:
       argocd.argoproj.io/sync-wave: "40"
