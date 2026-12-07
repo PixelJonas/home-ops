@@ -32,6 +32,8 @@ spec:
                   # The Kimi model HA's own key uses; LiteLLM has no OpenAI
                   # chat model, and the Claude routes aren't for family use.
                   LITELLM_MODEL: kimi-k3.1
+                  # Children's news from WDR's MausNachrichten (fuchsbau Aufmacher spec 5.6).
+                  PROPHET_NEWS: maus
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-db-app-secret, key: uri}
