@@ -129,16 +129,22 @@ def parse_rules_table(output):
     return permissions
 
 
+def canonical_resource(resource, api_group):
+    base, separator, subresource = resource.partition("/")
+    if api_group:
+        base += f".{api_group}"
+    return base + separator + subresource
+
+
 def permissions_from_rules(rules):
     permissions = set()
     for rule in rules:
         names = rule.get("resourceNames", []) or [""]
         for verb in rule.get("verbs", []):
-            for group in rule.get("apiGroups", []):
-                suffix = f".{group}" if group else ""
+            for group in rule.get("apiGroups", [""]):
                 for resource in rule.get("resources", []):
                     for name in names:
-                        permissions.add((f"{resource}{suffix}", "", name, verb))
+                        permissions.add((canonical_resource(resource, group), "", name, verb))
             for url in rule.get("nonResourceURLs", []):
                 permissions.add(("", url, "", verb))
     return permissions
@@ -258,6 +264,14 @@ for write_verb in ("create", "update", "patch", "delete"):
     )
 
 
+def api_group_served(group, env, runner=subprocess.run):
+    result = run_oc(
+        ["api-resources", f"--api-group={group}", "-o", "name"], env, runner
+    )
+    require_clean_success(result, f"discovery for API group {group}")
+    return bool(result.stdout.strip())
+
+
 def expect_no(description, arguments, env, runner=subprocess.run):
     result = run_oc(["auth", "can-i", *arguments], env, runner)
     if result.stderr:
@@ -273,18 +287,27 @@ def expect_no(description, arguments, env, runner=subprocess.run):
     )
 
 
-def run_checks(config_dir, env, runner=subprocess.run):
+def run_checks(config_dir, env, runner=subprocess.run, defaults_path=None):
     with open(os.path.join(config_dir, "clusterrole.json"), encoding="utf-8") as stream:
         role = json.load(stream)
-    with open(
-        os.path.join(config_dir, "openshift-defaults.json"), encoding="utf-8"
-    ) as stream:
+    if defaults_path is None:
+        defaults_path = os.path.join(config_dir, "openshift-defaults.json")
+    with open(defaults_path, encoding="utf-8") as stream:
         defaults = json.load(stream)
 
     namespaces = list_namespaces(env, runner)
     for namespace in namespaces:
         review_namespace(namespace, role, defaults, env, runner)
+    kubevirt_subresources_served = api_group_served(
+        "subresources.kubevirt.io", env, runner
+    )
     for description, arguments in DENIALS:
+        if (
+            description in ("KubeVirt console", "KubeVirt VNC")
+            and not kubevirt_subresources_served
+        ):
+            print(f"ok: {description}: API group not served", flush=True)
+            continue
         expect_no(description, arguments, env, runner)
     print(f"ok: authorization contract in {len(namespaces)} namespaces", flush=True)
 

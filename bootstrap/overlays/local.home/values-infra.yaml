@@ -138,7 +138,7 @@ applications:
     annotations:
       argocd.argoproj.io/sync-wave: "11"
     source:
-      path: components-infra/starknet-infra/base
+      path: components-infra/starknet-infra/overlays/local.home
 
   cloudflared:
     annotations:
