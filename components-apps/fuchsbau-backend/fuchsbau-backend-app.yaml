@@ -36,6 +36,8 @@ spec:
                   PROPHET_NEWS: maus
                   # Page two of the Tagesprophet, the news desk (fuchsbau page-two spec).
                   PROPHET_PAGE_TWO: "on"
+                  # Page two's pictures and full texts (fuchsbau page two articles spec 9.1).
+                  PROPHET_ARTICLES: "on"
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-db-app-secret, key: uri}
