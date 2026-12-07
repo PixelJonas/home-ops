@@ -1,0 +1,478 @@
+{
+  "global": [
+    {
+      "nonResourceURLs": [
+        "/",
+        "/.well-known",
+        "/.well-known/*",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/openid-configuration",
+        "/.well-known/openid-configuration/",
+        "/api",
+        "/api/*",
+        "/apis",
+        "/apis/*",
+        "/healthz",
+        "/healthz/",
+        "/livez",
+        "/oapi",
+        "/oapi/*",
+        "/openapi",
+        "/openapi/*",
+        "/openapi/v2",
+        "/openid/v1/jwks",
+        "/openid/v1/jwks/",
+        "/osapi",
+        "/osapi/",
+        "/readyz",
+        "/swagger-2.0.0.pb-v1",
+        "/swagger.json",
+        "/swaggerapi",
+        "/swaggerapi/*",
+        "/version",
+        "/version/",
+        "/version/*"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "resources": [
+        "buildconfigs.build.openshift.io/webhooks",
+        "buildconfigs/webhooks",
+        "builds.build.openshift.io/docker",
+        "builds.build.openshift.io/jenkinspipeline",
+        "builds.build.openshift.io/optimizeddocker",
+        "builds.build.openshift.io/source",
+        "builds/docker",
+        "builds/jenkinspipeline",
+        "builds/optimizeddocker",
+        "builds/source",
+        "selfsubjectaccessreviews.authorization.k8s.io",
+        "selfsubjectreviews.authentication.k8s.io",
+        "selfsubjectrulesreviews",
+        "selfsubjectrulesreviews.authorization.k8s.io",
+        "selfsubjectrulesreviews.authorization.openshift.io"
+      ],
+      "verbs": [
+        "create"
+      ]
+    },
+    {
+      "resources": [
+        "buildconfigs.build.openshift.io/webhooks",
+        "buildconfigs/webhooks",
+        "cdiconfigs.cdi.kubevirt.io",
+        "clusterroles",
+        "clusterroles.authorization.openshift.io",
+        "clusterroles.rbac.authorization.k8s.io",
+        "consoleclidownloads.console.openshift.io",
+        "consoleexternalloglinks.console.openshift.io",
+        "consolelinks.console.openshift.io",
+        "consolenotifications.console.openshift.io",
+        "consoleplugins.console.openshift.io",
+        "consolequickstarts.console.openshift.io",
+        "consolesamples.console.openshift.io",
+        "consoleyamlsamples.console.openshift.io",
+        "guestfs.subresources.kubevirt.io",
+        "helmchartrepositories.helm.openshift.io",
+        "kubevirts.kubevirt.io",
+        "storageclasses.storage.k8s.io",
+        "storageprofiles.cdi.kubevirt.io",
+        "version.subresources.kubevirt.io",
+        "virtualmachineclusterinstancetypes.instancetype.kubevirt.io",
+        "virtualmachineclusterpreferences.instancetype.kubevirt.io",
+        "volumesnapshotclasses.snapshot.storage.k8s.io"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "resources": [
+        "cdiconfigs.cdi.kubevirt.io",
+        "clusterroles",
+        "clusterroles.authorization.openshift.io",
+        "clusterroles.rbac.authorization.k8s.io",
+        "consoleclidownloads.console.openshift.io",
+        "consoleexternalloglinks.console.openshift.io",
+        "consolelinks.console.openshift.io",
+        "consolenotifications.console.openshift.io",
+        "consoleplugins.console.openshift.io",
+        "consolequickstarts.console.openshift.io",
+        "consolesamples.console.openshift.io",
+        "consoleyamlsamples.console.openshift.io",
+        "guestfs.subresources.kubevirt.io",
+        "helmchartrepositories.helm.openshift.io",
+        "kubevirts.kubevirt.io",
+        "projectrequests",
+        "projectrequests.project.openshift.io",
+        "projects",
+        "projects.project.openshift.io",
+        "storageclasses.storage.k8s.io",
+        "storageprofiles.cdi.kubevirt.io",
+        "version.subresources.kubevirt.io",
+        "virtualmachineclusterinstancetypes.instancetype.kubevirt.io",
+        "virtualmachineclusterpreferences.instancetype.kubevirt.io",
+        "volumesnapshotclasses.snapshot.storage.k8s.io"
+      ],
+      "verbs": [
+        "list"
+      ]
+    },
+    {
+      "resources": [
+        "cdiconfigs.cdi.kubevirt.io",
+        "clusterroles.rbac.authorization.k8s.io",
+        "consoleclidownloads.console.openshift.io",
+        "consoleexternalloglinks.console.openshift.io",
+        "consolelinks.console.openshift.io",
+        "consolenotifications.console.openshift.io",
+        "consoleplugins.console.openshift.io",
+        "consolequickstarts.console.openshift.io",
+        "consolesamples.console.openshift.io",
+        "consoleyamlsamples.console.openshift.io",
+        "helmchartrepositories.helm.openshift.io",
+        "projects",
+        "projects.project.openshift.io",
+        "storageprofiles.cdi.kubevirt.io",
+        "virtualmachineclusterinstancetypes.instancetype.kubevirt.io",
+        "virtualmachineclusterpreferences.instancetype.kubevirt.io",
+        "volumesnapshotclasses.snapshot.storage.k8s.io"
+      ],
+      "verbs": [
+        "watch"
+      ]
+    },
+    {
+      "resources": [
+        "oauthaccesstokens",
+        "oauthaccesstokens.oauth.openshift.io",
+        "oauthauthorizetokens",
+        "oauthauthorizetokens.oauth.openshift.io"
+      ],
+      "verbs": [
+        "delete"
+      ]
+    },
+    {
+      "resources": [
+        "securitycontextconstraints.security.openshift.io"
+      ],
+      "verbs": [
+        "use"
+      ],
+      "resourceNames": [
+        "restricted-v2"
+      ]
+    },
+    {
+      "resources": [
+        "securitycontextconstraints.security.openshift.io"
+      ],
+      "verbs": [
+        "use"
+      ],
+      "resourceNames": [
+        "restricted-v3"
+      ]
+    },
+    {
+      "resources": [
+        "userextras.authentication.k8s.io/scopes.authorization.openshift.io"
+      ],
+      "verbs": [
+        "impersonate"
+      ]
+    },
+    {
+      "resources": [
+        "users",
+        "users.user.openshift.io"
+      ],
+      "verbs": [
+        "get"
+      ],
+      "resourceNames": [
+        "~"
+      ]
+    }
+  ],
+  "namespaces": {
+    "kube-system": [
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "extension-apiserver-authentication"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "list"
+        ],
+        "resourceNames": [
+          "extension-apiserver-authentication"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "watch"
+        ],
+        "resourceNames": [
+          "extension-apiserver-authentication"
+        ]
+      }
+    ],
+    "openshift": [
+      {
+        "resources": [
+          "clusterserviceversions.operators.coreos.com",
+          "configmaps",
+          "imagestreamimages",
+          "imagestreamimages.image.openshift.io",
+          "imagestreams",
+          "imagestreams.image.openshift.io",
+          "imagestreams.image.openshift.io/layers",
+          "imagestreams/layers",
+          "imagestreamtags",
+          "imagestreamtags.image.openshift.io",
+          "imagetags",
+          "imagetags.image.openshift.io",
+          "templates",
+          "templates.template.openshift.io"
+        ],
+        "verbs": [
+          "get"
+        ]
+      },
+      {
+        "resources": [
+          "clusterserviceversions.operators.coreos.com",
+          "imagestreamimages",
+          "imagestreamimages.image.openshift.io",
+          "imagestreams",
+          "imagestreams.image.openshift.io",
+          "imagestreamtags",
+          "imagestreamtags.image.openshift.io",
+          "imagetags",
+          "imagetags.image.openshift.io",
+          "templates",
+          "templates.template.openshift.io"
+        ],
+        "verbs": [
+          "list"
+        ]
+      },
+      {
+        "resources": [
+          "clusterserviceversions.operators.coreos.com",
+          "imagestreamimages",
+          "imagestreamimages.image.openshift.io",
+          "imagestreams",
+          "imagestreams.image.openshift.io",
+          "imagestreamtags",
+          "imagestreamtags.image.openshift.io",
+          "imagetags",
+          "imagetags.image.openshift.io",
+          "templates",
+          "templates.template.openshift.io"
+        ],
+        "verbs": [
+          "watch"
+        ]
+      }
+    ],
+    "openshift-cnv": [
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "kubevirt-ui-features"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "virtio-win"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "kubevirt-user-settings"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "patch"
+        ],
+        "resourceNames": [
+          "kubevirt-user-settings"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "update"
+        ],
+        "resourceNames": [
+          "kubevirt-user-settings"
+        ]
+      }
+    ],
+    "openshift-config-managed": [
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "openshift-network-features"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "oauth-serving-cert"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get"
+        ],
+        "resourceNames": [
+          "console-public"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "list"
+        ],
+        "resourceNames": [
+          "oauth-serving-cert"
+        ]
+      },
+      {
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "watch"
+        ],
+        "resourceNames": [
+          "oauth-serving-cert"
+        ]
+      }
+    ],
+    "openshift-virtualization-os-images": [
+      {
+        "resources": [
+          "dataimportcrons.cdi.kubevirt.io",
+          "datasources.cdi.kubevirt.io",
+          "datavolumes.cdi.kubevirt.io",
+          "namespaces",
+          "persistentvolumeclaims",
+          "persistentvolumeclaims/status",
+          "volumesnapshots.snapshot.storage.k8s.io",
+          "volumesnapshots.snapshot.storage.k8s.io/status"
+        ],
+        "verbs": [
+          "get"
+        ]
+      },
+      {
+        "resources": [
+          "dataimportcrons.cdi.kubevirt.io",
+          "datasources.cdi.kubevirt.io",
+          "datavolumes.cdi.kubevirt.io",
+          "namespaces",
+          "persistentvolumeclaims",
+          "persistentvolumeclaims/status",
+          "volumesnapshots.snapshot.storage.k8s.io",
+          "volumesnapshots.snapshot.storage.k8s.io/status"
+        ],
+        "verbs": [
+          "list"
+        ]
+      },
+      {
+        "resources": [
+          "dataimportcrons.cdi.kubevirt.io",
+          "datasources.cdi.kubevirt.io",
+          "datavolumes.cdi.kubevirt.io",
+          "namespaces",
+          "persistentvolumeclaims",
+          "persistentvolumeclaims/status",
+          "volumesnapshots.snapshot.storage.k8s.io",
+          "volumesnapshots.snapshot.storage.k8s.io/status"
+        ],
+        "verbs": [
+          "watch"
+        ]
+      },
+      {
+        "resources": [
+          "datavolumes.cdi.kubevirt.io/source"
+        ],
+        "verbs": [
+          "create"
+        ]
+      }
+    ],
+    "starknet-agents": [
+      {
+        "resources": [
+          "imagestreams.image.openshift.io/layers",
+          "imagestreams/layers"
+        ],
+        "verbs": [
+          "get"
+        ]
+      }
+    ]
+  }
+}

@@ -15,4 +15,3 @@ configMapGenerator:
     files:
       - check_authorization.py
       - clusterrole.json
-      - openshift-defaults.json
