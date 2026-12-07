@@ -26,7 +26,7 @@ spec:
               api:
                 image:
                   repository: ghcr.io/pixeljonas/ingestbuddy-api
-                  tag: 0.2.0@sha256:4a62414d8fa620ec30a73afa4f66805ef5f5728264070f5f72a4e22c979b500f
+                  tag: 0.2.1@sha256:cced471300769457180f6dd805679d97366fc2afcf00071b9b8c4c2c645069d1
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
@@ -203,7 +203,7 @@ spec:
               worker:
                 image:
                   repository: ghcr.io/pixeljonas/ingestbuddy-worker
-                  tag: 0.2.0@sha256:7d0b0b8a7c60a7825ababc2b8d465c4808fba5083326fd4d0156540d692806a8
+                  tag: 0.2.1@sha256:0aabc25ded5b873daef04d6d493b4c1a74047ba69bac6f91a2bcdc318355619d
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
