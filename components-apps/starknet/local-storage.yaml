@@ -1,0 +1,26 @@
+# Static local storage on xandar. The host directory must exist with the
+# container_file_t SELinux type before the CNPG pod starts.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: starknet-db-1
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-xandar
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /var/mnt/starknet/postgres
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - xandar
+  claimRef:
+    namespace: starknet-db
+    name: starknet-db-1

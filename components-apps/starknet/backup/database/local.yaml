@@ -1,0 +1,12 @@
+- op: replace
+  path: /spec/sourcePVC
+  value: database-syno-db-backup
+- op: replace
+  path: /spec/restic/repository
+  value: restic-config-database
+- op: add
+  path: /spec/restic/copyMethod
+  value: Snapshot
+- op: add
+  path: /spec/restic/volumeSnapshotClassName
+  value: synology-snapshot

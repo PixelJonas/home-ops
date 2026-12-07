@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - local-storage.yaml
+  - postgresql-database.yaml
+  - external-paperclip-db-secret.yaml
+  - external-starknet-db-secrets.yaml
+  - ./backup
