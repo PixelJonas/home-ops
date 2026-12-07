@@ -5,5 +5,14 @@ resources:
   - namespace.yaml
   - serviceaccount.yaml
   - secret.yaml
-  - clusterrole.yaml
+  - clusterrole.json
   - clusterrolebinding.yaml
+  - authorization-check-job.yaml
+
+configMapGenerator:
+  - name: starknet-infra-authorization-check
+    namespace: starknet-agents
+    files:
+      - check_authorization.py
+      - clusterrole.json
+      - openshift-defaults.json

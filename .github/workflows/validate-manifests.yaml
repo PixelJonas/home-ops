@@ -132,6 +132,8 @@ jobs:
       # (report-only stateful guards, D8).
       - name: Stateful-guards checker unit tests
         run: python3 -I scripts/test_check_stateful_guards.py
+      - name: Starknet infra authorization checker unit tests
+        run: python3 -I scripts/test_check_starknet_infra_authorization.py
       # yamllint has its own job. Pushes and PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.
