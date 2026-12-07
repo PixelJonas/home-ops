@@ -2,8 +2,8 @@
 
 Unified document-ingestion pipeline (repo: `PixelJonas/ingestbuddy`). ArgoCD
 Application `ingestbuddy-app` (bjw-s app-template) with controllers `api`
-(FastAPI intake, `pipeline_api` image), `worker` (RQ consumer,
-`pipeline_worker` image), and `valkey`. Deliberately no `agent-runtime` or
+(FastAPI intake, `ingestbuddy-api` image), `worker` (RQ consumer,
+`ingestbuddy-worker` image), and `valkey`. Deliberately no `agent-runtime` or
 `web-ui` controller (infra-ops#61) — those stay taxbuddy's until a later
 cutover phase.
 
@@ -59,10 +59,13 @@ The directories are `1000:1000`, mode `0777` (the api runs as uid 1000).
   Doppler key `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET`) signs the deliveries
   (Standard Webhooks HMAC, ingestbuddy ADR-0009). taxbuddy's
   `INGESTBUDDY_INTAKE_SECRET` reads the same Doppler key.
-- **Image digests** (`api`/`worker` controllers, `migration-job.yaml`) are
-  bumped by ingestbuddy's `release.yml` job `bump-home-ops`
-  (`.github/scripts/bump_home_ops.py`): one PR edits `ingestbuddy-app.yaml`
-  and the pipeline_api image in `migration-job.yaml` together.
+- **Release images and rollouts** use manually reviewed, grouped home-ops PRs:
+  each one updates the `api` and `worker` tag+digest pins in
+  `ingestbuddy-app.yaml` and the api image in `migration-job.yaml` together.
+  The legacy `release.yml` job `bump-home-ops` remains only until E7 retires
+  it; its auto-merge is not the release-image rollout mechanism. Before the
+  manual merge, check that `jobs:reocr`'s StartedJobRegistry is empty and
+  Valkey is healthy, because a rollout kills in-flight re-OCR.
 - **`migration-job.yaml`** runs alembic inline against the installed
   `ingest_core.migrations` package. ingestbuddy now ships
   `ingestbuddy migrate` (`python -m ingest_core.migrate`), which does the
@@ -103,7 +106,7 @@ out.
 | Key | Purpose |
 |-----|---------|
 | `INGESTBUDDY_POSTGRES_PASSWORD` | CNPG `ingestbuddy-db` password; templated into `ingestbuddy-db-connection`'s `uri` |
-| `INGESTBUDDY_GHCR_PULL_TOKEN` | GHCR pull secret for `ghcr.io/pixeljonas/ingestbuddy/*` |
+| `INGESTBUDDY_GHCR_PULL_TOKEN` | GHCR pull secret for `ghcr.io/pixeljonas/ingestbuddy-api` and `ghcr.io/pixeljonas/ingestbuddy-worker` |
 | `INGESTBUDDY_PAPERLESS_WEBHOOK_SECRET` | Verifies incoming Paperless webhook calls: `ingestbuddy-credentials`/`PAPERLESS_WEBHOOK_SECRET`, consumed by the `api` controller as `PLUGINS_PAPERLESS_WEBHOOK_SECRET` (checked against the `x-paperless-webhook-secret` header, ingestbuddy#9); the same Doppler key is injected into the Paperless intake workflow by `components-apps/paperless`'s `paperless-workflows-apply` Job |
 | `INGESTBUDDY_DOCLING_SERVE_API_KEY` | docling-serve auth. **Same value as `TAXBUDDY_DOCLING_SERVE_API_KEY`** — docling-serve's own `DOCLING_SERVE_API_KEY` env is a single shared value the server checks against (upstream docling-serve has no multi-key support), so this must stay byte-for-byte identical to whatever `docling-serve-credentials`/`DOCLING_SERVE_API_KEY` actually holds. |
 | `INGESTBUDDY_LITELLM_KEY` | ingestbuddy's own LiteLLM virtual key |
