@@ -21,3 +21,8 @@ spec:
     - secretKey: LITELLM_API_KEY
       remoteRef:
         key: FUCHSBAU_BACKEND_LITELLM_API_KEY
+    # Page two's local feed (fuchsbau page-two spec 2.3). Held in Doppler, not
+    # here: the repo is public and the feed names the region.
+    - secretKey: DESK_LOCAL_FEEDS
+      remoteRef:
+        key: FUCHSBAU_BACKEND_DESK_LOCAL_FEEDS
