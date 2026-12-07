@@ -72,6 +72,11 @@ applications:
       argocd.argoproj.io/sync-wave: "11"
     source:
       path: components-infra/mordo-admin/base
+  starknet-infra:
+    annotations:
+      argocd.argoproj.io/sync-wave: "11"
+    source:
+      path: components-infra/starknet-infra/base
 
   openshift-monitoring:
     annotations:

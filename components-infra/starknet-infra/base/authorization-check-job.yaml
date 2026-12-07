@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: starknet-infra-authorization-check
+  namespace: starknet-agents
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      annotations:
+        openshift.io/required-scc: restricted-v2
+    spec:
+      serviceAccountName: starknet-infra
+      automountServiceAccountToken: true
+      restartPolicy: Never
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: check-config
+          configMap:
+            name: starknet-infra-authorization-check
+            defaultMode: 0555
+        - name: work
+          emptyDir: {}
+      containers:
+        - name: check
+          image: quay.io/openshift/origin-cli:5.1
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/config/check_authorization.py"]
+          env:
+            - name: HOME
+              value: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: check-config
+              mountPath: /config
+              readOnly: true
+            - name: work
+              mountPath: /work
