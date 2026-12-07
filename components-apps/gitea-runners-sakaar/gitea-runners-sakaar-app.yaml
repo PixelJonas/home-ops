@@ -18,10 +18,9 @@
 # address). Runner 5.4.1 also sets github.server_url and api_url from it, so
 # checkout, API calls and `self:` actions use the tailnet too; `uses:` actions
 # still come from github.com. The relay path is slower (about 1.3 MB/s against
-# 18 MB/s through Cloudflare; checkout +2 to 4 s). giteaRootURL below stays on
-# the public URL: a runner that registers afresh (lost PVC) lands back on
-# Cloudflare and needs the same edit (infra-ops
-# docs/agents/sakaar-gitea-direct-plan-2026-12-06.md, outcome).
+# 18 MB/s through Cloudflare; checkout +2 to 4 s). giteaRootURL below points
+# at the same egress Service (since 2026-12-07), so a runner that registers
+# afresh (lost PVC) lands on the tailnet too and needs no hand edit.
 # Back to Cloudflare, per pod: cp -p /data/.runner.public.bak /data/.runner in
 # the runner container, then delete the pod while it runs no job
 # (shutdown_timeout is 0, so a restart kills a running job).
@@ -81,11 +80,12 @@ spec:
     helm:
       values: |-
         enabled: true
-        # Public ROOT_URL (components-apps/gitea/gitea-chart-app.yaml) through
-        # Cloudflare; the init container's busybox wget handles https. Only a
-        # fresh registration and the init container's wait read it; the
-        # registered runners use the tailnet address (see "Gitea address").
-        giteaRootURL: "https://git.janz.digital"
+        # The egress Service to Gitea's plain-HTTP port on altus over the
+        # tailnet (gitea-egress.yaml), not the public URL, for the reasons
+        # under "Gitea address". Only a fresh registration and the init
+        # container's wait read it; the registered runners keep the address
+        # in /data/.runner.
+        giteaRootURL: "http://gitea.gitea-runners.svc.cluster.local:3000"
         existingSecret: "gitea-actions-runner-token"
         existingSecretKey: "token"
         global:
