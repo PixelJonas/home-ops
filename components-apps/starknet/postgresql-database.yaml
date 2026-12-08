@@ -34,13 +34,16 @@ spec:
         - CREATE ROLE starknet_watchdog LOGIN
         - CREATE ROLE starknet_pause LOGIN
         - CREATE DATABASE starknet OWNER starknet_migrate
-        # Database ACLs are the hard seam: PUBLIC retains no access to either
-        # application database, and no Starknet role receives paperclip access.
-        - REVOKE ALL ON DATABASE paperclip FROM PUBLIC
+        # CNPG creates the application database only after postInitSQL, so
+        # paperclip's ACL belongs in postInitApplicationSQL below.
         - REVOKE ALL ON DATABASE starknet FROM PUBLIC
-        - GRANT CONNECT, TEMPORARY ON DATABASE paperclip TO paperclip
         - GRANT CONNECT, TEMPORARY ON DATABASE starknet TO starknet_migrate
         - GRANT CONNECT ON DATABASE starknet TO starknet_quartermaster, starknet_control, starknet_sync, starknet_bridge, starknet_merge, starknet_watchdog, starknet_pause
+      postInitApplicationSQL:
+        # This runs inside paperclip after CNPG creates it with its declared
+        # owner. No Starknet role receives access to this database.
+        - REVOKE ALL ON DATABASE paperclip FROM PUBLIC
+        - GRANT CONNECT, TEMPORARY ON DATABASE paperclip TO paperclip
 
   managed:
     roles:
