@@ -40,7 +40,7 @@ spec:
         memory:
           guest: 18Gi
         resources:
-          # ADR 0004: knowhere gets a 4:1 CPU weight over Starknet, with no
+          # ADR 0004: knowhere gets an 8:1 CPU weight over Starknet, with no
           # CPU limit, at its next restart. Memory requests still equal limits.
           requests:
             cpu: "4"
