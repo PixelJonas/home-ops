@@ -1,0 +1,28 @@
+# CDI requires the starknet-rootdisk-scratch PVC while importing the Filesystem
+# root DataVolume. Pre-create this dedicated host directory alongside the root
+# disk directory and label it container_file_t; local-xandar has no provisioner.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: starknet-rootdisk-scratch
+spec:
+  capacity:
+    storage: 32Gi
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: local-xandar
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /var/mnt/starknet/rootdisk-scratch
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - xandar
+  claimRef:
+    namespace: starknet
+    name: starknet-rootdisk-scratch

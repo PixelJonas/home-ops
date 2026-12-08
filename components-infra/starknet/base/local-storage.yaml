@@ -1,5 +1,6 @@
-# Static root disk on xandar's NVMe. Pre-create the host directory and label it
-# container_file_t before starting the VM; local-xandar has no provisioner.
+# Static root disk on xandar's NVMe. local-xandar has no provisioner, so
+# pre-create and container_file_t-label both this host directory and the CDI
+# scratch directory in local-storage-scratch.yaml before the import.
 # CDI's 6% filesystem overhead makes the 30Gi virtual disk request about 31.915Gi.
 apiVersion: v1
 kind: PersistentVolume
