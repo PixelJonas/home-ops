@@ -1,0 +1,28 @@
+# Static root disk on xandar's NVMe. Pre-create the host directory and label it
+# container_file_t before starting the VM; local-xandar has no provisioner.
+# CDI's 6% filesystem overhead makes the 30Gi virtual disk request about 31.915Gi.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: starknet-rootdisk
+spec:
+  capacity:
+    storage: 32Gi
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: local-xandar
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /var/mnt/starknet/rootdisk
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - xandar
+  claimRef:
+    namespace: starknet
+    name: starknet-rootdisk
