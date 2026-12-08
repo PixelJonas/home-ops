@@ -10,6 +10,7 @@ spec:
   instances: 1
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
   enablePDB: false
+  enableSuperuserAccess: true
 
   affinity:
     nodeSelector:
