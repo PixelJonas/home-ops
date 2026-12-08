@@ -19,3 +19,7 @@
 - op: add
   path: /spec/restic/volumeSnapshotClassName
   value: lvms-knowhere
+# restic prune repacks through the cache; the 1Gi default ran out of space (2026-12-08).
+- op: add
+  path: /spec/restic/cacheCapacity
+  value: 10Gi
