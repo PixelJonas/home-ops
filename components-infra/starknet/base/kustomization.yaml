@@ -1,6 +1,7 @@
 resources:
   - namespace.yaml
   - local-storage.yaml
+  - local-storage-scratch.yaml
   - datavolume-rootdisk.yaml
   - external-secret-cloudinit.yaml
   - virtualmachine.yaml
