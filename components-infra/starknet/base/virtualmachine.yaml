@@ -1,6 +1,7 @@
 # 6 vCPU / 9 GiB guest for about eight concurrent company agent runs. The pod
-# reserves 1 CPU but has no CPU limit: knowhere wins contention while Starknet
-# can use idle capacity. Memory requests equal limits, 1 GiB above the guest for
+# reserves 500m CPU but has no CPU limit (CEO decision 2026-12-08): knowhere's
+# request of 4 gives approximately 8:1 contention weight while Starknet can use
+# idle capacity. Memory requests equal limits, 1 GiB above the guest for
 # QEMU/libvirt, making memory the only hard limit.
 #
 # The root disk is node-local lvms-vg1. evictionStrategy None makes a node
@@ -35,7 +36,7 @@ spec:
           guest: 9Gi
         resources:
           requests:
-            cpu: "1"
+            cpu: 500m
             memory: 10Gi
           limits:
             memory: 10Gi
