@@ -7,8 +7,7 @@ metadata:
   namespace: starknet
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,Prune=false,Delete=false
-    # Same wave as the VM: lvms-vg1 is WaitForFirstConsumer and the VM is the
-    # first consumer, so an earlier DataVolume wave would wait forever.
+    # After the statically bound PV and cloud-init Secret, alongside the VM.
     argocd.argoproj.io/sync-wave: "1"
 spec:
   source:
@@ -17,8 +16,8 @@ spec:
   storage:
     accessModes:
       - ReadWriteOnce
-    volumeMode: Block
+    volumeMode: Filesystem
     resources:
       requests:
         storage: 30Gi
-    storageClassName: lvms-vg1
+    storageClassName: local-xandar
