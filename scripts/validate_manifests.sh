@@ -13,10 +13,12 @@
 #      (config: .kube-linter.yaml at the repo root)
 #   4. stateful guards (scripts/check_stateful_guards.py, when the repo has
 #      it): objects that own persistent data must carry the Argo
-#      Prune=false,Delete=false sync-options. Report-only for now: findings
-#      are printed, not counted as errors. A full top-level run (no -d below
-#      the repo root, no --changed) also reports stale opt-outs at the end;
-#      --skip-guards skips the phase
+#      Prune=false,Delete=false sync-options. Findings count as errors. A
+#      full top-level run (no -d below the repo root, no --changed) also
+#      checks for stale opt-outs at the end; --skip-guards skips the phase.
+#      A repo still rolling the guards out keeps the phase report-only with
+#      the marker file .github/stateful-guards-report-only: findings are
+#      printed, not counted
 #
 # Build targets: by default only top-level kustomizations, i.e. directories
 # that no other kustomization under the target directory pulls in through
@@ -230,6 +232,9 @@ trap 'rm -rf "$WORK"' EXIT
 # source.path entries that point into this repo.
 GUARDS="$REPO_ROOT/scripts/check_stateful_guards.py"
 [ -f "$GUARDS" ] || SKIP_GUARDS=1
+# "1" = findings count as errors; empty = report-only (marker file).
+GUARDS_STRICT=1
+[ -f "$REPO_ROOT/.github/stateful-guards-report-only" ] && GUARDS_STRICT=""
 # shellcheck disable=SC2016,SC2089 # yq expression, not shell
 YQ_HELM_VALUES='(select(.kind == "Application") | (.spec.source, .spec.sources[]?) | select(.helm.values) | .helm.values) |= from_yaml'
 REPO_URL="$(git -C "$REPO_ROOT" remote get-url origin 2>/dev/null || true)"
@@ -428,14 +433,21 @@ validate_dir() {
         fi
       fi
 
-      # Report-only (D8 rollout): findings and checker failures are printed
-      # but never counted.
+      # Findings and checker failures count as one error per target; with
+      # the report-only marker they are printed but never counted.
       if [ "$SKIP_GUARDS" -eq 0 ]; then
+        local guards_err=""
         if ! printf '%s\n' "$build_output" | yq -o=json -I=0 "$YQ_HELM_VALUES" >"$WORK/objs.$n"; then
-          err "stateful-guards: could not convert the render of $dir to JSON (report-only, not counted)"
-        elif ! python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --target "$dir" \
+          guards_err="could not convert the render of $dir to JSON"
+        elif ! python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --target "$dir" ${GUARDS_STRICT:+--strict} \
           --record "$WORK/guards.$n" ${REPO_URL:+--repo-url "$REPO_URL"} <"$WORK/objs.$n"; then
-          err "stateful-guards: checker failed for $dir (report-only, not counted)"
+          guards_err="findings or checker failure in $dir"
+        fi
+        if [ -n "$guards_err" ] && [ -n "$GUARDS_STRICT" ]; then
+          err "stateful-guards: $guards_err"
+          errs=$((errs + 1))
+        elif [ -n "$guards_err" ]; then
+          err "stateful-guards: $guards_err (report-only, not counted)"
         fi
         rm -f "$WORK/objs.$n"
       fi
@@ -455,7 +467,7 @@ run_group() {
 }
 
 # shellcheck disable=SC2090 # YQ_HELM_VALUES is passed to yq as one word
-export WORK REPO_ROOT KUSTOMIZE_FLAVOUR SKIP_SCHEMA SKIP_LINT SKIP_GUARDS GUARDS YQ_HELM_VALUES REPO_URL SCHEMA_LOCATION KUBECONFORM_CACHE ERROR_COLOR NO_COLOR
+export WORK REPO_ROOT KUSTOMIZE_FLAVOUR SKIP_SCHEMA SKIP_LINT SKIP_GUARDS GUARDS GUARDS_STRICT YQ_HELM_VALUES REPO_URL SCHEMA_LOCATION KUBECONFORM_CACHE ERROR_COLOR NO_COLOR
 export -f err kbuild validate_dir run_group
 # Exit status is collected from the rc files, not from xargs.
 if [ "$n_targets" -gt 0 ]; then
@@ -483,8 +495,16 @@ if [ "$SKIP_GUARDS" -eq 0 ] && [ -z "$CHANGED_FILE" ] && [ "$n_targets" -gt 0 ] 
   [ "$(cd "$TARGET_DIR" && pwd -P)" = "$(cd "$REPO_ROOT" && pwd -P)" ]; then
   echo
   shopt -s nullglob
-  python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --summary --targets "$WORK/targets" "$WORK"/guards.* ||
-    err "stateful-guards: summary failed (report-only, not counted)"
+  if ! python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --summary ${GUARDS_STRICT:+--strict} \
+    --targets "$WORK/targets" "$WORK"/guards.*; then
+    if [ -n "$GUARDS_STRICT" ]; then
+      err "stateful-guards: findings, stale opt-outs or summary failure"
+      errors=$((errors + 1))
+      failed="$failed  stateful-guards summary"$'\n'
+    else
+      err "stateful-guards: findings, stale opt-outs or summary failure (report-only, not counted)"
+    fi
+  fi
   shopt -u nullglob
 fi
 

@@ -192,8 +192,8 @@ item of a helm Application (under the item's `annotations`), and the app's
 Namespace. Merge it into an existing value (`SkipDryRunOnMissingResource=true,Prune=false,Delete=false`);
 never put `Replace=true`/`Force=true` on these objects. A cache that may be
 lost goes into `.github/stateful-guard-optout.txt` with a reason instead.
-`scripts/check_stateful_guards.py` reports gaps in `validate_manifests.sh`
-(report-only for now). Consequence: removing a guarded PVC from git leaves it
+`scripts/check_stateful_guards.py` fails `validate_manifests.sh` (and so the
+required CI check) on a gap. Consequence: removing a guarded PVC from git leaves it
 in the cluster and the app OutOfSync ("requires pruning") until someone
 deletes it by hand after a final backup. That is intended: deleting data is
 an explicit human step. Rule and rationale: `.claude/rules/argocd.md`.
