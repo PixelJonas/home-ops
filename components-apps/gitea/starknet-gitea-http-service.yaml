@@ -1,0 +1,40 @@
+# Starknet's own path to Gitea's plain-HTTP port (starknet #67, #191). The
+# Starknet VM's run-user egress filter (infra-ops host_vars/starknet.yml,
+# destination gitea-http) opens exactly one private address on TCP 3000, and
+# its managed git config rewrites the Gitea URL to http://<this ClusterIP>:3000.
+# infra-ops' Doppler key STARKNET_EGRESS_GITEA_HTTP_ADDRESSES (infra-ops/prd)
+# must equal spec.clusterIP below.
+#
+# The ClusterIP is pinned so that it can't move, and it is owned here so that
+# removing another feature's Service (gitea-actions-tailnet) can't leave the
+# filter open to an address the cluster later hands to something else. It sits
+# in the static band of the Service CIDR (the lowest 256 addresses of the /16,
+# which dynamic allocation uses only once the rest is exhausted), clear of
+# 172.30.0.1 (kubernetes) and 172.30.0.10 (dns-default).
+#
+# spec.clusterIP is immutable: changing it means recreating the Service and
+# updating the Doppler key plus an infra-ops converge in the same window.
+# Removing this Service makes git from the VM fail closed. Not gitea-app-http:
+# it is headless, so it has no address to filter on.
+apiVersion: v1
+kind: Service
+metadata:
+  name: starknet-gitea-http
+  namespace: gitea
+  labels:
+    app.kubernetes.io/name: starknet-gitea-http
+    app.kubernetes.io/part-of: starknet
+    app.kubernetes.io/component: vm-egress-target
+  annotations:
+    ignore-check.kube-linter.io/dangling-service: "selects the Gitea pod of the gitea-app Helm chart Application (not rendered here)"
+spec:
+  type: ClusterIP
+  clusterIP: 172.30.0.30
+  selector:
+    app.kubernetes.io/instance: gitea-app
+    app.kubernetes.io/name: gitea
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
