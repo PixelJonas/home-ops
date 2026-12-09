@@ -1,0 +1,146 @@
+#!/bin/sh
+# Nightly pruner for the Starknet restic repositories (starknet#189). The VM
+# backs up through the append-only rest-server; this Job is the only side that
+# deletes. It reads the repositories straight from the PVC, so the server never
+# runs without --append-only and no rest-server login can delete.
+#
+# Per repository (one per owner, named after its rest-server user):
+#   1. Refuse forged times. Every snapshot's own time must lie within
+#      [upload - UPLOAD_LAG_SECONDS, upload + FUTURE_SKEW_SECONDS], the upload
+#      time being the snapshot file's mtime, which the rest-server sets and no
+#      client controls. A snapshot dated in the future or backdated into older
+#      retention buckets fails the run and nothing is forgotten in that
+#      repository until a person removes it (.claude/rules/volsync.md).
+#   2. Record each accepted snapshot once, with its upload time, in
+#      RECORD_DIR/<user>.log: the trusted record a restore picks its snapshot
+#      from when the VM's journal is gone.
+#   3. Freshness: the newest accepted upload must be at most MAX_AGE_SECONDS
+#      old.
+#   4. forget --prune with the #954 retention, unless step 1 refused.
+#
+# A repository that doesn't exist yet only waits for its first backup; once
+# the record exists, a missing repository fails. Any failure exits 1 and the
+# log names the repository and reason, never a secret.
+#
+# Inputs (environment): DATA_DIR, SECRETS_DIR (one password file per owner key),
+# RECORD_DIR, WORK_DIR, OWNERS (space-separated keys: PAPERCLIP RUN RUN_VERTEX;
+# user = key in lower case with `_` as `-`), MAX_AGE_SECONDS,
+# FUTURE_SKEW_SECONDS, UPLOAD_LAG_SECONDS, KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY.
+set -u
+
+log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+
+# id, snapshot time as epoch seconds ("bad" when unparseable), host, tags.
+# restic writes the time in the backing-up host's zone, so the offset counts.
+# shellcheck disable=SC2016 # jq program, not shell
+JQ_SNAPSHOTS='
+def epoch:
+  (try (capture("^(?<s>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")
+       | (.s + "Z" | fromdateiso8601)
+         - (if .z == "Z" then 0
+            else (if .z[0:1] == "-" then -1 else 1 end)
+                 * ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60)
+            end)) catch null)
+  // "bad";
+.[] | [(.id | if test("^[0-9a-f]{64}$") then . else "bad" end),
+       (.time | epoch), (.hostname // ""), ((.tags // []) | join(","))]
+    | @tsv'
+
+mkdir -p "$RECORD_DIR"
+now=$(date -u +%s)
+tab=$(printf '\t')
+failed=""
+
+for key in $OWNERS; do
+  user=$(printf '%s' "$key" | tr 'A-Z_' 'a-z-')
+  repo="$DATA_DIR/$user"
+  record="$RECORD_DIR/$user.log"
+  export RESTIC_REPOSITORY="$repo"
+  export RESTIC_PASSWORD_FILE="$SECRETS_DIR/$key"
+
+  if [ ! -e "$repo/config" ]; then
+    if [ -e "$record" ]; then
+      log "$user: FAILED, the repository is gone"
+      failed="$failed $user"
+    else
+      log "$user: no repository yet, waiting for the first backup"
+    fi
+    continue
+  fi
+
+  list="$WORK_DIR/$user.tsv"
+  if ! restic snapshots --no-lock --no-cache --json >"$WORK_DIR/$user.json" ||
+    ! jq -r "$JQ_SNAPSHOTS" "$WORK_DIR/$user.json" >"$list"; then
+    log "$user: FAILED to list snapshots"
+    failed="$failed $user"
+    continue
+  fi
+
+  refused=0
+  newest=0
+  count=0
+  while IFS="$tab" read -r id time host tags; do
+    count=$((count + 1))
+    uploaded=""
+    [ "$id" != bad ] && uploaded=$(stat -c %Y "$repo/snapshots/$id" 2>/dev/null)
+    if [ "$id" = bad ] || [ "$time" = bad ] || [ -z "$uploaded" ]; then
+      reason="unreadable id, time or snapshot file"
+    elif [ "$time" -gt $((now + FUTURE_SKEW_SECONDS)) ]; then
+      reason="dated in the future"
+    elif [ "$time" -gt $((uploaded + FUTURE_SKEW_SECONDS)) ]; then
+      reason="dated after its upload"
+    elif [ "$time" -lt $((uploaded - UPLOAD_LAG_SECONDS)) ]; then
+      reason="dated more than ${UPLOAD_LAG_SECONDS}s before its upload"
+    else
+      reason=""
+    fi
+    if [ -n "$reason" ]; then
+      shown_time=bad
+      [ "$time" != bad ] && shown_time=$(utc "$time")
+      shown_upload=unknown
+      [ -n "$uploaded" ] && shown_upload=$(utc "$uploaded")
+      log "$user: REFUSED snapshot $id ($reason): time $shown_time, uploaded $shown_upload"
+      refused=1
+      continue
+    fi
+    [ "$uploaded" -gt "$newest" ] && newest=$uploaded
+    if ! grep -q "^$id " "$record" 2>/dev/null; then
+      printf '%s uploaded=%s time=%s host=%s tags=%s recorded=%s\n' \
+        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$host" "$tags" "$(utc "$now")" >>"$record"
+      log "$user: recorded snapshot $id, uploaded $(utc "$uploaded")"
+    fi
+  done <"$list"
+
+  # A repository whose record was never written (no snapshot yet) still gets
+  # one, so its disappearance later fails.
+  [ -e "$record" ] || : >"$record"
+
+  if [ "$newest" -eq 0 ]; then
+    log "$user: FAILED, no accepted snapshot ($count in the repository)"
+    failed="$failed $user"
+  elif [ $((now - newest)) -gt "$MAX_AGE_SECONDS" ]; then
+    log "$user: FAILED, newest accepted snapshot uploaded $((now - newest))s ago, limit ${MAX_AGE_SECONDS}s"
+    failed="$failed $user"
+  else
+    log "$user: fresh, newest accepted snapshot uploaded $((now - newest))s ago"
+  fi
+
+  if [ "$refused" -ne 0 ]; then
+    log "$user: FAILED, not pruned: remove the refused snapshots by hand first"
+    failed="$failed $user"
+    continue
+  fi
+  log "$user: forget --prune, keeping $KEEP_DAILY daily, $KEEP_WEEKLY weekly, $KEEP_MONTHLY monthly"
+  if ! restic forget --prune --retry-lock 30m --cache-dir "$WORK_DIR/cache" \
+    --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY"; then
+    log "$user: FAILED forget --prune"
+    failed="$failed $user"
+  fi
+done
+
+if [ -n "$failed" ]; then
+  log "FAILED:$failed"
+  exit 1
+fi
+log "all repositories ok"

@@ -3,7 +3,9 @@
 # because of the data-movement budget. See cronjob.yaml for when and where it runs.
 #
 # Every secret file named *_REST_REPO_LOCAL holds one repo URL, so new apps are
-# covered without touching this. The log names repos by key, never by URL.
+# covered without touching this. The log names repos by key, never by URL. A
+# repo with its own password has it in <NAME>_RESTIC_PASSWORD beside
+# <NAME>_REST_REPO_LOCAL (the Starknet repos); all others use RESTIC_PASSWORD.
 #
 # Inputs (environment): SECRETS_DIR, BUDGET_SECONDS, REPO_TIMEOUT_SECONDS,
 # MAX_SNAPSHOT_AGE_SECONDS, SKIP_KEY_PATTERN (space-separated shell case
@@ -18,7 +20,6 @@ log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 week=$(date -u +%V)
 subset="$((${week#0} % 8 + 1))/8"
 deadline=$(($(now) + BUDGET_SECONDS))
-export RESTIC_PASSWORD_FILE="$SECRETS_DIR/RESTIC_PASSWORD"
 
 failed=""
 checked=0
@@ -46,6 +47,9 @@ for file in "$SECRETS_DIR"/*_REST_REPO_LOCAL; do
   [ "$left" -lt "$limit" ] && limit=$left
 
   export RESTIC_REPOSITORY_FILE="$file"
+  export RESTIC_PASSWORD_FILE="$SECRETS_DIR/RESTIC_PASSWORD"
+  own_password="$SECRETS_DIR/${key%_REST_REPO_LOCAL}_RESTIC_PASSWORD"
+  [ -e "$own_password" ] && RESTIC_PASSWORD_FILE="$own_password"
   log "$key: restic check, subset $subset, limit ${limit}s"
   # SIGTERM lets restic release its exclusive lock. A killed check leaves a stale
   # lock, which then fails the next mover run.

@@ -1,5 +1,6 @@
 ---
-# Weekly restic check of the in-cluster rest-server repos.
+# Weekly restic check of the in-cluster rest-server repos, the Starknet
+# endpoint's (components-infra/starknet-restic) included.
 #
 # - Wednesday 12:00 UTC, finished by 01:00 UTC: restic check takes an exclusive
 #   lock, so it must stay clear of the nightly mover and tailsafe windows.
@@ -27,7 +28,8 @@ spec:
       template:
         metadata:
           labels:
-            # restic-rest-server-ingress admits this label.
+            # restic-rest-server-ingress and starknet-restic-server-ingress
+            # admit this label.
             app.kubernetes.io/name: restic-verifier
           annotations:
             openshift.io/required-scc: restricted-v2
@@ -88,9 +90,16 @@ spec:
             - name: script
               configMap:
                 name: restic-verifier-script
+            # The Starknet repos' own passwords join the shared Secret's
+            # files. Optional, so the shared repos are still checked without it.
             - name: secrets
-              secret:
-                secretName: restic-verifier
+              projected:
+                sources:
+                  - secret:
+                      name: restic-verifier
+                  - secret:
+                      name: restic-verifier-starknet
+                      optional: true
             - name: work
               emptyDir:
                 sizeLimit: 10Gi

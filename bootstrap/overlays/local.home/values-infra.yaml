@@ -202,6 +202,15 @@ applications:
     source:
       path: components-infra/restic-verifier
 
+  # Starknet's own append-only restic endpoint and its pruner (starknet#189).
+  starknet-restic:
+    annotations:
+      argocd.argoproj.io/sync-wave: "24"
+    destination:
+      namespace: starknet-restic
+    source:
+      path: components-infra/starknet-restic
+
   knowhere:
     annotations:
       argocd.argoproj.io/sync-wave: "40"

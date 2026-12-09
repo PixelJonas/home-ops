@@ -1,0 +1,27 @@
+---
+# The Starknet repositories' own passwords (components-infra/starknet-restic).
+# Their URLs, STARKNET_FILES_<OWNER>_REST_REPO_LOCAL with the owner's
+# append-only login, arrive through restic-verifier's find like every other
+# repo; restic-verifier.sh pairs each with its <NAME>_RESTIC_PASSWORD here.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restic-verifier-starknet
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: restic-verifier-starknet
+  data:
+    - secretKey: STARKNET_FILES_PAPERCLIP_RESTIC_PASSWORD
+      remoteRef:
+        key: STARKNET_FILES_PAPERCLIP_RESTIC_PASSWORD
+    - secretKey: STARKNET_FILES_RUN_RESTIC_PASSWORD
+      remoteRef:
+        key: STARKNET_FILES_RUN_RESTIC_PASSWORD
+    - secretKey: STARKNET_FILES_RUN_VERTEX_RESTIC_PASSWORD
+      remoteRef:
+        key: STARKNET_FILES_RUN_VERTEX_RESTIC_PASSWORD

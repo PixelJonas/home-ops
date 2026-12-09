@@ -1,0 +1,70 @@
+# Same pattern as templates/db-backup-alerts: kube_* comes from the platform
+# Prometheus, so this uses the default scope (Thanos Ruler) and sees its own
+# namespace's series. Routes through the platform Alertmanager.
+#
+# The pruner succeeds only when every repository is fresh (newest upload
+# under 26 h), carries no forged snapshot time and was pruned, so a failed or
+# stale run is the Starknet file-backup alert. The Job's log names the
+# repository and the reason.
+#
+# Tests: tests/starknet-restic.test.yaml (scripts/test_prometheus_rules.sh).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: starknet-restic
+  annotations:
+    argocd.argoproj.io/sync-wave: "200"
+spec:
+  groups:
+    - name: starknet-restic
+      rules:
+        - alert: StarknetBackupStale
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{cronjob="starknet-restic-pruner"}
+              > 26 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Starknet file backups unverified for over 26h
+            description: >-
+              starknet-restic-pruner last succeeded {{ $value | humanizeDuration }} ago.
+              A Starknet repository is stale, carries a refused snapshot, or isn't
+              being pruned. The failed Job's log in starknet-restic names it.
+        # As restic-verifier's ResticCheckNeverSucceeded: a run was scheduled
+        # over a day ago, or the first tick after creation passed over a day
+        # ago, and nothing ever succeeded.
+        - alert: StarknetBackupPrunerNeverSucceeded
+          expr: |
+            (
+              (time() - kube_cronjob_status_last_schedule_time{cronjob="starknet-restic-pruner"} > 86400)
+              or
+              (time() - kube_cronjob_next_schedule_time{cronjob="starknet-restic-pruner"} > 86400)
+            )
+              unless on (namespace, cronjob) kube_cronjob_status_last_successful_time
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: starknet-restic-pruner has never succeeded
+            description: >-
+              The CronJob's first scheduled run is over a day past and no run has
+              succeeded. Check the CronJob and its Jobs in starknet-restic.
+        # kube_job_failed{condition="true"} is the Job's final Failed
+        # condition. Limited to Jobs started in the last 26h so a kept failed
+        # Job doesn't fire forever; StarknetBackupStale covers the rest.
+        - alert: StarknetBackupPrunerFailed
+          expr: |
+            kube_job_failed{job_name=~"starknet-restic-pruner-.*", condition="true"} == 1
+              and on (namespace, job_name)
+            (time() - kube_job_status_start_time{job_name=~"starknet-restic-pruner-.*"}) < 26 * 3600
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Starknet backup pruner failed: {{ $labels.job_name }}"
+            description: >-
+              A Starknet repository is stale, missing, carries a snapshot whose time
+              doesn't match its upload (refused, nothing pruned), or failed forget
+              --prune. The Job's log names which; .claude/rules/volsync.md says how to
+              clear a refused snapshot.

@@ -1,0 +1,80 @@
+# The endpoint the Starknet VM backs up to: --append-only, so no login can
+# delete a snapshot or pack (lock files excepted), and --private-repos with one
+# htpasswd user per owner. Plain HTTP inside the pod network like the shared
+# altus server; the NetworkPolicy admits only the VM and the weekly verifier.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: starknet-restic-server
+  labels:
+    app.kubernetes.io/name: starknet-restic-server
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: starknet-restic-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: starknet-restic-server
+      annotations:
+        openshift.io/required-scc: restricted-v2
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rest-server
+          # Same image and version as the shared restic-rest servers.
+          image: docker.io/restic/rest-server:0.15.0@sha256:5922067eb6f1ed8a632bc56101677ab4968a3b88a28806423e95ebb5eeecdebb
+          env:
+            - name: DATA_DIRECTORY
+              value: /data
+            # The entrypoint passes this to --htpasswd-file. Whole-volume
+            # mount (no subPath), so a rotated Secret reaches the file.
+            - name: PASSWORD_FILE
+              value: /etc/rest-server/.htpasswd
+            - name: OPTIONS
+              value: "--append-only --private-repos"
+          ports:
+            - name: http
+              containerPort: 8000
+          # GET / needs a login (401), so probe the socket.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: htpasswd
+              mountPath: /etc/rest-server
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: starknet-restic-data
+        - name: htpasswd
+          secret:
+            secretName: starknet-restic-htpasswd

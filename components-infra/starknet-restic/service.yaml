@@ -1,0 +1,16 @@
+# The VM's repository URL:
+#   rest:http://<user>:<password>@starknet-restic.starknet-restic.svc.cluster.local:8000/<user>/
+# user paperclip, run or run-vertex. Pod network only: no Route, no tailnet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: starknet-restic
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: starknet-restic-server
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP

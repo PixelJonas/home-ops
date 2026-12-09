@@ -6,6 +6,7 @@ paths:
   - "components-infra/volsync/**"
   - "components-infra/restic-rest-server/**"
   - "components-infra/restic-verifier/**"
+  - "components-infra/starknet-restic/**"
   - "components-infra/backup-state-metrics/**"
   - "components-infra/openshift-monitoring/**/volsync-*.yaml"
   - "docs/runbooks/volsync-restore.md"
@@ -22,6 +23,16 @@ Procedures: `docs/runbooks/volsync-restore.md` (restore, parking an RS, `restic 
 - **No new B2 backup without Jonas's approval.** New ReplicationSources point at the local restic-rest-server (`*_REST_REPO_LOCAL`), which tailsafe copies offsite. Registry images go there too (own repo, short retention); caches get no backup.
 - **`restic-rest-server-ingress` matches namespace and pod label together**: its namespace list only admits pods labelled `app.kubernetes.io/created-by: volsync`. Any other client needs its own rule and label, as `restic-verifier` has. Otherwise restic hangs at `create exclusive lock` with the socket in `SYN_SENT`, without writing a lock.
 - The rest-server API has no whole-repo DELETE (405). To bulk-delete, mount its RWX PVC into a debug pod in the same namespace and `rm -rf` the repo dir.
+
+## Starknet restic endpoint (`components-infra/starknet-restic`, starknet#189)
+
+- **Not the shared server.** The Starknet VM backs up its file storage and config homes (infra-ops `starknet_backup`) to its own rest-server in `starknet-restic`: `--append-only --private-repos`, one htpasswd user per owner (`paperclip`, `run`, `run-vertex`, each limited to `/<user>/`), plain HTTP on the pod network. Its NetworkPolicy admits only the VM's virt-launcher pod and the restic-verifier.
+- **The pruner is the only side that deletes.** CronJob `starknet-restic-pruner` (06:00 UTC) mounts the RWX PVC directly and runs `forget --prune` (7 daily, 4 weekly, 6 monthly). Any failure fails the Job (`StarknetBackupPrunerFailed`, `StarknetBackupStale`); the log names the repository and reason.
+  - It refuses (no prune in that repository, Job failed) any snapshot whose time lies outside `[upload − 6 h, upload + 1 h]` or in the future, the upload time being the snapshot file's mtime on the PVC, which no client sets. A forged time therefore can't push real snapshots out of retention.
+  - Clearing a refusal: check the snapshot (`restic cat snapshot <id>`), then remove it from a debug Job in `starknet-restic` that mounts the PVC (`restic -r /data/<user> forget <id>`, password from Secret `starknet-restic-pruner`). Any tool that rewrites snapshots or resets mtimes (`restic tag`/`rewrite`, a copy without `-a`) trips it too.
+  - Freshness: the newest accepted upload must be under 26 h old. A repository not created yet only waits; once recorded, a missing one fails.
+- **The trusted record** for restores (the VM's journal is gone after a rebuild): `/data/.starknet-pruner/<user>.log` on the PVC, one line per accepted snapshot with its upload time. Pick the snapshot uploaded in the night of the dump you restore.
+- The weekly restic-verifier checks the three repositories over HTTP with each owner's append-only login (`STARKNET_FILES_<OWNER>_REST_REPO_LOCAL` in Doppler homelab/home, found like every repo) and its own password (`restic-verifier-starknet`).
 
 ## Restore
 

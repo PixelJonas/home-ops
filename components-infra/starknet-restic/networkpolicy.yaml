@@ -1,0 +1,41 @@
+# Nothing reaches this namespace except, on the server's port, the Starknet
+# VM (masquerade binding, so its traffic leaves from the virt-launcher pod)
+# and the weekly restic-verifier. The pruner reads the PVC directly and needs
+# no rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: starknet-restic-server-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: starknet-restic-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: starknet
+          podSelector:
+            matchLabels:
+              kubevirt.io: virt-launcher
+              vm.kubevirt.io/name: starknet
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: restic-verifier
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: restic-verifier
+      ports:
+        - protocol: TCP
+          port: 8000
