@@ -10,6 +10,7 @@ resources:
   - packages-pvc.yaml
   - gitea-chart-app.yaml
   - gitea-actions-tailnet-service.yaml
+  - starknet-gitea-http-service.yaml
   - ./backup
   - bootstrap-rbac.yaml
   - bootstrap-job.yaml
