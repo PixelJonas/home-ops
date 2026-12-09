@@ -11,12 +11,19 @@
 #      client controls. A snapshot dated in the future or backdated into older
 #      retention buckets fails the run and nothing is forgotten in that
 #      repository until a person removes it (.claude/rules/volsync.md).
-#   2. Record each accepted snapshot once, with its upload time, in
+#   2. Record each accepted snapshot once, with its upload time and its night
+#      (the UTC date of its time, restic's keep-daily bucket), in
 #      RECORD_DIR/<user>.log: the trusted record a restore picks its snapshot
-#      from when the VM's journal is gone.
+#      from when the VM's journal is gone. A second snapshot in a night that
+#      already has one is recorded with doubled=yes: someone holding the
+#      owner's login may have taken that night's daily slot.
 #   3. Freshness: the newest accepted upload must be at most MAX_AGE_SECONDS
 #      old.
-#   4. forget --prune with the #954 retention, unless step 1 refused.
+#   4. Retention (#954), unless step 1 refused. The policy never runs against
+#      the live list: forget --dry-run computes the plan, which must cover
+#      exactly the snapshots step 1 checked (a snapshot uploaded since fails
+#      the run), and only the planned IDs are forgotten, then pruned. A
+#      snapshot uploaded later can only be kept, never cause a deletion.
 #
 # A repository that doesn't exist yet only waits for its first backup; once
 # the record exists, a missing repository fails. Any failure exits 1 and the
@@ -106,8 +113,14 @@ for key in $OWNERS; do
     fi
     [ "$uploaded" -gt "$newest" ] && newest=$uploaded
     if ! grep -q "^$id " "$record" 2>/dev/null; then
-      printf '%s uploaded=%s time=%s host=%s tags=%s recorded=%s\n' \
-        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$host" "$tags" "$(utc "$now")" >>"$record"
+      night=$(date -u -d "@$time" +%Y-%m-%d)
+      doubled=""
+      if grep -q " night=$night " "$record" 2>/dev/null; then
+        doubled=" doubled=yes"
+        log "$user: WARNING, snapshot $id is a second snapshot in night $night (flagged doubled=yes)"
+      fi
+      printf '%s uploaded=%s time=%s night=%s host=%s tags=%s recorded=%s%s\n' \
+        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$night" "$host" "$tags" "$(utc "$now")" "$doubled" >>"$record"
       log "$user: recorded snapshot $id, uploaded $(utc "$uploaded")"
     fi
   done <"$list"
@@ -131,10 +144,35 @@ for key in $OWNERS; do
     failed="$failed $user"
     continue
   fi
-  log "$user: forget --prune, keeping $KEEP_DAILY daily, $KEEP_WEEKLY weekly, $KEEP_MONTHLY monthly"
-  if ! restic forget --prune --retry-lock 30m --cache-dir "$WORK_DIR/cache" \
-    --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY"; then
-    log "$user: FAILED forget --prune"
+  # The plan, from the policy, must cover exactly the checked snapshots.
+  cut -f1 "$list" | sort -u >"$WORK_DIR/$user.checked"
+  if ! restic forget --dry-run --json --no-lock --no-cache \
+    --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" \
+    >"$WORK_DIR/$user.plan.json" ||
+    ! jq -r '(. // [])[] | ((.keep // [])[] | "keep \(.id)"), ((.remove // [])[] | "remove \(.id)")' \
+      "$WORK_DIR/$user.plan.json" >"$WORK_DIR/$user.plan"; then
+    log "$user: FAILED to compute the retention plan"
+    failed="$failed $user"
+    continue
+  fi
+  cut -d' ' -f2 "$WORK_DIR/$user.plan" | sort -u >"$WORK_DIR/$user.planned"
+  sed -n 's/^remove //p' "$WORK_DIR/$user.plan" | sort -u >"$WORK_DIR/$user.remove"
+  if ! cmp -s "$WORK_DIR/$user.checked" "$WORK_DIR/$user.planned" ||
+    [ "$(wc -l <"$WORK_DIR/$user.plan")" -ne "$(wc -l <"$WORK_DIR/$user.planned")" ]; then
+    log "$user: FAILED, not pruned: the retention plan doesn't cover exactly the $count checked snapshots (one uploaded during the run?)"
+    failed="$failed $user"
+    continue
+  fi
+  removing=$(wc -l <"$WORK_DIR/$user.remove")
+  if [ "$removing" -eq 0 ]; then
+    log "$user: retention keeps all $count snapshots"
+    continue
+  fi
+  log "$user: forgetting $removing of $count snapshots, keeping $KEEP_DAILY daily, $KEEP_WEEKLY weekly, $KEEP_MONTHLY monthly"
+  # shellcheck disable=SC2046 # one 64-hex ID per line, checked above
+  if ! restic forget --retry-lock 30m --cache-dir "$WORK_DIR/cache" $(cat "$WORK_DIR/$user.remove") ||
+    ! restic prune --retry-lock 30m --cache-dir "$WORK_DIR/cache"; then
+    log "$user: FAILED forget/prune"
     failed="$failed $user"
   fi
 done

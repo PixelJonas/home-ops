@@ -8,6 +8,9 @@ metadata:
   name: starknet-restic-server
   labels:
     app.kubernetes.io/name: starknet-restic-server
+  annotations:
+    # After the ExternalSecrets (wave 1) that create its htpasswd Secret.
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: 1
   strategy:

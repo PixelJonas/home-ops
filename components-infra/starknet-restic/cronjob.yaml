@@ -6,7 +6,10 @@
 #   freshness limit. Clear of the restic-verifier's Wednesday 12:00 UTC check.
 # - Mounts the RWX PVC beside the server: same namespace, same SCC, so the
 #   same uid as the rest-server's files.
-# - On xandar: altus's root SSD also holds etcd (prune writes temp files).
+# - On the worker node xandar, never on the control-plane node altus: prune
+#   writes its temp files and cache to the /work emptyDir on node root, and
+#   altus's root SSD also holds etcd.
+# - Egress: none (networkpolicy.yaml); it reads the repositories from the PVC.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -64,9 +67,11 @@ spec:
                 - name: FUTURE_SKEW_SECONDS
                   value: "3600"
                 # A backup taking longer than this between its start (the
-                # snapshot's time) and its upload is refused too.
+                # snapshot's time) and its upload is refused too. 4 h, the
+                # tightest that fits: the VM's starknet-backup@ unit may run
+                # that long (TimeoutStartSec=4h, infra-ops starknet_backup).
                 - name: UPLOAD_LAG_SECONDS
-                  value: "21600"
+                  value: "14400"
                 # Retention from starknet#954 (infra-ops starknet_backup).
                 - name: KEEP_DAILY
                   value: "7"
