@@ -38,8 +38,10 @@ source paths and the finding count for --summary, which reports opt-outs that
 matched nothing (stale) and Argo source paths that are not build targets
 (their own render is checked only by the nightly --all run).
 
-Report-only for now (D8 rollout): findings are printed and the exit status is
-0; --strict makes findings exit 1. Exit 2 = bad usage or unreadable input.
+Without --strict, findings are printed and the exit status is 0; --strict
+makes findings exit 1. Exit 2 = bad usage or unreadable input.
+validate_manifests.sh passes --strict unless the repo carries the marker
+file .github/stateful-guards-report-only (a repo still rolling the guards out).
 Standard library only.
 """
 
