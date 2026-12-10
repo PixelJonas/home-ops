@@ -43,8 +43,9 @@
 #     has none of its VM-made snapshots in the repository. The pruner keeps
 #     one snapshot per day and never forgets in a day holding two, so each of
 #     those days keeps one; which one may differ after a boot catch-up. A
-#     catch-up across midnight in TZ is counted on the later day, so forgetting
-#     the older snapshot of the doubled day it makes stops the gate (fail-safe).
+#     second run that starts before midnight in TZ and logs after it (a manual
+#     start) is counted on the later day, so forgetting the older snapshot of
+#     the doubled day it makes stops the gate (fail-safe).
 #
 # On a pass the kept VM-made IDs not vetted yet are appended to the vetted
 # list. Exit 0 pass, 1 STOP, 2 usage or a failure to read or write.
@@ -79,7 +80,8 @@ for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR TZ KEEP_DAILY KEEP_WEEKLY KEEP
   eval "[ -n \"\${$v:-}\" ]" || die "$v is not set"
 done
 # A misspelt zone would silently date everything in UTC.
-case "$TZ" in /* | *..*) die "TZ $TZ is not a zone name" ;; esac
+# musl reads a name holding "." as a path, never under zoneinfo.
+case "$TZ" in /* | *.*) die "TZ $TZ is not a zone name" ;; esac
 [ -f "/usr/share/zoneinfo/$TZ" ] && [ "$(head -c 4 "/usr/share/zoneinfo/$TZ")" = TZif ] ||
   die "TZ $TZ is not a zone in /usr/share/zoneinfo"
 key=$(printf '%s' "$user" | tr 'a-z-' 'A-Z_')
