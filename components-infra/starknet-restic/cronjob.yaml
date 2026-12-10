@@ -77,7 +77,8 @@ spec:
                   value: "14400"
                 # The VM's zone, the one setting for it here: restic stamps
                 # each snapshot with the VM's offset, and a snapshot whose
-                # offset isn't this zone's at that instant is refused. Must
+                # offset isn't this zone's at that instant is refused. The
+                # prune gate dates the VM's backup days in it too. Must
                 # match the VM's INFRA_TIMEZONE (infra-ops).
                 - name: TZ
                   value: Europe/Berlin

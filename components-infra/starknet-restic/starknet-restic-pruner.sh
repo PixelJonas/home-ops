@@ -97,6 +97,13 @@ fi
 now=$(date -u +%s)
 tab=$(printf '\t')
 failed=""
+# Adds $user to the failure line once, however many checks it fails.
+fail_user() {
+  case " $failed " in
+    *" $user "*) ;;
+    *) failed="$failed $user" ;;
+  esac
+}
 
 for key in $OWNERS; do
   user=$(printf '%s' "$key" | tr 'A-Z_' 'a-z-')
@@ -108,7 +115,7 @@ for key in $OWNERS; do
   if [ ! -e "$repo/config" ]; then
     if [ -e "$record" ]; then
       log "$user: FAILED, the repository is gone"
-      failed="$failed $user"
+      fail_user
     else
       log "$user: no repository yet, waiting for the first backup"
     fi
@@ -119,7 +126,7 @@ for key in $OWNERS; do
   if ! restic snapshots --no-lock --no-cache --json >"$WORK_DIR/$user.json" ||
     ! jq -r "$JQ_SNAPSHOTS" "$WORK_DIR/$user.json" >"$list"; then
     log "$user: FAILED to list snapshots"
-    failed="$failed $user"
+    fail_user
     continue
   fi
 
@@ -195,27 +202,27 @@ for key in $OWNERS; do
 
   if [ "$newest" -eq 0 ]; then
     log "$user: FAILED, no accepted snapshot ($count in the repository)"
-    failed="$failed $user"
+    fail_user
   elif [ $((now - newest)) -gt "$MAX_AGE_SECONDS" ]; then
     log "$user: FAILED, newest accepted snapshot uploaded $((now - newest))s ago, limit ${MAX_AGE_SECONDS}s"
-    failed="$failed $user"
+    fail_user
   else
     log "$user: fresh, newest accepted snapshot uploaded $((now - newest))s ago"
   fi
 
   if [ "$unrecorded" -ne 0 ]; then
     log "$user: FAILED, nothing forgotten: the record is incomplete"
-    failed="$failed $user"
+    fail_user
     continue
   fi
   if [ "$refused" -ne 0 ]; then
     log "$user: FAILED, nothing forgotten: remove the refused snapshots by hand first"
-    failed="$failed $user"
+    fail_user
     continue
   fi
   if [ -s "$WORK_DIR/$user.doubled" ]; then
     log "$user: FAILED, nothing forgotten: more than one snapshot in a night (UTC date) or day (date in the snapshot's own offset), listed above; which one is the VM's can't be told from here, see .claude/rules/volsync.md"
-    failed="$failed $user"
+    fail_user
     continue
   fi
   # The plan, from the policy, must cover exactly the checked snapshots.
@@ -226,7 +233,7 @@ for key in $OWNERS; do
     ! jq -r '(. // [])[] | ((.keep // [])[] | "keep \(.id)"), ((.remove // [])[] | "remove \(.id)")' \
       "$WORK_DIR/$user.plan.json" >"$WORK_DIR/$user.plan"; then
     log "$user: FAILED to compute the retention plan"
-    failed="$failed $user"
+    fail_user
     continue
   fi
   cut -d' ' -f2 "$WORK_DIR/$user.plan" | sort -u >"$WORK_DIR/$user.planned"
@@ -234,7 +241,7 @@ for key in $OWNERS; do
   if ! cmp -s "$WORK_DIR/$user.checked" "$WORK_DIR/$user.planned" ||
     [ "$(wc -l <"$WORK_DIR/$user.plan")" -ne "$(wc -l <"$WORK_DIR/$user.planned")" ]; then
     log "$user: FAILED, nothing forgotten: the retention plan doesn't cover exactly the $count checked snapshots (one uploaded during the run?)"
-    failed="$failed $user"
+    fail_user
     continue
   fi
   removing=$(wc -l <"$WORK_DIR/$user.remove")
@@ -247,7 +254,7 @@ for key in $OWNERS; do
   # shellcheck disable=SC2046 # one 64-hex ID per line, checked above
   if ! restic forget --retry-lock 30m --cache-dir "$WORK_DIR/cache" $(cat "$WORK_DIR/$user.remove"); then
     log "$user: FAILED forget"
-    failed="$failed $user"
+    fail_user
   fi
 done
 

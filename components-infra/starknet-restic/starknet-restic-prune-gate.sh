@@ -8,39 +8,47 @@
 #   starknet-restic-prune-gate.sh <user> <evidence file>
 #
 # The evidence file holds what the VM says it made for that user's owner,
-# every line dated:
-#   - the starknet-backup@<owner> journal lines of the VM's backup wrapper,
-#     `journalctl -o short-unix`: "<epoch>.<usec> <host> <unit>[<pid>]: " and
-#     then "starknet-backup: <owner> snapshot <id>, restic exit <code>" or
-#     "starknet-backup: snapshot <id> left for the pruner; ...". Lines for
-#     another owner add nothing.
+# every line dated, one of:
+#   - the VM's journal for the backup unit, `journalctl -o json`: one JSON
+#     object per line. Only entries whose _SYSTEMD_UNIT is exactly
+#     starknet-backup@<owner>.service count; their date is
+#     __REALTIME_TIMESTAMP (16 digits, microseconds) and their MESSAGE
+#     "starknet-backup: <owner> snapshot <id>, restic exit <code>" or
+#     "starknet-backup: snapshot <id> left for the pruner; ...". A MESSAGE
+#     journald wrote as a byte array (not UTF-8) is read byte by byte.
 #   - or the VM's backup ledger under /var/lib/starknet-backup/ (infra-ops),
 #     one "YYYY-MM-DDTHH:MM:SSZ <64-hex id> <exit code>" line per backup.
 # A snapshot is VM-made when a line gives it exit 0 or 3 (a partial backup) and
 # no line says it was left for the pruner (journal) or gives it another code
-# (ledger). Any other line that names a 64-hex ID, or starts with
-# "starknet-backup: " (`journalctl -o cat`, bare IDs, another time format),
-# fails the gate (exit 2): the missing-snapshot check below needs the date.
+# (ledger). The unit's other messages add nothing unless they name a 64-hex
+# ID. Any non-empty line in neither form (`-o short-unix`, `-o cat`, bare
+# IDs), a JSON line that isn't an object, a unit message that names a 64-hex
+# ID in no known form, has no valid timestamp, or is neither text nor bytes,
+# and a ledger date that doesn't exist (2026-02-30) fail the gate (exit 2).
 #
 # STOP (exit 1, no prune, take the repository to the CEO) when:
 #   - the retention plan (`restic forget --dry-run` under the nightly pruner's
 #     policy, KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY) is unreadable, keeps
 #     nothing, or its keep and remove IDs together aren't exactly the
 #     repository's snapshots;
-#   - a kept snapshot, compared by full 64-hex ID, is neither VM-made nor in
-#     RECORD_DIR/<user>.vetted (the IDs an earlier gate passed, so a rebuilt
-#     VM, whose journal is gone, doesn't block). There is no fallback to the
-#     record or to upload times;
-#   - a VM-made snapshot logged within the last KEEP_DAILY days is missing
-#     from the repository. With one backup a night the daily policy keeps all
-#     of those, so none can have been forgotten legitimately.
+#   - a kept snapshot, compared by full 64-hex ID, was left for the pruner, or
+#     is neither VM-made nor in RECORD_DIR/<user>.vetted (the IDs an earlier
+#     gate passed, so a rebuilt VM, whose journal is gone, doesn't block).
+#     "Left" wins over vetted. There is no fallback to the record or to upload
+#     times;
+#   - the evidence has no VM-made line for this owner from the last 48 h
+#     (stale or wrong evidence);
+#   - one of the KEEP_DAILY newest days (the date in TZ of each VM-made line)
+#     has none of its VM-made snapshots in the repository. The pruner keeps
+#     one snapshot per day and never forgets in a day holding two, so each of
+#     those days keeps one; which one may differ after a boot catch-up.
 #
 # On a pass the kept VM-made IDs not vetted yet are appended to the vetted
 # list. Exit 0 pass, 1 STOP, 2 usage or a failure to read or write.
 #
 # Inputs (environment): DATA_DIR, SECRETS_DIR (one password file per owner
-# key), RECORD_DIR, WORK_DIR, KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY: the
-# pruner CronJob's, so a debug Job made from it has them all.
+# key), RECORD_DIR, WORK_DIR, TZ (the VM's zone), KEEP_DAILY, KEEP_WEEKLY,
+# KEEP_MONTHLY: the pruner CronJob's, so a debug Job made from it has them all.
 set -u
 # shellcheck disable=SC3040 # busybox ash, the image's shell, has pipefail
 set -o pipefail
@@ -64,7 +72,7 @@ case "$user" in
   run-vertex) owner=starknet-run-vertex ;;
   *) die "unknown user $user (paperclip, run, run-vertex)" ;;
 esac
-for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR KEEP_DAILY KEEP_WEEKLY KEEP_MONTHLY; do
+for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR TZ KEEP_DAILY KEEP_WEEKLY KEEP_MONTHLY; do
   eval "[ -n \"\${$v:-}\" ]" || die "$v is not set"
 done
 key=$(printf '%s' "$user" | tr 'a-z-' 'A-Z_')
@@ -79,23 +87,61 @@ mkdir -p "$work" || die "can't create $work"
 now=$(date -u +%s)
 tab=$(printf '\t')
 
-# The evidence as "<epoch> <id> made|left" lines. A line that names a 64-hex
-# ID or starts like a wrapper line but matches no dated format is "unparsed".
+# The evidence as "<epoch> <id> made|left" lines, or "unparsed <line> <why>".
+# Entries of another unit or owner, and the unit's messages that name no
+# 64-hex ID (the wrapper's other lines), add nothing.
 # shellcheck disable=SC2016 # jq program, not shell
 JQ_EVIDENCE='
 def kind: if . == "0" or . == "3" then "made" else "left" end;
+def bad($why): "unparsed \(input_line_number) \($why)";
+def journal:
+  if type != "object" then bad("a JSON line that is not an object")
+  elif ._SYSTEMD_UNIT != $unit then empty
+  else
+    (.MESSAGE
+     | if type == "string" then .
+       elif type == "array" and length > 0
+            and all(.[]; type == "number" and . >= 0 and . <= 255 and . == floor)
+       then implode
+       else null end) as $m
+    | (.__REALTIME_TIMESTAMP
+       | if type == "string" and test("^[1-9][0-9]{15}$") then .[0:10] else null end) as $e
+    | if $m == null then bad("a MESSAGE that is neither text nor bytes")
+      elif ($m | test("[0-9a-f]{64}")) | not then empty
+      elif $e == null then bad("no 16-digit __REALTIME_TIMESTAMP")
+      else
+        ($m | capture("^starknet-backup: (?<o>[^ ]+) snapshot (?<id>[0-9a-f]{64}), restic exit (?<c>[0-9]+)$")
+            | if .o == $owner then "\($e) \(.id) \(.c | kind)" else "other" end)
+        // ($m | capture("^starknet-backup: snapshot (?<id>[0-9a-f]{64}) left for the pruner; ")
+              | "\($e) \(.id) left")
+        // bad("a message that names a 64-hex ID in no known form")
+      end
+  end;
+def ledger:
+  . as $l
+  | (try (.t | fromdateiso8601) catch null) as $e
+  | if $e != null and ($e | todateiso8601) == $l.t then "\($e) \(.id) \(.c | kind)"
+    else bad("a ledger date that does not exist: \($l.t)") end;
 sub("\r$"; "") as $l
-| ($l | capture("^(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z) (?<id>[0-9a-f]{64}) (?<c>[0-9]+)$")
-       | "\(.t | fromdateiso8601) \(.id) \(.c | kind)")
-  // ($l | capture("^(?<e>[0-9]+)\\.[0-9]+ [^ ]+ [^ ]+: starknet-backup: (?<o>[^ ]+) snapshot (?<id>[0-9a-f]{64}), restic exit (?<c>[0-9]+)$")
-       | if .o == $owner then "\(.e) \(.id) \(.c | kind)" else "other" end)
-  // ($l | capture("^(?<e>[0-9]+)\\.[0-9]+ [^ ]+ [^ ]+: starknet-backup: snapshot (?<id>[0-9a-f]{64}) left for the pruner; ")
-       | "\(.e) \(.id) left")
-  // (if ($l | test("^starknet-backup: |[0-9a-f]{64}")) then "unparsed" else "other" end)
+| if $l == "" then empty
+  elif ($l | startswith("{")) then
+    ((try ($l | fromjson) catch null) as $j
+     | if $j == null then bad("not valid JSON") else $j | journal end)
+  else
+    ([$l | capture("^(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z) (?<id>[0-9a-f]{64}) (?<c>[0-9]+)$")]
+     | if length == 1 then .[0] | ledger
+       else bad("neither a journalctl -o json entry nor a ledger line") end)
+  end
 | select(. != "other")'
-jq -R -r --arg owner "$owner" "$JQ_EVIDENCE" "$evidence" >"$work/evidence" || die "can't read $evidence"
-grep -q '^unparsed$' "$work/evidence" &&
-  die "$evidence has undated or malformed lines: use journalctl -o short-unix or the ledger format"
+jq -R -r --arg owner "$owner" --arg unit "starknet-backup@$owner.service" "$JQ_EVIDENCE" "$evidence" \
+  >"$work/evidence" || die "can't read $evidence"
+if grep -q '^unparsed ' "$work/evidence"; then
+  sed -n 's/^unparsed \([0-9]*\) \(.*\)/  line \1: \2/p' "$work/evidence" | head -n 5 >&2
+  die "$evidence has $(grep -c '^unparsed ' "$work/evidence") line(s) the gate can't read (listed above): export the journal with journalctl -o json, or use the ledger"
+fi
+# Epochs are compared as numbers below: at most 11 digits, nothing else.
+grep -qvE '^[0-9]{1,11} [0-9a-f]{64} (made|left)$' "$work/evidence" &&
+  die "the parsed evidence has a malformed line"
 awk '$3 == "made" { print $2 }' "$work/evidence" | sort -u >"$work/made" || die "can't sort the evidence"
 awk '$3 == "left" { print $2 }' "$work/evidence" | sort -u >"$work/left" || die "can't sort the evidence"
 comm -23 "$work/made" "$work/left" >"$work/vm" || die "can't sort the evidence"
@@ -144,14 +190,14 @@ cmp -s "$work/planned" "$work/snapshots" ||
 stop=0
 : >"$work/approve"
 while IFS="$tab" read -r epoch time id; do
-  if grep -qx "$id" "$work/vm"; then
+  if grep -qx "$id" "$work/left"; then
+    source="NOT VM-MADE (left for the pruner)"
+    stop=$((stop + 1))
+  elif grep -qx "$id" "$work/vm"; then
     source=vm-made
     grep -qx "$id" "$work/vetted" || echo "$id" >>"$work/approve"
   elif grep -qx "$id" "$work/vetted"; then
     source=vetted
-  elif grep -qx "$id" "$work/left"; then
-    source="NOT VM-MADE (left for the pruner)"
-    stop=$((stop + 1))
   else
     source="NOT VM-MADE"
     stop=$((stop + 1))
@@ -160,20 +206,43 @@ while IFS="$tab" read -r epoch time id; do
   echo "  $(utc "$epoch") ($time) $id uploaded=$([ -n "$uploaded" ] && utc "$uploaded" || echo unknown) $source"
 done <"$work/kept.sorted"
 
-# VM-made snapshots logged within the last KEEP_DAILY days must all be there.
-since=$((now - KEEP_DAILY * 86400))
-missing=0
-while read -r epoch id kind; do
-  [ "$kind" = made ] && [ "$epoch" -ge "$since" ] || continue
-  grep -qx "$id" "$work/vm" || continue
-  grep -qx "$id" "$work/snapshots" && continue
-  echo "  $(utc "$epoch") $id VM-made, logged within $KEEP_DAILY days, MISSING from the repository"
-  missing=$((missing + 1))
-done <"$work/evidence"
+# Evidence this old says nothing about the latest nights: it must hold a
+# VM-made line for this owner from the last 48 h (and not over 1 h ahead).
+recent=$(awk -v lo=$((now - 172800)) -v hi=$((now + 3600)) \
+  '$3 == "made" && $1 >= lo && $1 <= hi { print $2 }' "$work/evidence" | sort -u | comm -12 - "$work/vm" | wc -l) ||
+  die "can't read the evidence dates"
 
-[ "$missing" -eq 0 ] || stop "$missing VM-made snapshot(s) from the last $KEEP_DAILY days missing from the repository"
-[ "$stop" -eq 0 ] || stop "$stop kept snapshot(s) neither VM-made nor vetted"
+# The KEEP_DAILY newest days (dates in TZ) of the VM-made lines: each must
+# still have one of its VM-made snapshots in the repository. A day holds two
+# only after a boot catch-up, and the pruner never forgets within such a day,
+# so forgetting either one by hand, or the nightly forget of an older day,
+# can't empty one of these days.
+: >"$work/days.all"
+while read -r epoch id kind; do
+  [ "$kind" = made ] || continue
+  grep -qx "$id" "$work/vm" || continue
+  echo "$(date -d "@$epoch" +%Y-%m-%d) $id $epoch" >>"$work/days.all" || die "can't write $work/days.all"
+done <"$work/evidence"
+cut -d' ' -f1 "$work/days.all" | sort -u -r >"$work/days.sorted" || die "can't sort the evidence days"
+head -n "$KEEP_DAILY" "$work/days.sorted" >"$work/days" || die "can't sort the evidence days"
+missing=0
+while read -r day; do
+  ids=$(awk -v d="$day" '$1 == d { print $2 }' "$work/days.all" | sort -u)
+  found=0
+  for id in $ids; do
+    grep -qx "$id" "$work/snapshots" && found=1
+  done
+  [ "$found" -eq 1 ] && continue
+  for id in $ids; do
+    echo "  day $day ($TZ): $id VM-made, MISSING from the repository"
+  done
+  missing=$((missing + 1))
+done <"$work/days"
+
+[ "$stop" -eq 0 ] || stop "$stop kept snapshot(s) left for the pruner, or neither VM-made nor vetted"
+[ "$recent" -gt 0 ] || stop "the evidence has no VM-made line for $owner from the last 48 h: export it again after the VM's latest backup"
+[ "$missing" -eq 0 ] || stop "$missing of the $KEEP_DAILY newest VM backup days ($TZ) have none of their VM-made snapshots in the repository"
 while read -r id; do
   printf '%s vetted=%s\n' "$id" "$(utc "$now")" >>"$vetted" || die "can't append to $vetted"
 done <"$work/approve"
-echo "PASS: every kept snapshot is VM-made or vetted, and every recent VM-made one is there; $(wc -l <"$work/approve") newly vetted in $vetted"
+echo "PASS: every kept snapshot is VM-made or vetted, and each of the $KEEP_DAILY newest VM backup days still has one; $(wc -l <"$work/approve") newly vetted in $vetted"

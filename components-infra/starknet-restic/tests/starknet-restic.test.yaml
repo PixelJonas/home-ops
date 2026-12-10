@@ -164,3 +164,26 @@ tests:
       - alertname: StarknetBackupCheckNeverSucceeded
         eval_time: 1d2h
         exp_alerts: []
+  # Never scheduled: the next schedule stuck at t=0 and no last schedule
+  # still fires a day later.
+  - interval: 5m
+    input_series:
+      - series: kube_cronjob_next_schedule_time{namespace="starknet-restic",cronjob="starknet-restic-check"}
+        values: 0x600
+    alert_rule_test:
+      - alertname: StarknetBackupCheckNeverSucceeded
+        eval_time: 1d
+        exp_alerts: []
+      - alertname: StarknetBackupCheckNeverSucceeded
+        eval_time: 1d2h
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: starknet-restic
+              cronjob: starknet-restic-check
+            exp_annotations:
+              summary: starknet-restic-check has never succeeded
+              description: >-
+                The check CronJob's first scheduled run is over a day past and no run has
+                succeeded, so the Starknet repositories' data is unchecked. Check the
+                CronJob and its Jobs in starknet-restic.
