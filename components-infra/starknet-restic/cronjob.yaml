@@ -4,8 +4,9 @@
 #
 # - 08:00 UTC: after the VM's backup window (03:20 UTC +10 min, up to 4 h, so
 #   done by 07:30), so a good night leaves the newest snapshot about 4.5 h old
-#   and one missed night fails the 26 h freshness limit. Clear of the
-#   restic-verifier's Wednesday 12:00 UTC check.
+#   and one missed night fails the 26 h freshness limit. Gone by 12:00 UTC
+#   at the latest (start by 09:00, activeDeadlineSeconds 3 h), so clear of
+#   the weekly starknet-restic-check (cronjob-check.yaml), Thursday 13:00 UTC.
 # - Mounts the RWX PVC beside the server: same namespace, same SCC, so the
 #   same uid as the rest-server's files.
 # - On the worker node xandar, never on the control-plane node altus: restic
@@ -74,10 +75,12 @@ spec:
                 # that long (TimeoutStartSec=4h, infra-ops starknet_backup).
                 - name: UPLOAD_LAG_SECONDS
                   value: "14400"
-                # The VM runs in Europe/Berlin and restic stamps each snapshot
-                # with the VM's offset; a snapshot with any other is refused.
-                - name: ALLOWED_OFFSETS
-                  value: "+01:00 +02:00"
+                # The VM's zone, the one setting for it here: restic stamps
+                # each snapshot with the VM's offset, and a snapshot whose
+                # offset isn't this zone's at that instant is refused. Must
+                # match the VM's INFRA_TIMEZONE (infra-ops).
+                - name: TZ
+                  value: Europe/Berlin
                 # Retention from starknet#954 (infra-ops starknet_backup).
                 - name: KEEP_DAILY
                   value: "7"
@@ -114,7 +117,7 @@ spec:
           volumes:
             - name: script
               configMap:
-                name: starknet-restic-pruner-script
+                name: starknet-restic-scripts
             - name: secrets
               secret:
                 secretName: starknet-restic-pruner

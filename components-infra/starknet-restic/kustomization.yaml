@@ -15,9 +15,13 @@ resources:
   - networkpolicy.yaml
   - serviceaccount.yaml
   - cronjob.yaml
+  - cronjob-check.yaml
   - prometheusrule.yaml
 
 configMapGenerator:
-  - name: starknet-restic-pruner-script
+  - name: starknet-restic-scripts
     files:
       - starknet-restic-pruner.sh
+      - starknet-restic-check.sh
+      # Run by hand from the manual-prune debug Job (.claude/rules/volsync.md).
+      - starknet-restic-prune-gate.sh

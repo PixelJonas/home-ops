@@ -1,6 +1,5 @@
 ---
-# Weekly restic check of the in-cluster rest-server repos, the Starknet
-# endpoint's (components-infra/starknet-restic) included.
+# Weekly restic check of the in-cluster rest-server repos.
 #
 # - Wednesday 12:00 UTC, finished by 01:00 UTC: restic check takes an exclusive
 #   lock, so it must stay clear of the nightly mover and tailsafe windows.
@@ -28,8 +27,7 @@ spec:
       template:
         metadata:
           labels:
-            # restic-rest-server-ingress and starknet-restic-server-ingress
-            # admit this label.
+            # restic-rest-server-ingress admits this label.
             app.kubernetes.io/name: restic-verifier
           annotations:
             openshift.io/required-scc: restricted-v2
@@ -55,19 +53,14 @@ spec:
                   value: "14400"
                 - name: MAX_SNAPSHOT_AGE_SECONDS
                   value: "172800"
+                # A snapshot dated further ahead than this fails its repo.
+                - name: FUTURE_SKEW_SECONDS
+                  value: "3600"
                 # Keys of removed apps: devland (repos gone), honcho and readarr
                 # (removed 2026-11, their repos get no new snapshots).
                 # Space-separated.
                 - name: SKIP_KEY_PATTERN
                   value: "DEVLAND_* HONCHO_* READARR_*"
-                # Repos pruned by hand get a full check --read-data instead of
-                # the weekly eighth, and a read-only prune --dry-run that fails
-                # the run on duplicate blobs (restic-verifier.sh).
-                - name: HAND_PRUNED_KEY_PATTERN
-                  value: "STARKNET_FILES_*"
-                # A snapshot dated further ahead than this fails its repo.
-                - name: FUTURE_SKEW_SECONDS
-                  value: "3600"
                 - name: HOME
                   value: /work
                 - name: TMPDIR
@@ -98,16 +91,9 @@ spec:
             - name: script
               configMap:
                 name: restic-verifier-script
-            # The Starknet repos' own passwords join the shared Secret's
-            # files. Optional, so the shared repos are still checked without it.
             - name: secrets
-              projected:
-                sources:
-                  - secret:
-                      name: restic-verifier
-                  - secret:
-                      name: restic-verifier-starknet
-                      optional: true
+              secret:
+                secretName: restic-verifier
             - name: work
               emptyDir:
                 sizeLimit: 10Gi

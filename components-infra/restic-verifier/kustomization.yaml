@@ -8,7 +8,6 @@ resources:
   - namespace.yaml
   - serviceaccount.yaml
   - external-restic-verifier.yaml
-  - external-restic-verifier-starknet.yaml
   - cronjob.yaml
   - prometheusrule.yaml
 

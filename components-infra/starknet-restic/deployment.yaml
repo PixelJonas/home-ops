@@ -1,7 +1,7 @@
 # The endpoint the Starknet VM backs up to: --append-only, so no login can
 # delete a snapshot or pack (lock files excepted), and --private-repos with one
 # htpasswd user per owner. Plain HTTP inside the pod network like the shared
-# altus server; the NetworkPolicy admits only the VM and the weekly verifier.
+# altus server; the NetworkPolicy admits only the VM.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

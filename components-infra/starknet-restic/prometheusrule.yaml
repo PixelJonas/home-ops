@@ -68,6 +68,36 @@ spec:
             description: >-
               A Starknet repository is stale, missing, carries a snapshot whose time
               doesn't match its upload or the VM's offset (refused) or two snapshots in
-              one night or day (doubled), got a snapshot during the run (retention plan mismatch), or
-              failed forget (a planted lock?). Nothing is forgotten in that repository.
+              one night or day (doubled), got a snapshot during the run (retention plan mismatch),
+              couldn't write its record, or failed forget (a planted lock?). Nothing is forgotten in that repository.
               The Job's log names which; .claude/rules/volsync.md says how to clear each.
+        # The weekly check (cronjob-check.yaml): a failed run, or none
+        # succeeded for over 8 days (a week plus the 4 h deadline and slack).
+        - alert: StarknetBackupCheckFailed
+          expr: |
+            kube_job_failed{job_name=~"starknet-restic-check-.*", condition="true"} == 1
+              and on (namespace, job_name)
+            (time() - kube_job_status_start_time{job_name=~"starknet-restic-check-.*"}) < 8 * 86400
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Starknet backup check failed: {{ $labels.job_name }}"
+            description: >-
+              A Starknet repository failed its full data read, reported duplicate blobs in a
+              prune dry-run, is stale or has a snapshot dated in the future, or the run hit
+              its deadline. Don't prune that repository. The Job's log names which;
+              .claude/rules/volsync.md says what to do.
+        - alert: StarknetBackupCheckStale
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{cronjob="starknet-restic-check"}
+              > 8 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: starknet-restic-check has not succeeded for over 8 days
+            description: >-
+              The Starknet repositories' data is unchecked. Check the CronJob in
+              starknet-restic (suspended after a manual prune?); a failed run's log names
+              the repositories.

@@ -1,7 +1,6 @@
 # Nothing reaches this namespace except, on the server's port, the Starknet
-# VM (masquerade binding, so its traffic leaves from the virt-launcher pod)
-# and the weekly restic-verifier. The pruner reads the PVC directly and needs
-# no rule.
+# VM (masquerade binding, so its traffic leaves from the virt-launcher pod).
+# The pruner and the weekly check read the PVC directly and need no rule.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,9 +11,9 @@ spec:
     - Ingress
 ---
 # Nothing leaves it either, DNS included: the server only answers (replies on
-# admitted connections pass), and the pruner and any debug Job read the PVC
-# (the pruner ran its full cycle under `podman --network none`). The NFS mount
-# is the node's, outside pod networking.
+# admitted connections pass), and the pruner, the check and any debug Job
+# read the PVC (both ran their full cycle under `podman --network none`). The
+# NFS mount is the node's, outside pod networking.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -43,12 +42,6 @@ spec:
             matchLabels:
               kubevirt.io: virt-launcher
               vm.kubevirt.io/name: starknet
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: restic-verifier
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: restic-verifier
       ports:
         - protocol: TCP
           port: 8000
