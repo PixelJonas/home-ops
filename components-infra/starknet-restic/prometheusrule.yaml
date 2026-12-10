@@ -87,7 +87,8 @@ spec:
               A Starknet repository failed its full data read, reported duplicate blobs in a
               prune dry-run, is stale or has a snapshot dated in the future, or the run hit
               its deadline. Don't prune that repository. The Job's log names which;
-              .claude/rules/volsync.md says what to do.
+              .claude/rules/volsync.md says what to do. After a good rerun, delete the
+              failed Job so this stops firing.
         - alert: StarknetBackupCheckStale
           expr: |
             time() - kube_cronjob_status_last_successful_time{cronjob="starknet-restic-check"}
@@ -99,5 +100,23 @@ spec:
             summary: starknet-restic-check has not succeeded for over 8 days
             description: >-
               The Starknet repositories' data is unchecked. Check the CronJob in
-              starknet-restic (suspended after a manual prune?); a failed run's log names
-              the repositories.
+              starknet-restic (suspended?); a failed run's log names the repositories.
+        # As StarknetBackupPrunerNeverSucceeded, for the weekly check: a run
+        # ends within 5 h of its schedule, so a day past it is a miss.
+        - alert: StarknetBackupCheckNeverSucceeded
+          expr: |
+            (
+              (time() - kube_cronjob_status_last_schedule_time{cronjob="starknet-restic-check"} > 86400)
+              or
+              (time() - kube_cronjob_next_schedule_time{cronjob="starknet-restic-check"} > 86400)
+            )
+              unless on (namespace, cronjob) kube_cronjob_status_last_successful_time
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: starknet-restic-check has never succeeded
+            description: >-
+              The check CronJob's first scheduled run is over a day past and no run has
+              succeeded, so the Starknet repositories' data is unchecked. Check the
+              CronJob and its Jobs in starknet-restic.

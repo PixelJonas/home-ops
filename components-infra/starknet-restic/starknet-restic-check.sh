@@ -69,7 +69,7 @@ for key in $OWNERS; do
     continue
   fi
   log "$user: restic check --read-data, limit ${left}s"
-  if ! timeout -s TERM -k 60 "$left" restic check --read-data --no-cache; then
+  if ! timeout -s TERM -k 60 "$left" restic check --read-data --retry-lock 10m --no-cache; then
     log "$user: FAILED restic check"
     failed="$failed $user"
     continue
@@ -77,7 +77,7 @@ for key in $OWNERS; do
 
   left=$((deadline - $(now)))
   if [ "$left" -le 0 ] ||
-    ! timeout -s TERM -k 60 "$left" restic prune --dry-run -v --no-cache >"$TMPDIR/$user.prune-dry-run.log" 2>&1; then
+    ! timeout -s TERM -k 60 "$left" restic prune --dry-run -v --retry-lock 10m --no-cache >"$TMPDIR/$user.prune-dry-run.log" 2>&1; then
     tail -n 3 "$TMPDIR/$user.prune-dry-run.log"
     log "$user: FAILED restic prune --dry-run"
     failed="$failed $user"

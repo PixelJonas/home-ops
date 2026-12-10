@@ -55,11 +55,15 @@ set -u
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
-# The offset TZ has at epoch $1, as restic writes it (+01:00). Busybox date
-# has no %:z.
+# The offset TZ has at epoch $1, as restic writes it: +01:00, or Z for UTC.
+# Busybox date has no %:z.
 tz_offset() {
   z=$(date -d "@$1" +%z)
-  printf '%s:%s' "${z%??}" "${z#???}"
+  if [ "$z" = +0000 ]; then
+    printf 'Z'
+  else
+    printf '%s:%s' "${z%??}" "${z#???}"
+  fi
 }
 
 # id, snapshot time as epoch seconds ("bad" when unparseable), its offset, its
