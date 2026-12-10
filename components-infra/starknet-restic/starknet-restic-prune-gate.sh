@@ -42,10 +42,10 @@
 #   - one of the KEEP_DAILY newest days (the date in TZ of each VM-made line)
 #     has none of its VM-made snapshots in the repository. The pruner keeps
 #     one snapshot per day and never forgets in a day holding two, so each of
-#     those days keeps one; which one may differ after a boot catch-up. A
-#     second run that starts before midnight in TZ and logs after it (a manual
-#     start) is counted on the later day, so forgetting the older snapshot of
-#     the doubled day it makes stops the gate (fail-safe).
+#     those days normally keeps one. If the second backup starts before
+#     midnight in TZ and logs after it, the evidence counts it on the later
+#     day. This can happen with two boot catch-ups in one local day or a
+#     manual run. Forgetting the older snapshot can then stop the gate.
 #
 # On a pass the kept VM-made IDs not vetted yet are appended to the vetted
 # list. Exit 0 pass, 1 STOP, 2 usage or a failure to read or write.
@@ -80,7 +80,8 @@ for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR TZ KEEP_DAILY KEEP_WEEKLY KEEP
   eval "[ -n \"\${$v:-}\" ]" || die "$v is not set"
 done
 # A misspelt zone would silently date everything in UTC.
-# musl reads a name holding "." as a path, never under zoneinfo.
+# musl searches zoneinfo only for names without dots. A leading dot marks a
+# relative path.
 case "$TZ" in /* | *.*) die "TZ $TZ is not a zone name" ;; esac
 [ -f "/usr/share/zoneinfo/$TZ" ] && [ "$(head -c 4 "/usr/share/zoneinfo/$TZ")" = TZif ] ||
   die "TZ $TZ is not a zone in /usr/share/zoneinfo"
@@ -223,10 +224,9 @@ recent=$(awk -v lo=$((now - 172800)) -v hi=$((now + 3600)) \
   die "can't read the evidence dates"
 
 # The KEEP_DAILY newest days (dates in TZ) of the VM-made lines: each must
-# still have one of its VM-made snapshots in the repository. A day holds two
-# only after a boot catch-up, and the pruner never forgets within such a day,
-# so forgetting either one by hand, or the nightly forget of an older day,
-# can't empty one of these days.
+# still have one of its VM-made snapshots in the repository. See the header
+# for how a catch-up or manual run across midnight can make the evidence day
+# differ from the snapshot day.
 : >"$work/days.all"
 while read -r epoch id kind; do
   [ "$kind" = made ] || continue
