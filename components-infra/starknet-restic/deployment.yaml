@@ -43,7 +43,7 @@ spec:
               value: /etc/rest-server/.htpasswd
             - name: OPTIONS
               # The 50 GiB NFS claim is a request. Rest Server counts the
-              # whole data tree and refuses writes at the shared upload limit.
+              # whole data tree and checks the shared limit on blob uploads.
               value: "--append-only --private-repos --max-size 53687091200"
           ports:
             - name: http
