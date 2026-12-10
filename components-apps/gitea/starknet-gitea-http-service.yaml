@@ -16,6 +16,10 @@
 # updating the Doppler key plus an infra-ops converge in the same window.
 # Removing this Service makes git from the VM fail closed. Not gitea-app-http:
 # it is headless, so it has no address to filter on.
+#
+# The ssh port (22 -> Gitea's 2222) is root's read-only deploy fetch on the VM
+# (starknet #65), with Gitea's host key pinned there. The run-user filter opens
+# only TCP 3000 here, so run users can't reach it.
 apiVersion: v1
 kind: Service
 metadata:
@@ -37,4 +41,8 @@ spec:
     - name: http
       port: 3000
       targetPort: 3000
+      protocol: TCP
+    - name: ssh
+      port: 22
+      targetPort: 2222
       protocol: TCP
