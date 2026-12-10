@@ -9,19 +9,25 @@
 #   1. Refuse forged times. Every snapshot's own time must lie within
 #      [upload - UPLOAD_LAG_SECONDS, upload + FUTURE_SKEW_SECONDS], the upload
 #      time being the snapshot file's mtime, which the rest-server sets and no
-#      client controls. A snapshot dated in the future or backdated into older
-#      retention buckets fails the run and nothing is forgotten in that
-#      repository until a person removes it (.claude/rules/volsync.md).
-#   2. Record each accepted snapshot once, with its upload time and its night
-#      (the UTC date of its time, restic's keep-daily bucket), in
-#      RECORD_DIR/<user>.log: the trusted record a restore picks its snapshot
-#      from when the VM's journal is gone. A second snapshot in a night that
-#      already has one is recorded with doubled=yes. The host and tags, which
-#      the client sets, come last and URI-escaped, so they can't add fields.
-#   3. Doubled nights: while two accepted snapshots share a night, the run
-#      fails and nothing is forgotten in that repository: someone holding the
-#      owner's login may have taken that night's daily slot. A person checks
-#      them and forgets the extra one by hand.
+#      client controls, and must carry one of ALLOWED_OFFSETS (the VM's zone,
+#      Europe/Berlin: +01:00 or +02:00). A snapshot dated in the future,
+#      backdated into older retention buckets or stamped with another offset
+#      fails the run and nothing is forgotten in that repository until a
+#      person removes it (.claude/rules/volsync.md).
+#   2. Record each accepted snapshot once, with its upload time, its night
+#      (the UTC date of its time) and its day (the date in its own offset,
+#      which is how restic's keep-daily, keep-weekly and keep-monthly bucket
+#      it), in RECORD_DIR/<user>.log: the trusted record a restore picks its
+#      snapshot from when the VM's journal is gone. A second snapshot in a
+#      night or day that already has one is recorded with doubled=yes. The
+#      host and tags, which the client sets, come last and URI-escaped, so
+#      they can't add fields.
+#   3. Doubled nights: while two accepted snapshots share a night or a day,
+#      the run fails and nothing is forgotten in that repository: someone
+#      holding the owner's login may have taken a retention slot. A person
+#      checks them and forgets the extra one by hand. Checking both dates
+#      means a snapshot can't take a slot restic buckets by its own date
+#      while sitting alone on its UTC night.
 #   4. Freshness: the newest accepted upload must be at most MAX_AGE_SECONDS
 #      old.
 #   5. Retention (#954), unless step 1 or 3 stopped it. The policy never runs
@@ -29,7 +35,8 @@
 #      cover exactly the snapshots step 1 checked (a snapshot uploaded since
 #      fails the run), and only the planned IDs are forgotten. A snapshot
 #      uploaded later can only be kept, never cause a deletion. Forget removes
-#      only snapshot files; the data stays until the manual prune.
+#      only snapshot files; the data stays until the manual prune, which first
+#      checks the kept snapshots against the VM's journal.
 #
 # A repository that doesn't exist yet only waits for its first backup; once
 # the record exists, a missing repository fails. Any failure exits 1 and the
@@ -38,14 +45,22 @@
 # Inputs (environment): DATA_DIR, SECRETS_DIR (one password file per owner key),
 # RECORD_DIR, WORK_DIR, OWNERS (space-separated keys: PAPERCLIP RUN RUN_VERTEX;
 # user = key in lower case with `_` as `-`), MAX_AGE_SECONDS,
-# FUTURE_SKEW_SECONDS, UPLOAD_LAG_SECONDS, KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY.
+# FUTURE_SKEW_SECONDS, UPLOAD_LAG_SECONDS, ALLOWED_OFFSETS (space-separated,
+# e.g. "+01:00 +02:00"), KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY.
 set -u
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+offset_allowed() {
+  case " $ALLOWED_OFFSETS " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
 
-# id, snapshot time as epoch seconds ("bad" when unparseable), host, tags.
-# restic writes the time in the backing-up host's zone, so the offset counts.
+# id, snapshot time as epoch seconds ("bad" when unparseable), its offset, its
+# date in that offset, host, tags. restic writes the time in the backing-up
+# host's zone, so the offset counts.
 # Host and tags are URI-escaped ("-" when empty): no spaces, tabs or "=" reach
 # the record.
 # shellcheck disable=SC2016 # jq program, not shell
@@ -61,7 +76,10 @@ def epoch:
 # An empty field would collapse in the tab-split read below.
 def orsign: if . == "" then "-" else . end;
 .[] | [(.id | if test("^[0-9a-f]{64}$") then . else "bad" end),
-       (.time | epoch), (.hostname // "" | @uri | orsign), ((.tags // []) | map(@uri) | join(",") | orsign)]
+       (.time | epoch),
+       (.time | (try capture("(?<z>[+-][0-9]{2}:[0-9]{2}|Z)$").z catch null) // "bad"),
+       (.time | (try (if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then .[0:10] else null end) catch null) // "bad"),
+       (.hostname // "" | @uri | orsign), ((.tags // []) | map(@uri) | join(",") | orsign)]
     | @tsv'
 
 mkdir -p "$RECORD_DIR"
@@ -98,12 +116,14 @@ for key in $OWNERS; do
   newest=0
   count=0
   : >"$WORK_DIR/$user.nights"
-  while IFS="$tab" read -r id time host tags; do
+  while IFS="$tab" read -r id time offset day host tags; do
     count=$((count + 1))
     uploaded=""
     [ "$id" != bad ] && uploaded=$(stat -c %Y "$repo/snapshots/$id" 2>/dev/null)
-    if [ "$id" = bad ] || [ "$time" = bad ] || [ -z "$uploaded" ]; then
+    if [ "$id" = bad ] || [ "$time" = bad ] || [ "$day" = bad ] || [ -z "$uploaded" ]; then
       reason="unreadable id, time or snapshot file"
+    elif ! offset_allowed "$offset"; then
+      reason="offset $offset, not one of $ALLOWED_OFFSETS"
     elif [ "$time" -gt $((now + FUTURE_SKEW_SECONDS)) ]; then
       reason="dated in the future"
     elif [ "$time" -gt $((uploaded + FUTURE_SKEW_SECONDS)) ]; then
@@ -124,15 +144,17 @@ for key in $OWNERS; do
     fi
     [ "$uploaded" -gt "$newest" ] && newest=$uploaded
     night=$(date -u -d "@$time" +%Y-%m-%d)
-    echo "$night" >>"$WORK_DIR/$user.nights"
+    # restic buckets by the date in the snapshot's own offset: check both.
+    echo "night $night" >>"$WORK_DIR/$user.nights"
+    echo "day $day" >>"$WORK_DIR/$user.nights"
     if ! grep -q "^$id " "$record" 2>/dev/null; then
       doubled=no
-      if grep -q " night=$night " "$record" 2>/dev/null; then
+      if grep -qE " (night=$night|day=$day) " "$record" 2>/dev/null; then
         doubled=yes
-        log "$user: snapshot $id is a second snapshot in night $night (recorded doubled=yes)"
+        log "$user: snapshot $id is a second snapshot in night $night or day $day (recorded doubled=yes)"
       fi
-      printf '%s uploaded=%s time=%s night=%s recorded=%s doubled=%s host=%s tags=%s\n' \
-        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$night" "$(utc "$now")" "$doubled" "$host" "$tags" >>"$record"
+      printf '%s uploaded=%s time=%s night=%s day=%s recorded=%s doubled=%s host=%s tags=%s\n' \
+        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$night" "$day" "$(utc "$now")" "$doubled" "$host" "$tags" >>"$record"
       log "$user: recorded snapshot $id, uploaded $(utc "$uploaded")"
     fi
   done <"$list"
@@ -156,9 +178,9 @@ for key in $OWNERS; do
     failed="$failed $user"
     continue
   fi
-  doubled_nights=$(sort "$WORK_DIR/$user.nights" | uniq -d | tr '\n' ' ')
+  doubled_nights=$(sort "$WORK_DIR/$user.nights" | uniq -d | tr '\n' ',')
   if [ -n "$doubled_nights" ]; then
-    log "$user: FAILED, nothing forgotten: more than one snapshot in night(s) ${doubled_nights% }; check them and forget the extra one by hand"
+    log "$user: FAILED, nothing forgotten: more than one snapshot in ${doubled_nights%,} (night: UTC date, day: date in the snapshot's own offset); check them and forget the extra one by hand"
     failed="$failed $user"
     continue
   fi

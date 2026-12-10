@@ -7,18 +7,27 @@
 # repo with its own password has it in <NAME>_RESTIC_PASSWORD beside
 # <NAME>_REST_REPO_LOCAL (the Starknet repos); all others use RESTIC_PASSWORD.
 #
-# Repos whose keys match DUPLICATES_KEY_PATTERN (the Starknet repos, pruned by
-# hand) also get a read-only `restic prune --dry-run`. One backup a night
-# writes no blob twice, so a dry-run that reports duplicate blobs fails the run,
-# and the manual prune waits until a person has looked (.claude/rules/volsync.md).
+# Most repos get an eighth of their data read each week. Repos whose keys match
+# HAND_PRUNED_KEY_PATTERN (the Starknet repos, pruned by hand) are small and
+# get all of it read every week (`check --read-data`): only a full read finds
+# stored data that doesn't match what the index says it is. They also get a
+# read-only `restic prune --dry-run`: one backup a night writes no blob twice,
+# so a dry-run that reports duplicate blobs fails the run as an extra signal.
+# Either failure means the manual prune waits until a person has looked
+# (.claude/rules/volsync.md).
+#
+# Freshness: the newest snapshot, its time read with its offset, must be at
+# most MAX_SNAPSHOT_AGE_SECONDS old, and a snapshot dated more than
+# FUTURE_SKEW_SECONDS ahead fails the repo instead of counting as fresh.
 #
 # Inputs (environment): SECRETS_DIR, BUDGET_SECONDS, REPO_TIMEOUT_SECONDS,
-# MAX_SNAPSHOT_AGE_SECONDS, TMPDIR, SKIP_KEY_PATTERN and DUPLICATES_KEY_PATTERN
-# (space-separated shell case patterns, optional).
+# MAX_SNAPSHOT_AGE_SECONDS, FUTURE_SKEW_SECONDS, TMPDIR, SKIP_KEY_PATTERN and
+# HAND_PRUNED_KEY_PATTERN (space-separated shell case patterns, optional).
 set -u
 
 now() { date -u +%s; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 # matches KEY "PATTERNS": KEY matches one of the space-separated case patterns.
 matches() {
   m=1
@@ -32,6 +41,19 @@ matches() {
   set +f
   return $m
 }
+
+# Each snapshot's time as epoch seconds, its offset applied ("bad" when
+# unparseable).
+# shellcheck disable=SC2016 # jq program, not shell
+JQ_TIMES='
+.[] | .time
+    | (try (capture("^(?<s>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")
+            | (.s + "Z" | fromdateiso8601)
+              - (if .z == "Z" then 0
+                 else (if .z[0:1] == "-" then -1 else 1 end)
+                      * ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60)
+                 end)) catch null)
+      // "bad"'
 
 # Rotates through every pack in 8 weeks. The leading 0 of a week number would
 # otherwise read as octal.
@@ -59,31 +81,50 @@ for file in "$SECRETS_DIR"/*_REST_REPO_LOCAL; do
   export RESTIC_PASSWORD_FILE="$SECRETS_DIR/RESTIC_PASSWORD"
   own_password="$SECRETS_DIR/${key%_REST_REPO_LOCAL}_RESTIC_PASSWORD"
   [ -e "$own_password" ] && RESTIC_PASSWORD_FILE="$own_password"
-  log "$key: restic check, subset $subset, limit ${limit}s"
+  hand_pruned=""
+  matches "$key" "${HAND_PRUNED_KEY_PATTERN:-}" && hand_pruned=1
+  read_data="--read-data-subset=$subset"
+  [ -n "$hand_pruned" ] && read_data="--read-data"
+  log "$key: restic check $read_data, limit ${limit}s"
   # SIGTERM lets restic release its exclusive lock. A killed check leaves a stale
   # lock, which then fails the next mover run.
-  if ! timeout -s TERM -k 60 "$limit" restic check --read-data-subset="$subset" --no-cache; then
+  if ! timeout -s TERM -k 60 "$limit" restic check "$read_data" --no-cache; then
     log "$key: FAILED restic check"
     failed="$failed $key"
     continue
   fi
 
   # A repo can be intact and still have stopped receiving backups.
-  latest=$(restic snapshots --no-lock --latest 1 --json |
-    grep -o '"time":"[^"]*"' | cut -d'"' -f4 | cut -c1-19 | tr 'T' ' ' | sort | tail -n 1)
-  if [ -z "$latest" ]; then
+  if ! restic snapshots --no-lock --no-cache --json >"$TMPDIR/snapshots.json" ||
+    ! jq -r "$JQ_TIMES" "$TMPDIR/snapshots.json" >"$TMPDIR/times"; then
+    log "$key: FAILED to list snapshots"
+    failed="$failed $key"
+    continue
+  fi
+  if [ ! -s "$TMPDIR/times" ]; then
     log "$key: FAILED, no snapshots"
     failed="$failed $key"
     continue
   fi
-  age=$(($(now) - $(date -u -d "$latest" +%s)))
+  if grep -q bad "$TMPDIR/times"; then
+    log "$key: FAILED, a snapshot has an unreadable time"
+    failed="$failed $key"
+    continue
+  fi
+  latest=$(sort -n "$TMPDIR/times" | tail -n 1)
+  if [ "$latest" -gt $(($(now) + FUTURE_SKEW_SECONDS)) ]; then
+    log "$key: FAILED, a snapshot is dated in the future ($(utc "$latest"))"
+    failed="$failed $key"
+    continue
+  fi
+  age=$(($(now) - latest))
   if [ "$age" -gt "$MAX_SNAPSHOT_AGE_SECONDS" ]; then
     log "$key: FAILED, newest snapshot is ${age}s old"
     failed="$failed $key"
     continue
   fi
 
-  if matches "$key" "${DUPLICATES_KEY_PATTERN:-}"; then
+  if [ -n "$hand_pruned" ]; then
     left=$((deadline - $(now)))
     [ "$left" -lt "$limit" ] && limit=$left
     if [ "$limit" -le 0 ] ||

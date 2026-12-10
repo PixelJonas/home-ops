@@ -115,6 +115,7 @@ tests:
             exp_annotations:
               summary: "restic check failed: restic-verifier-1"
               description: >-
-                A repository failed its check, stopped receiving backups, wasn't reached in
-                time, or (a Starknet repository) has duplicate blobs in a prune dry-run. The
-                Job's log names which. Delete the Job once handled to clear this.
+                A repository failed its check, stopped receiving backups, has a snapshot dated
+                in the future, wasn't reached in time, or (a Starknet repository) has duplicate
+                blobs in a prune dry-run. The Job's log names which. Delete the Job once
+                handled to clear this.

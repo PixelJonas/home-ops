@@ -74,6 +74,10 @@ spec:
                 # that long (TimeoutStartSec=4h, infra-ops starknet_backup).
                 - name: UPLOAD_LAG_SECONDS
                   value: "14400"
+                # The VM runs in Europe/Berlin and restic stamps each snapshot
+                # with the VM's offset; a snapshot with any other is refused.
+                - name: ALLOWED_OFFSETS
+                  value: "+01:00 +02:00"
                 # Retention from starknet#954 (infra-ops starknet_backup).
                 - name: KEEP_DAILY
                   value: "7"
