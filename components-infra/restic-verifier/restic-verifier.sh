@@ -7,13 +7,31 @@
 # repo with its own password has it in <NAME>_RESTIC_PASSWORD beside
 # <NAME>_REST_REPO_LOCAL (the Starknet repos); all others use RESTIC_PASSWORD.
 #
+# Repos whose keys match DUPLICATES_KEY_PATTERN (the Starknet repos, pruned by
+# hand) also get a read-only `restic prune --dry-run`. One backup a night
+# writes no blob twice, so a dry-run that reports duplicate blobs fails the run,
+# and the manual prune waits until a person has looked (.claude/rules/volsync.md).
+#
 # Inputs (environment): SECRETS_DIR, BUDGET_SECONDS, REPO_TIMEOUT_SECONDS,
-# MAX_SNAPSHOT_AGE_SECONDS, SKIP_KEY_PATTERN (space-separated shell case
-# patterns, optional).
+# MAX_SNAPSHOT_AGE_SECONDS, TMPDIR, SKIP_KEY_PATTERN and DUPLICATES_KEY_PATTERN
+# (space-separated shell case patterns, optional).
 set -u
 
 now() { date -u +%s; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+# matches KEY "PATTERNS": KEY matches one of the space-separated case patterns.
+matches() {
+  m=1
+  set -f # split the patterns on spaces, but don't glob them against files
+  for pattern in $2; do
+    # shellcheck disable=SC2254 # a glob pattern on purpose
+    case "$1" in
+      $pattern) m=0 ;;
+    esac
+  done
+  set +f
+  return $m
+}
 
 # Rotates through every pack in 8 weeks. The leading 0 of a week number would
 # otherwise read as octal.
@@ -26,16 +44,7 @@ checked=0
 for file in "$SECRETS_DIR"/*_REST_REPO_LOCAL; do
   [ -e "$file" ] || continue
   key=$(basename "$file")
-  skip=""
-  set -f # split the patterns on spaces, but don't glob them against files
-  for pattern in ${SKIP_KEY_PATTERN:-}; do
-    # shellcheck disable=SC2254 # a glob pattern on purpose
-    case "$key" in
-      $pattern) skip=1 ;;
-    esac
-  done
-  set +f
-  if [ -n "$skip" ]; then log "$key: skipped"; continue; fi
+  if matches "$key" "${SKIP_KEY_PATTERN:-}"; then log "$key: skipped"; continue; fi
 
   left=$((deadline - $(now)))
   if [ "$left" -le 0 ]; then
@@ -72,6 +81,24 @@ for file in "$SECRETS_DIR"/*_REST_REPO_LOCAL; do
     log "$key: FAILED, newest snapshot is ${age}s old"
     failed="$failed $key"
     continue
+  fi
+
+  if matches "$key" "${DUPLICATES_KEY_PATTERN:-}"; then
+    left=$((deadline - $(now)))
+    [ "$left" -lt "$limit" ] && limit=$left
+    if [ "$limit" -le 0 ] ||
+      ! timeout -s TERM -k 60 "$limit" restic prune --dry-run -v --no-cache >"$TMPDIR/prune-dry-run.log" 2>&1; then
+      tail -n 3 "$TMPDIR/prune-dry-run.log"
+      log "$key: FAILED restic prune --dry-run"
+      failed="$failed $key"
+      continue
+    fi
+    duplicates=$(grep "^duplicates:" "$TMPDIR/prune-dry-run.log" | tr -s " ")
+    if [ -n "$duplicates" ]; then
+      log "$key: FAILED, prune --dry-run reports $duplicates; don't prune it, see .claude/rules/volsync.md"
+      failed="$failed $key"
+      continue
+    fi
   fi
   log "$key: ok, newest snapshot ${age}s old"
   checked=$((checked + 1))

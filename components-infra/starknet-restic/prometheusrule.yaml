@@ -3,8 +3,9 @@
 # namespace's series. Routes through the platform Alertmanager.
 #
 # The pruner succeeds only when every repository is fresh (newest upload
-# under 26 h), carries no forged snapshot time and was pruned, so a failed or
-# stale run is the Starknet file-backup alert. The Job's log names the
+# under 26 h), carries no forged snapshot time and no doubled night, and had
+# its retention applied (forget only), so a failed or stale run is the
+# Starknet file-backup alert. The Job's log names the
 # repository and the reason.
 #
 # Tests: tests/starknet-restic.test.yaml (scripts/test_prometheus_rules.sh).
@@ -29,8 +30,9 @@ spec:
             summary: Starknet file backups unverified for over 26h
             description: >-
               starknet-restic-pruner last succeeded {{ $value | humanizeDuration }} ago.
-              A Starknet repository is stale, carries a refused snapshot, or isn't
-              being pruned. The failed Job's log in starknet-restic names it.
+              A Starknet repository is stale, carries a refused snapshot or a doubled
+              night, or isn't getting its retention. The failed Job's log in
+              starknet-restic names it.
         # As restic-verifier's ResticCheckNeverSucceeded: a run was scheduled
         # over a day ago, or the first tick after creation passed over a day
         # ago, and nothing ever succeeded.
@@ -65,7 +67,7 @@ spec:
             summary: "Starknet backup pruner failed: {{ $labels.job_name }}"
             description: >-
               A Starknet repository is stale, missing, carries a snapshot whose time
-              doesn't match its upload (refused, nothing pruned), got a snapshot
-              during the run (retention plan mismatch), or failed forget/prune (a
-              planted lock?). The Job's log names which; .claude/rules/volsync.md says
-              how to clear a refused snapshot or a lock.
+              doesn't match its upload (refused) or two snapshots in one night
+              (doubled), got a snapshot during the run (retention plan mismatch), or
+              failed forget (a planted lock?). Nothing is forgotten in that repository.
+              The Job's log names which; .claude/rules/volsync.md says how to clear each.

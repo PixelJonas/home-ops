@@ -1,12 +1,14 @@
-# Nightly retention for the Starknet repositories, the only side that deletes
-# (see starknet-restic-pruner.sh for the checks).
+# Nightly retention for the Starknet repositories: forget only, never prune
+# (see starknet-restic-pruner.sh for the checks; pruning is manual,
+# .claude/rules/volsync.md).
 #
-# - 06:00 UTC: after the VM's 03:20 UTC (+10 min) backups, so a good night
-#   leaves the newest snapshot ~2.5 h old and one missed night fails the 26 h
-#   freshness limit. Clear of the restic-verifier's Wednesday 12:00 UTC check.
+# - 08:00 UTC: after the VM's backup window (03:20 UTC +10 min, up to 4 h, so
+#   done by 07:30), so a good night leaves the newest snapshot about 4.5 h old
+#   and one missed night fails the 26 h freshness limit. Clear of the
+#   restic-verifier's Wednesday 12:00 UTC check.
 # - Mounts the RWX PVC beside the server: same namespace, same SCC, so the
 #   same uid as the rest-server's files.
-# - On the worker node xandar, never on the control-plane node altus: prune
+# - On the worker node xandar, never on the control-plane node altus: restic
 #   writes its temp files and cache to the /work emptyDir on node root, and
 #   altus's root SSD also holds etcd.
 # - Egress: none (networkpolicy.yaml); it reads the repositories from the PVC.
@@ -17,7 +19,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "200"
 spec:
-  schedule: "0 6 * * *"
+  schedule: "0 8 * * *"
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600

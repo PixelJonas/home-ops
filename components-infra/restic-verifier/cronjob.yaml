@@ -60,6 +60,10 @@ spec:
                 # Space-separated.
                 - name: SKIP_KEY_PATTERN
                   value: "DEVLAND_* HONCHO_* READARR_*"
+                # Repos pruned by hand get a read-only prune --dry-run that
+                # fails the run on duplicate blobs (restic-verifier.sh).
+                - name: DUPLICATES_KEY_PATTERN
+                  value: "STARKNET_FILES_*"
                 - name: HOME
                   value: /work
                 - name: TMPDIR

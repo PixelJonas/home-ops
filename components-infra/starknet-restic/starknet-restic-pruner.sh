@@ -1,8 +1,9 @@
 #!/bin/sh
-# Nightly pruner for the Starknet restic repositories (starknet#189). The VM
-# backs up through the append-only rest-server; this Job is the only side that
-# deletes. It reads the repositories straight from the PVC, so the server never
-# runs without --append-only and no rest-server login can delete.
+# Nightly retention for the Starknet restic repositories (starknet#189). The VM
+# backs up through the append-only rest-server, which never deletes. This Job
+# reads the repositories straight from the PVC and only forgets snapshots; it
+# never runs prune. Pruning (freeing the data no snapshot uses) is a manual
+# procedure run by a person (.claude/rules/volsync.md).
 #
 # Per repository (one per owner, named after its rest-server user):
 #   1. Refuse forged times. Every snapshot's own time must lie within
@@ -15,15 +16,20 @@
 #      (the UTC date of its time, restic's keep-daily bucket), in
 #      RECORD_DIR/<user>.log: the trusted record a restore picks its snapshot
 #      from when the VM's journal is gone. A second snapshot in a night that
-#      already has one is recorded with doubled=yes: someone holding the
-#      owner's login may have taken that night's daily slot.
-#   3. Freshness: the newest accepted upload must be at most MAX_AGE_SECONDS
+#      already has one is recorded with doubled=yes. The host and tags, which
+#      the client sets, come last and URI-escaped, so they can't add fields.
+#   3. Doubled nights: while two accepted snapshots share a night, the run
+#      fails and nothing is forgotten in that repository: someone holding the
+#      owner's login may have taken that night's daily slot. A person checks
+#      them and forgets the extra one by hand.
+#   4. Freshness: the newest accepted upload must be at most MAX_AGE_SECONDS
 #      old.
-#   4. Retention (#954), unless step 1 refused. The policy never runs against
-#      the live list: forget --dry-run computes the plan, which must cover
-#      exactly the snapshots step 1 checked (a snapshot uploaded since fails
-#      the run), and only the planned IDs are forgotten, then pruned. A
-#      snapshot uploaded later can only be kept, never cause a deletion.
+#   5. Retention (#954), unless step 1 or 3 stopped it. The policy never runs
+#      against the live list: forget --dry-run computes the plan, which must
+#      cover exactly the snapshots step 1 checked (a snapshot uploaded since
+#      fails the run), and only the planned IDs are forgotten. A snapshot
+#      uploaded later can only be kept, never cause a deletion. Forget removes
+#      only snapshot files; the data stays until the manual prune.
 #
 # A repository that doesn't exist yet only waits for its first backup; once
 # the record exists, a missing repository fails. Any failure exits 1 and the
@@ -40,6 +46,8 @@ utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 
 # id, snapshot time as epoch seconds ("bad" when unparseable), host, tags.
 # restic writes the time in the backing-up host's zone, so the offset counts.
+# Host and tags are URI-escaped ("-" when empty): no spaces, tabs or "=" reach
+# the record.
 # shellcheck disable=SC2016 # jq program, not shell
 JQ_SNAPSHOTS='
 def epoch:
@@ -50,8 +58,10 @@ def epoch:
                  * ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60)
             end)) catch null)
   // "bad";
+# An empty field would collapse in the tab-split read below.
+def orsign: if . == "" then "-" else . end;
 .[] | [(.id | if test("^[0-9a-f]{64}$") then . else "bad" end),
-       (.time | epoch), (.hostname // ""), ((.tags // []) | join(","))]
+       (.time | epoch), (.hostname // "" | @uri | orsign), ((.tags // []) | map(@uri) | join(",") | orsign)]
     | @tsv'
 
 mkdir -p "$RECORD_DIR"
@@ -87,6 +97,7 @@ for key in $OWNERS; do
   refused=0
   newest=0
   count=0
+  : >"$WORK_DIR/$user.nights"
   while IFS="$tab" read -r id time host tags; do
     count=$((count + 1))
     uploaded=""
@@ -112,15 +123,16 @@ for key in $OWNERS; do
       continue
     fi
     [ "$uploaded" -gt "$newest" ] && newest=$uploaded
+    night=$(date -u -d "@$time" +%Y-%m-%d)
+    echo "$night" >>"$WORK_DIR/$user.nights"
     if ! grep -q "^$id " "$record" 2>/dev/null; then
-      night=$(date -u -d "@$time" +%Y-%m-%d)
-      doubled=""
+      doubled=no
       if grep -q " night=$night " "$record" 2>/dev/null; then
-        doubled=" doubled=yes"
-        log "$user: WARNING, snapshot $id is a second snapshot in night $night (flagged doubled=yes)"
+        doubled=yes
+        log "$user: snapshot $id is a second snapshot in night $night (recorded doubled=yes)"
       fi
-      printf '%s uploaded=%s time=%s night=%s host=%s tags=%s recorded=%s%s\n' \
-        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$night" "$host" "$tags" "$(utc "$now")" "$doubled" >>"$record"
+      printf '%s uploaded=%s time=%s night=%s recorded=%s doubled=%s host=%s tags=%s\n' \
+        "$id" "$(utc "$uploaded")" "$(utc "$time")" "$night" "$(utc "$now")" "$doubled" "$host" "$tags" >>"$record"
       log "$user: recorded snapshot $id, uploaded $(utc "$uploaded")"
     fi
   done <"$list"
@@ -140,7 +152,13 @@ for key in $OWNERS; do
   fi
 
   if [ "$refused" -ne 0 ]; then
-    log "$user: FAILED, not pruned: remove the refused snapshots by hand first"
+    log "$user: FAILED, nothing forgotten: remove the refused snapshots by hand first"
+    failed="$failed $user"
+    continue
+  fi
+  doubled_nights=$(sort "$WORK_DIR/$user.nights" | uniq -d | tr '\n' ' ')
+  if [ -n "$doubled_nights" ]; then
+    log "$user: FAILED, nothing forgotten: more than one snapshot in night(s) ${doubled_nights% }; check them and forget the extra one by hand"
     failed="$failed $user"
     continue
   fi
@@ -159,7 +177,7 @@ for key in $OWNERS; do
   sed -n 's/^remove //p' "$WORK_DIR/$user.plan" | sort -u >"$WORK_DIR/$user.remove"
   if ! cmp -s "$WORK_DIR/$user.checked" "$WORK_DIR/$user.planned" ||
     [ "$(wc -l <"$WORK_DIR/$user.plan")" -ne "$(wc -l <"$WORK_DIR/$user.planned")" ]; then
-    log "$user: FAILED, not pruned: the retention plan doesn't cover exactly the $count checked snapshots (one uploaded during the run?)"
+    log "$user: FAILED, nothing forgotten: the retention plan doesn't cover exactly the $count checked snapshots (one uploaded during the run?)"
     failed="$failed $user"
     continue
   fi
@@ -169,10 +187,10 @@ for key in $OWNERS; do
     continue
   fi
   log "$user: forgetting $removing of $count snapshots, keeping $KEEP_DAILY daily, $KEEP_WEEKLY weekly, $KEEP_MONTHLY monthly"
+  # Forget only, never prune (see the header).
   # shellcheck disable=SC2046 # one 64-hex ID per line, checked above
-  if ! restic forget --retry-lock 30m --cache-dir "$WORK_DIR/cache" $(cat "$WORK_DIR/$user.remove") ||
-    ! restic prune --retry-lock 30m --cache-dir "$WORK_DIR/cache"; then
-    log "$user: FAILED forget/prune"
+  if ! restic forget --retry-lock 30m --cache-dir "$WORK_DIR/cache" $(cat "$WORK_DIR/$user.remove"); then
+    log "$user: FAILED forget"
     failed="$failed $user"
   fi
 done
