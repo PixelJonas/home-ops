@@ -42,7 +42,9 @@ spec:
             - name: PASSWORD_FILE
               value: /etc/rest-server/.htpasswd
             - name: OPTIONS
-              value: "--append-only --private-repos"
+              # The 50 GiB NFS claim is a request. Rest Server counts the
+              # whole data tree and checks the shared limit on blob uploads.
+              value: "--append-only --private-repos --max-size 53687091200"
           ports:
             - name: http
               containerPort: 8000
