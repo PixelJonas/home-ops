@@ -53,6 +53,9 @@ spec:
                   value: "14400"
                 - name: MAX_SNAPSHOT_AGE_SECONDS
                   value: "172800"
+                # A snapshot dated further ahead than this fails its repo.
+                - name: FUTURE_SKEW_SECONDS
+                  value: "3600"
                 # Keys of removed apps: devland (repos gone), honcho and readarr
                 # (removed 2026-11, their repos get no new snapshots).
                 # Space-separated.

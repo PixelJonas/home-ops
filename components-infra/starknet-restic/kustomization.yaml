@@ -1,0 +1,27 @@
+# Starknet's own restic endpoint and its trusted pruner (starknet#189,
+# ADR 0004 Recovery). Never the shared restic-rest server: this one requires a
+# login, serves each owner only its own repository and never deletes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: starknet-restic
+
+resources:
+  - namespace.yaml
+  - external-secrets.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - serviceaccount.yaml
+  - cronjob.yaml
+  - cronjob-check.yaml
+  - prometheusrule.yaml
+
+configMapGenerator:
+  - name: starknet-restic-scripts
+    files:
+      - starknet-restic-pruner.sh
+      - starknet-restic-check.sh
+      # Run by hand from the manual-prune debug Job (.claude/rules/volsync.md).
+      - starknet-restic-prune-gate.sh

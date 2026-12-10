@@ -5,13 +5,32 @@
 # Every secret file named *_REST_REPO_LOCAL holds one repo URL, so new apps are
 # covered without touching this. The log names repos by key, never by URL.
 #
+# Freshness: the newest snapshot, its time read with its offset, must be at
+# most MAX_SNAPSHOT_AGE_SECONDS old; one dated more than FUTURE_SKEW_SECONDS
+# ahead fails the repo instead of counting as fresh.
+#
 # Inputs (environment): SECRETS_DIR, BUDGET_SECONDS, REPO_TIMEOUT_SECONDS,
-# MAX_SNAPSHOT_AGE_SECONDS, SKIP_KEY_PATTERN (space-separated shell case
-# patterns, optional).
+# MAX_SNAPSHOT_AGE_SECONDS, FUTURE_SKEW_SECONDS, SKIP_KEY_PATTERN
+# (space-separated shell case patterns, optional).
 set -u
 
 now() { date -u +%s; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+utc() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+
+# The newest snapshot time as epoch seconds, each time's offset applied; "bad"
+# when one doesn't parse, nothing when there are no snapshots.
+# shellcheck disable=SC2016 # jq program, not shell
+JQ_LATEST='
+[.[] | .time
+     | (try (capture("^(?<s>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")
+             | (.s + "Z" | fromdateiso8601)
+               - (if .z == "Z" then 0
+                  else (if .z[0:1] == "-" then -1 else 1 end)
+                       * ((.z[1:3] | tonumber) * 3600 + (.z[4:6] | tonumber) * 60)
+                  end)) catch null)
+       // "bad"]
+| if length == 0 then empty elif any(. == "bad") then "bad" else max end'
 
 # Rotates through every pack in 8 weeks. The leading 0 of a week number would
 # otherwise read as octal.
@@ -56,14 +75,23 @@ for file in "$SECRETS_DIR"/*_REST_REPO_LOCAL; do
   fi
 
   # A repo can be intact and still have stopped receiving backups.
-  latest=$(restic snapshots --no-lock --latest 1 --json |
-    grep -o '"time":"[^"]*"' | cut -d'"' -f4 | cut -c1-19 | tr 'T' ' ' | sort | tail -n 1)
+  latest=$(restic snapshots --no-lock --latest 1 --json | jq -r "$JQ_LATEST")
   if [ -z "$latest" ]; then
     log "$key: FAILED, no snapshots"
     failed="$failed $key"
     continue
   fi
-  age=$(($(now) - $(date -u -d "$latest" +%s)))
+  if [ "$latest" = bad ]; then
+    log "$key: FAILED, a snapshot has an unreadable time"
+    failed="$failed $key"
+    continue
+  fi
+  if [ "$latest" -gt $(($(now) + FUTURE_SKEW_SECONDS)) ]; then
+    log "$key: FAILED, a snapshot is dated in the future ($(utc "$latest"))"
+    failed="$failed $key"
+    continue
+  fi
+  age=$(($(now) - latest))
   if [ "$age" -gt "$MAX_SNAPSHOT_AGE_SECONDS" ]; then
     log "$key: FAILED, newest snapshot is ${age}s old"
     failed="$failed $key"

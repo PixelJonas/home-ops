@@ -1,0 +1,16 @@
+# On the NAS like the shared restic-rest repos (synology-nfs-storage keeps the
+# directory when the claim goes, onDelete: retain). RWX, so the pruner mounts
+# it beside the running server.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: starknet-restic-data
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: synology-nfs-storage
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 50Gi
