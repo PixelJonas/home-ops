@@ -75,6 +75,8 @@ esac
 for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR TZ KEEP_DAILY KEEP_WEEKLY KEEP_MONTHLY; do
   eval "[ -n \"\${$v:-}\" ]" || die "$v is not set"
 done
+# A misspelt zone would silently date everything in UTC.
+[ -f "/usr/share/zoneinfo/$TZ" ] || die "TZ $TZ is not a zone in /usr/share/zoneinfo"
 key=$(printf '%s' "$user" | tr 'a-z-' 'A-Z_')
 [ -r "$evidence" ] || die "can't read $evidence"
 export RESTIC_REPOSITORY="$DATA_DIR/$user"
@@ -107,6 +109,7 @@ def journal:
     | (.__REALTIME_TIMESTAMP
        | if type == "string" and test("^[1-9][0-9]{15}$") then .[0:10] else null end) as $e
     | if $m == null then bad("a MESSAGE that is neither text nor bytes")
+      elif ($m | test("[\\n\\r]")) then bad("a MESSAGE with a line break")
       elif ($m | test("[0-9a-f]{64}")) | not then empty
       elif $e == null then bad("no 16-digit __REALTIME_TIMESTAMP")
       else
@@ -221,7 +224,8 @@ recent=$(awk -v lo=$((now - 172800)) -v hi=$((now + 3600)) \
 while read -r epoch id kind; do
   [ "$kind" = made ] || continue
   grep -qx "$id" "$work/vm" || continue
-  echo "$(date -d "@$epoch" +%Y-%m-%d) $id $epoch" >>"$work/days.all" || die "can't write $work/days.all"
+  day=$(date -d "@$epoch" +%Y-%m-%d) || die "can't date $epoch in $TZ"
+  echo "$day $id $epoch" >>"$work/days.all" || die "can't write $work/days.all"
 done <"$work/evidence"
 cut -d' ' -f1 "$work/days.all" | sort -u -r >"$work/days.sorted" || die "can't sort the evidence days"
 head -n "$KEEP_DAILY" "$work/days.sorted" >"$work/days" || die "can't sort the evidence days"
