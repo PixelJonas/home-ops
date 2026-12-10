@@ -24,6 +24,7 @@
 # ID. Any non-empty line in neither form (`-o short-unix`, `-o cat`, bare
 # IDs), a JSON line that isn't an object, a unit message that names a 64-hex
 # ID in no known form, has no valid timestamp, or is neither text nor bytes,
+# a unit message with a line break,
 # and a ledger date that doesn't exist (2026-02-30) fail the gate (exit 2).
 #
 # STOP (exit 1, no prune, take the repository to the CEO) when:
@@ -41,7 +42,9 @@
 #   - one of the KEEP_DAILY newest days (the date in TZ of each VM-made line)
 #     has none of its VM-made snapshots in the repository. The pruner keeps
 #     one snapshot per day and never forgets in a day holding two, so each of
-#     those days keeps one; which one may differ after a boot catch-up.
+#     those days keeps one; which one may differ after a boot catch-up. A
+#     catch-up across midnight in TZ is counted on the later day, so forgetting
+#     the older snapshot of the doubled day it makes stops the gate (fail-safe).
 #
 # On a pass the kept VM-made IDs not vetted yet are appended to the vetted
 # list. Exit 0 pass, 1 STOP, 2 usage or a failure to read or write.
@@ -76,7 +79,9 @@ for v in DATA_DIR SECRETS_DIR RECORD_DIR WORK_DIR TZ KEEP_DAILY KEEP_WEEKLY KEEP
   eval "[ -n \"\${$v:-}\" ]" || die "$v is not set"
 done
 # A misspelt zone would silently date everything in UTC.
-[ -f "/usr/share/zoneinfo/$TZ" ] || die "TZ $TZ is not a zone in /usr/share/zoneinfo"
+case "$TZ" in /* | *..*) die "TZ $TZ is not a zone name" ;; esac
+[ -f "/usr/share/zoneinfo/$TZ" ] && [ "$(head -c 4 "/usr/share/zoneinfo/$TZ")" = TZif ] ||
+  die "TZ $TZ is not a zone in /usr/share/zoneinfo"
 key=$(printf '%s' "$user" | tr 'a-z-' 'A-Z_')
 [ -r "$evidence" ] || die "can't read $evidence"
 export RESTIC_REPOSITORY="$DATA_DIR/$user"
