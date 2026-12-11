@@ -32,7 +32,7 @@ spec:
                 # its Prisma migrations at startup; take a DB dump before each bump.
                 image:
                   repository: ghcr.io/berriai/litellm
-                  tag: v1.108.13-lts@sha256:65a9631f79329779a3371f4bdf185c3a4a93653254743b8722c5cbd9b9dd8a65
+                  tag: v1.108.30-lts@sha256:0332cbebc41c9f6dfaa6b51f8519ab331d6ce84d9bbe828073831b79a7c34d6a
                   pullPolicy: IfNotPresent
                 args:
                   - "--config"
