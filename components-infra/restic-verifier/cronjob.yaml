@@ -67,7 +67,8 @@ spec:
                   value: /work
               resources:
                 requests:
-                  cpu: 100m
+                  # Fit on xandar when other workloads reserve most of its CPU.
+                  cpu: 50m
                   memory: 256Mi
                 # 2Gi was OOMKilled on 2026-11-11 while loading the index of
                 # INFLUXDB3_DATA_REST_REPO_LOCAL.
