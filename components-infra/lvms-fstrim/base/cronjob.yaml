@@ -15,8 +15,8 @@ spec:
   # (Gitea dind volumes, 2026-12-12), and the host root followed it.
   #
   # Only LVMS volumes (`/dev/mapper/<vg>-*`) are trimmed. The node's root
-  # filesystem is left alone: on sakaar it shares the SSD with etcd and has
-  # never been trimmed, so its first trim needs an attended, sliced run.
+  # filesystem (on sakaar the SSD with etcd) is trimmed weekly in slices by
+  # var-fstrim-cronjob.yaml.
   #
   # One Job runs on one node: fine on a single-node cluster. On a multi-node
   # cluster give the overlay a nodeSelector for the LVMS node.

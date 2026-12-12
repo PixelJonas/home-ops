@@ -3,3 +3,4 @@ namespace: openshift-lvm-storage
 resources:
   - sa-rbac.yaml
   - cronjob.yaml
+  - var-fstrim-cronjob.yaml

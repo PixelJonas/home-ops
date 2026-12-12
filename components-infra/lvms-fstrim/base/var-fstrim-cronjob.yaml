@@ -1,0 +1,107 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: var-fstrim
+  annotations:
+    ignore-check.kube-linter.io/host-pid: "nsenter into PID 1's mount namespace to reach the node's /var and crictl"
+spec:
+  # Weekly trim of the node's root filesystem (/var: images, emptyDirs,
+  # container rootfs and etcd). RHCOS has fstrim.timer disabled and no
+  # `discard` mount option, so without this the root SSD never learns which
+  # blocks are free; on sakaar (an older SATA SSD) that showed as slow garbage
+  # collection and etcd WAL fsync stalls under CI load.
+  #
+  # One TRIM over all free space can block other IO on that SSD, etcd's
+  # included, and XFS doesn't remember what it trimmed: every run discards all
+  # free space again. So the filesystem goes in 8 GiB slices with a pause
+  # between them, and the run waits while ARC runner pods are on the node
+  # (their writes are what stalls etcd). The first, attended run is infra-ops
+  # `scripts/sakaar-var-trim-attended.sh`, which also watches etcd fsync.
+  #
+  # Thursday 10:05 UTC: the quietest window on sakaar (no ARC jobs, OLM catalog
+  # pulls at xx:1x every 4 h, lvms-fstrim at xx:23 trims other disks).
+  # No `timeZone` (see cronjob.yaml): the schedule is the controller manager's
+  # clock, UTC on RHCOS.
+  schedule: "5 10 * * 4"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: var-fstrim
+          annotations:
+            openshift.io/required-scc: privileged
+        spec:
+          serviceAccountName: lvms-fstrim
+          hostPID: true
+          restartPolicy: Never
+          containers:
+            - name: fstrim
+              image: registry.access.redhat.com/ubi9/ubi:9.9-1796882340@sha256:b53a088876cc7b894a4facb45f9e9833bd13f33c017208932ad24d263314c7b9
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                privileged: true
+                runAsUser: 0
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+              env:
+                - name: SLICE_GIB
+                  value: "8"
+                - name: PAUSE_SECONDS
+                  value: "30"
+                # Wait at most this long for ARC runners to finish before a
+                # slice; then the Job stops (and fails) where it is.
+                - name: ARC_WAIT_SECONDS
+                  value: "1800"
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  # Host mount namespace: the node's /var, fstrim and crictl.
+                  exec nsenter -t 1 -m -- /bin/sh -s "$SLICE_GIB" "$PAUSE_SECONDS" "$ARC_WAIT_SECONDS" <<'EOF'
+                  set -eu
+                  slice=$(($1 << 30)) pause=$2 arc_wait=$3 mnt=/var
+                  size=$(findmnt -bno SIZE -M "$mnt")
+                  avail() { df -h --output=avail "$mnt" | tail -1 | tr -d ' '; }
+                  # Ready ARC runner pods; a crictl error stops the Job (set -e).
+                  arc() {
+                    ids=$(crictl pods --namespace '^arc-runners$' --state ready -q) || { echo "crictl failed" >&2; return 1; }
+                    echo "$ids" | grep -c . || true
+                  }
+                  echo "$mnt: $((size >> 30)) GiB, $(avail) free, slices of $1 GiB"
+                  off=0 total=0
+                  while [ "$off" -lt "$size" ]; do
+                    waited=0
+                    while :; do
+                      n=$(arc)
+                      [ "$n" -gt 0 ] || break
+                      if [ "$waited" -ge "$arc_wait" ]; then
+                        echo "$n ARC runner pod(s) for ${waited}s: stopped at offset $off"
+                        exit 1
+                      fi
+                      sleep 60
+                      waited=$((waited + 60))
+                    done
+                    # The last slice runs to the end of the filesystem.
+                    if [ $((off + slice)) -lt "$size" ]; then
+                      out=$(fstrim -v -o "$off" -l "$slice" "$mnt")
+                    else
+                      out=$(fstrim -v -o "$off" "$mnt")
+                    fi
+                    b=$(echo "$out" | sed -n 's/.*(\([0-9]*\) bytes).*/\1/p')
+                    total=$((total + ${b:-0}))
+                    echo "offset $((off >> 30)) GiB: ${out##*: }"
+                    off=$((off + slice))
+                    [ "$off" -ge "$size" ] || sleep "$pause"
+                  done
+                  echo "trimmed $((total >> 20)) MiB in total, $(avail) free"
+                  EOF
