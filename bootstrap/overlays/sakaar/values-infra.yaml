@@ -186,7 +186,8 @@ applications:
       path: components-infra/registry-sno/overlays/sakaar
 
   # Trims LVMS thin volumes hourly so freed blocks return to the thin pool
-  # (LVMS mounts without discard; runner volumes otherwise drift to full size).
+  # (LVMS mounts without discard; runner volumes otherwise drift to full size),
+  # and the node's /var weekly, in slices (Thursday 10:05 UTC).
   lvms-fstrim:
     annotations:
       argocd.argoproj.io/sync-wave: "11"
