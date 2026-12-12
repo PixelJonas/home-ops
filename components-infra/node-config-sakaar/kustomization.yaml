@@ -3,3 +3,4 @@ kind: Kustomization
 
 resources:
   - operatorhub.yaml
+  - kubelet-image-gc.yaml
