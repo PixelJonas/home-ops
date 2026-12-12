@@ -42,7 +42,7 @@
 # A python-ansible job alone takes ~3 cores. Disk was not the limit: job I/O
 # stays on the per-pod LVMS volumes (host disk sda), not the root disk with
 # etcd (sdb); the store settles at ~2-5 GiB per runner after pruning, and
-# lvms-fstrim releases freed blocks every 6 h. Scaling down removes the
+# lvms-fstrim releases freed blocks hourly. Scaling down removes the
 # highest ordinals and kills their running jobs.
 #
 # No Docker socket in jobs: either Gitea account may run jobs here.
