@@ -11,7 +11,8 @@ spec:
   # their full size in the pool even when the filesystem is nearly empty
   # (sakaar 2026-11-10: a 50Gi runner dind volume held 7.9 GiB of pool for
   # 3.4 GiB of files after 11 h; one fstrim gave 4.8 GiB back in under a
-  # second). Every 6 h keeps a runner's drift to a few GiB.
+  # second). Hourly: between 6-hourly trims the pool saw-toothed 40 -> 67 %
+  # (Gitea dind volumes, 2026-12-12), and the host root followed it.
   #
   # Only LVMS volumes (`/dev/mapper/<vg>-*`) are trimmed. The node's root
   # filesystem is left alone: on sakaar it shares the SSD with etcd and has
@@ -23,9 +24,10 @@ spec:
   # RHCOS). `timeZone: Etc/UTC` crash-looped kube-state-metrics on sakaar
   # ("unknown time zone Etc/UTC": its image has no tzdata), which took the
   # monitoring ClusterOperator to Degraded.
-  schedule: "23 */6 * * *"
+  schedule: "23 * * * *"
   concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 3600
+  # A run missed by more than half the interval waits for the next one.
+  startingDeadlineSeconds: 1800
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
   jobTemplate:
@@ -72,20 +74,44 @@ spec:
                   }
                   pool
                   n=0
+                  gone=0
                   fail=0
+                  # trim DEV: 0 trimmed, 1 failed, 2 gone (CI volumes come and go
+                  # between the device list and their turn).
+                  trim() {
+                    dev="$1"
+                    for _ in 1 2; do
+                      tgt=$(findmnt -rn -o TARGET -S "$dev" | head -1)
+                      [ -n "$tgt" ] || return 2
+                      # Inside the mount, a plain umount fails with EBUSY, so the
+                      # check below holds until fstrim is done. Without it, fstrim on
+                      # a path left behind after an unmount would trim the root
+                      # filesystem (etcd's SSD) in one go.
+                      out=$(cd "$tgt" 2>/dev/null || exit 99
+                        src=$(findmnt -rn -o SOURCE -M "$tgt" | tail -1)
+                        [ "${src%%\[*}" = "$dev" ] || exit 99
+                        fstrim -v . 2>&1) && rc=0 || rc=$?
+                      [ "$rc" -eq 99 ] || break
+                    done
+                    if [ "$rc" -eq 99 ]; then
+                      # Moved twice under us: gone if it's no longer mounted.
+                      [ -z "$(findmnt -rn -o TARGET -S "$dev")" ] && return 2
+                      out="mount $tgt changed during the trim"
+                      return 1
+                    fi
+                    [ "$rc" -eq 0 ]
+                  }
                   # A volume is mounted several times (staging, pod path, subPath binds
                   # shown as `dev[/subdir]`): trim each device once.
                   for dev in $(findmnt -rn -o SOURCE | sed 's/\[.*//' | grep "^/dev/mapper/${vg}-" | sort -u); do
-                    tgt=$(findmnt -rn -o TARGET -S "$dev" | head -1)
-                    if out=$(fstrim -v "$tgt" 2>&1); then
-                      n=$((n + 1))
-                      echo "${dev#/dev/mapper/}: ${out##*: }"
-                    else
-                      fail=$((fail + 1))
-                      echo "${dev#/dev/mapper/}: FAILED: $out"
-                    fi
+                    if trim "$dev"; then rc=0; else rc=$?; fi
+                    case $rc in
+                      0) n=$((n + 1)); echo "${dev#/dev/mapper/}: ${out##*: }" ;;
+                      2) gone=$((gone + 1)); echo "${dev#/dev/mapper/}: gone, skipped" ;;
+                      *) fail=$((fail + 1)); echo "${dev#/dev/mapper/}: FAILED: $out" ;;
+                    esac
                   done
                   pool
-                  echo "trimmed $n volume(s), $fail failure(s)"
+                  echo "trimmed $n volume(s), $gone gone, $fail failure(s)"
                   [ "$fail" -eq 0 ]
                   EOF
