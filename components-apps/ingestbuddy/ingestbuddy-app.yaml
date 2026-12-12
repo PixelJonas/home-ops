@@ -366,7 +366,7 @@ spec:
               valkey:
                 image:
                   repository: valkey/valkey
-                  tag: 9.2.0
+                  tag: 9.2.1
                   pullPolicy: IfNotPresent
                 args:
                   - valkey-server
