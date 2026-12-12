@@ -1,2 +1,5 @@
 # Onboarding adds one owner/repo per line when a Project enables Actions.
-# No repositories are enabled before the Sandbox pilot.
+# The installer refuses a repository that doesn't exist on Gitea's volume, and
+# then the Gitea pod won't start. Add a repo only after it exists.
+# jonas/starknet: the company-setup Project (starknet #123).
+jonas/starknet
