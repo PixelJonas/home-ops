@@ -194,3 +194,11 @@ applications:
       namespace: openshift-lvm-storage
     source:
       path: components-infra/lvms-fstrim/overlays/sakaar
+
+  # Cluster-scoped node/OLM settings for the single node (OperatorHub sources).
+  node-config-sakaar:
+    annotations:
+      argocd.argoproj.io/sync-wave: "99"
+      argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    source:
+      path: components-infra/node-config-sakaar

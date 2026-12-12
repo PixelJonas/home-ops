@@ -1,0 +1,14 @@
+# community-operators has no Subscription on sakaar (CNPG comes from
+# certified-operators, everything else from redhat-operators). Every 4 h poll
+# that finds a new index digest pulls a ~1 GiB image onto /var (vda, shared
+# with etcd), and the kubelet only garbage-collects images at 85 %, where
+# eviction also starts: on 2026-12-12 116 stale community index images sat on
+# /var. Re-enable by deleting the entry.
+apiVersion: config.openshift.io/v1
+kind: OperatorHub
+metadata:
+  name: cluster
+spec:
+  sources:
+    - name: community-operators
+      disabled: true
