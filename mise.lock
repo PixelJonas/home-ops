@@ -178,20 +178,20 @@ url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/71
 provenance = "github-attestations"
 
 [[tools."github:utkuozdemir/pv-migrate"]]
-version = "3.8.0"
+version = "3.9.0"
 backend = "github:utkuozdemir/pv-migrate"
-specifiers = ["v3.8.0"]
+specifiers = ["v3.9.0"]
 
 [tools."github:utkuozdemir/pv-migrate"."platforms.linux-x64"]
-checksum = "sha256:8bb14641fc4d7e0b0d6f555d106a3c639ba05ed7f0df95502a879f225a9f364b"
-url = "https://github.com/utkuozdemir/pv-migrate/releases/download/v3.8.0/pv-migrate_v3.8.0_linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/utkuozdemir/pv-migrate/releases/assets/752319496"
+checksum = "sha256:c46b28288abcfba8b7754a80d0b738e210b18eadb52734175eee7e19d360426c"
+url = "https://github.com/utkuozdemir/pv-migrate/releases/download/v3.9.0/pv-migrate_v3.9.0_linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/utkuozdemir/pv-migrate/releases/assets/853059096"
 provenance = "github-attestations"
 
 [tools."github:utkuozdemir/pv-migrate"."platforms.macos-arm64"]
-checksum = "sha256:d17221ae91696f37928e31e21b951d52feb621eadda8655377aad942ff2b883b"
-url = "https://github.com/utkuozdemir/pv-migrate/releases/download/v3.8.0/pv-migrate_v3.8.0_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/utkuozdemir/pv-migrate/releases/assets/752319495"
+checksum = "sha256:59d86c1b6c5c35b361be2f0139e23b60829b278e6eb4e68572b5a15bcd0ad119"
+url = "https://github.com/utkuozdemir/pv-migrate/releases/download/v3.9.0/pv-migrate_v3.9.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/utkuozdemir/pv-migrate/releases/assets/853059187"
 provenance = "github-attestations"
 
 [[tools."pipx:yamllint"]]
