@@ -14,7 +14,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 VALIDATOR = os.path.join(SCRIPT_DIR, "validate_manifests.sh")
 
 
-class ReportOnlyFailures(unittest.TestCase):
+class GuardExitHandling(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
@@ -23,7 +23,6 @@ class ReportOnlyFailures(unittest.TestCase):
         self.bin = os.path.join(self.root, "bin")
         os.makedirs(self.bin)
         shutil.copy2(VALIDATOR, os.path.join(self.root, "scripts", "validate_manifests.sh"))
-        self.write(".github/stateful-guards-report-only", "rollout\n")
         self.write("kustomization.yaml", "resources: []\n")
         self.executable("kustomize", """\
 print('apiVersion: v1')
@@ -47,7 +46,11 @@ import sys
 if '--target' in sys.argv:
     sys.stdin.read()
     print('stateful-guards: ordinary target finding')
-    sys.exit(int(os.environ.get('TEST_TARGET_RC', '0')))
+    rc = int(os.environ.get('TEST_TARGET_RC', '0'))
+    if (rc == 0 and os.environ.get('TEST_ORDINARY_FINDING') == '1'
+            and '--strict' in sys.argv):
+        rc = 1
+    sys.exit(rc)
 if '--summary' in sys.argv:
     print('stateful-guards: ordinary summary finding')
     sys.exit(int(os.environ.get('TEST_SUMMARY_RC', '0')))
@@ -67,36 +70,46 @@ sys.exit(2)
         path = self.write(os.path.join("bin", name), "#!/usr/bin/env python3\n" + body)
         os.chmod(path, 0o755)
 
-    def validate(self, target_rc=0, summary_rc=0, malformed=False):
+    def validate(self, target_rc=0, summary_rc=0, malformed=False, findings=False,
+                 report_only=False):
+        marker = os.path.join(self.root, ".github", "stateful-guards-report-only")
+        if report_only:
+            self.write(".github/stateful-guards-report-only", "rollout\n")
+        elif os.path.exists(marker):
+            os.remove(marker)
         env = os.environ.copy()
         env["PATH"] = self.bin + os.pathsep + env["PATH"]
         env["TEST_TARGET_RC"] = str(target_rc)
         env["TEST_SUMMARY_RC"] = str(summary_rc)
         env["TEST_MALFORMED_HELM_VALUES"] = "1" if malformed else "0"
+        env["TEST_ORDINARY_FINDING"] = "1" if findings else "0"
         return subprocess.run(
             ["bash", os.path.join(self.root, "scripts", "validate_manifests.sh"),
              "--skip-yamllint", "--skip-schema", "--skip-lint", "-j", "1"],
             cwd=self.root, env=env, capture_output=True, text=True, check=False)
 
-    def test_report_only_suppresses_findings_but_not_tool_failures(self):
+    def test_strict_and_report_only_exit_handling(self):
         cases = [
-            ("ordinary findings", {}, 0),
-            ("malformed helm values", {"malformed": True}, 1),
-            ("checker SystemExit(1)", {"target_rc": 1}, 1),
-            ("checker SystemExit(2)", {"target_rc": 2}, 1),
-            ("summary SystemExit(1)", {"summary_rc": 1}, 1),
-            ("summary SystemExit(2)", {"summary_rc": 2}, 1),
+            ("ordinary findings", {"findings": True}, 1, 0),
+            ("malformed helm values", {"malformed": True}, 1, 1),
+            ("checker SystemExit(1)", {"target_rc": 1}, 1, 1),
+            ("checker SystemExit(2)", {"target_rc": 2}, 1, 1),
+            ("summary SystemExit(1)", {"summary_rc": 1}, 1, 1),
+            ("summary SystemExit(2)", {"summary_rc": 2}, 1, 1),
         ]
-        for name, kwargs, expected_rc in cases:
-            with self.subTest(name=name):
-                result = self.validate(**kwargs)
-                output = result.stdout + result.stderr
-                self.assertEqual(result.returncode, expected_rc, output)
-                self.assertIn("stateful-guards:", output)
-                if expected_rc == 0:
-                    self.assertIn("Manifests successfully validated!", output)
-                else:
-                    self.assertNotIn("Manifests successfully validated!", output)
+        for report_only in (False, True):
+            mode = "report-only" if report_only else "strict"
+            for name, kwargs, strict_rc, report_only_rc in cases:
+                expected_rc = report_only_rc if report_only else strict_rc
+                with self.subTest(mode=mode, name=name):
+                    result = self.validate(report_only=report_only, **kwargs)
+                    output = result.stdout + result.stderr
+                    self.assertEqual(result.returncode, expected_rc, output)
+                    self.assertIn("stateful-guards:", output)
+                    if expected_rc == 0:
+                        self.assertIn("Manifests successfully validated!", output)
+                    else:
+                        self.assertNotIn("Manifests successfully validated!", output)
 
 
 if __name__ == "__main__":
