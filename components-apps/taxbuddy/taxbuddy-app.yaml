@@ -761,7 +761,7 @@ spec:
               sync-worker:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/sync_worker
-                  digest: "sha256:fabfcf003eaa0d52145758f41387058c9a39ae1db225871b46f8ab74d1e025e4"   # sync_worker image built from taxbuddy@6828175 (release run 35439547642); release.yml bumps on subsequent main builds
+                  digest: "sha256:7dd55abca9a61cd22bddc2bff67bae6c1637b7785f1115b4a5987a1a6441073a"   # sync_worker image built from taxbuddy@6828175 (release run 35439547642); release.yml bumps on subsequent main builds
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
