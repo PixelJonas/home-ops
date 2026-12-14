@@ -17,8 +17,8 @@
 #      full top-level run (no -d below the repo root, no --changed) also
 #      checks for stale opt-outs at the end; --skip-guards skips the phase.
 #      A repo still rolling the guards out keeps the phase report-only with
-#      the marker file .github/stateful-guards-report-only: findings are
-#      printed, not counted
+#      the marker file .github/stateful-guards-report-only: findings exit 0
+#      and are not counted, but any conversion/checker/summary failure counts
 #
 # Build targets: by default only top-level kustomizations, i.e. directories
 # that no other kustomization under the target directory pulls in through
@@ -433,21 +433,21 @@ validate_dir() {
         fi
       fi
 
-      # Findings and checker failures count as one error per target; with
-      # the report-only marker they are printed but never counted.
+      # Report-only findings exit 0; every conversion or checker failure is
+      # fatal in both modes. Strict mode also makes findings exit 1.
       if [ "$SKIP_GUARDS" -eq 0 ]; then
         local guards_err=""
         if ! printf '%s\n' "$build_output" | yq -o=json -I=0 "$YQ_HELM_VALUES" >"$WORK/objs.$n"; then
           guards_err="could not convert the render of $dir to JSON"
-        elif ! python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --target "$dir" ${GUARDS_STRICT:+--strict} \
+        elif python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --target "$dir" ${GUARDS_STRICT:+--strict} \
           --record "$WORK/guards.$n" ${REPO_URL:+--repo-url "$REPO_URL"} <"$WORK/objs.$n"; then
+          :
+        else
           guards_err="findings or checker failure in $dir"
         fi
-        if [ -n "$guards_err" ] && [ -n "$GUARDS_STRICT" ]; then
+        if [ -n "$guards_err" ]; then
           err "stateful-guards: $guards_err"
           errs=$((errs + 1))
-        elif [ -n "$guards_err" ]; then
-          err "stateful-guards: $guards_err (report-only, not counted)"
         fi
         rm -f "$WORK/objs.$n"
       fi
@@ -495,15 +495,13 @@ if [ "$SKIP_GUARDS" -eq 0 ] && [ -z "$CHANGED_FILE" ] && [ "$n_targets" -gt 0 ] 
   [ "$(cd "$TARGET_DIR" && pwd -P)" = "$(cd "$REPO_ROOT" && pwd -P)" ]; then
   echo
   shopt -s nullglob
-  if ! python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --summary ${GUARDS_STRICT:+--strict} \
+  if python3 -I "$GUARDS" --repo-root "$REPO_ROOT" --summary ${GUARDS_STRICT:+--strict} \
     --targets "$WORK/targets" "$WORK"/guards.*; then
-    if [ -n "$GUARDS_STRICT" ]; then
-      err "stateful-guards: findings, stale opt-outs or summary failure"
-      errors=$((errors + 1))
-      failed="$failed  stateful-guards summary"$'\n'
-    else
-      err "stateful-guards: findings, stale opt-outs or summary failure (report-only, not counted)"
-    fi
+    :
+  else
+    err "stateful-guards: findings, stale opt-outs or summary failure"
+    errors=$((errors + 1))
+    failed="$failed  stateful-guards summary"$'\n'
   fi
   shopt -u nullglob
 fi
