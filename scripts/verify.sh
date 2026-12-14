@@ -193,6 +193,14 @@ if [ -f scripts/test_validate_manifests.py ]; then
   fi
 fi
 
+if [ -f scripts/test_images_check.py ]; then
+  if grep -qE '^(mise/tasks/images/check|scripts/test_images_check\.py)$' "$work/all"; then
+    run "image-checker regression tests" python3 -I scripts/test_images_check.py
+  else
+    skip "image-checker regression tests (checker unchanged)"
+  fi
+fi
+
 if [ -x scripts/test_prometheus_rules.sh ]; then
   if grep -qE '(prometheusrule\.yaml|/tests/[^/]+\.test\.yaml|^scripts/test_prometheus_rules\.sh)$' "$work/all"; then
     run "promtool rule tests" ./scripts/test_prometheus_rules.sh
