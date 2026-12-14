@@ -14,7 +14,8 @@
 #     or its opt-out list, a renderer pin in mise.toml/mise.lock) or a path
 #     it can't map renders every top-level target.
 #   - repo-specific tests whose inputs changed (hogwarts drill, promtool,
-#     the stateful-guards checker's unit tests), when the repo has them
+#     the stateful-guards checker and manifest validator unit tests), when
+#     the repo has them
 #
 # CI runs everything in full on the PR (and --all nightly); don't run the
 # full validate_manifests.sh locally unless you are debugging it.
@@ -181,6 +182,14 @@ if [ -f scripts/test_check_stateful_guards.py ]; then
     run "stateful-guards unit tests" python3 -I scripts/test_check_stateful_guards.py
   else
     skip "stateful-guards unit tests (checker unchanged)"
+  fi
+fi
+
+if [ -f scripts/test_validate_manifests.py ]; then
+  if grep -qE '^scripts/(validate_manifests\.sh|test_validate_manifests\.py)$' "$work/all"; then
+    run "manifest-validator unit tests" python3 -I scripts/test_validate_manifests.py
+  else
+    skip "manifest-validator unit tests (validator unchanged)"
   fi
 fi
 

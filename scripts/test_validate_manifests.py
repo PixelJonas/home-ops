@@ -35,9 +35,10 @@ import os
 import sys
 source = sys.stdin.read()
 if '-o=json' in sys.argv:
-    if os.environ.get('TEST_MALFORMED_HELM_VALUES') == '1':
+    conversion_rc = int(os.environ.get('TEST_CONVERSION_RC', '0'))
+    if conversion_rc:
         print('cannot parse malformed helm.values', file=sys.stderr)
-        sys.exit(2)
+        sys.exit(conversion_rc)
     print('{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"app"}}')
 """)
         self.write("scripts/check_stateful_guards.py", """\
@@ -70,7 +71,7 @@ sys.exit(2)
         path = self.write(os.path.join("bin", name), "#!/usr/bin/env python3\n" + body)
         os.chmod(path, 0o755)
 
-    def validate(self, target_rc=0, summary_rc=0, malformed=False, findings=False,
+    def validate(self, target_rc=0, summary_rc=0, conversion_rc=0, findings=False,
                  report_only=False):
         marker = os.path.join(self.root, ".github", "stateful-guards-report-only")
         if report_only:
@@ -81,7 +82,7 @@ sys.exit(2)
         env["PATH"] = self.bin + os.pathsep + env["PATH"]
         env["TEST_TARGET_RC"] = str(target_rc)
         env["TEST_SUMMARY_RC"] = str(summary_rc)
-        env["TEST_MALFORMED_HELM_VALUES"] = "1" if malformed else "0"
+        env["TEST_CONVERSION_RC"] = str(conversion_rc)
         env["TEST_ORDINARY_FINDING"] = "1" if findings else "0"
         return subprocess.run(
             ["bash", os.path.join(self.root, "scripts", "validate_manifests.sh"),
@@ -91,7 +92,8 @@ sys.exit(2)
     def test_strict_and_report_only_exit_handling(self):
         cases = [
             ("ordinary findings", {"findings": True}, 1, 0),
-            ("malformed helm values", {"malformed": True}, 1, 1),
+            ("conversion SystemExit(1)", {"conversion_rc": 1}, 1, 1),
+            ("conversion SystemExit(2)", {"conversion_rc": 2}, 1, 1),
             ("checker SystemExit(1)", {"target_rc": 1}, 1, 1),
             ("checker SystemExit(2)", {"target_rc": 2}, 1, 1),
             ("summary SystemExit(1)", {"summary_rc": 1}, 1, 1),

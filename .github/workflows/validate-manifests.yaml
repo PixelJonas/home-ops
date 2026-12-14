@@ -132,7 +132,7 @@ jobs:
       # (stateful guards, D8; findings fail validate-manifests).
       - name: Stateful-guards checker unit tests
         run: python3 -I scripts/test_check_stateful_guards.py
-      - name: Stateful-guards validator report-only tests
+      - name: Stateful-guards validator exit-handling tests
         run: python3 -I scripts/test_validate_manifests.py
       - name: Gitea workflow-lock seam tests
         run: python3 -I components-apps/gitea/tests/test_workflow_lock.py
