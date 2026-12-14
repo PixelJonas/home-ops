@@ -23,13 +23,19 @@ spec:
   storage:
     size: 2Gi
 
+  # 1Gi was OOMKilled roughly every 12 h (2026-12-11..14), each time during
+  # the Google calendar sync. Single pooled backends peaked near 400 MB and
+  # kept ~350 MB resident while idle (their memory contexts held 13 MB, so
+  # it is freed heap malloc does not return); two or three of those plus
+  # 128 MB shared_buffers outgrew the limit. A kill mid-sync also left the
+  # sync token unsaved, so the next run repeated the work.
   resources:
     requests:
       cpu: 100m
-      memory: 256Mi
+      memory: 512Mi
     limits:
       cpu: "1"
-      memory: 1Gi
+      memory: 2Gi
 
   # Loosen probe timeouts so transient node contention on Altus (CPU/IO
   # pressure from other workloads) doesn't trip the liveness probe and
