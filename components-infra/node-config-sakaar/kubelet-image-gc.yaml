@@ -1,0 +1,20 @@
+# Image GC on sakaar's single node, matching altus (components-infra/node-config/
+# set-max-pods.yaml). The kubelet defaults (prune at 85 %, down to 80 %) start
+# image GC at the same point where eviction starts (imagefs.available < 15 %),
+# so /var on vda, shared with etcd, hit DiskPressure on 2026-11-10 and sat at
+# 81 % on 2026-12-12 with ~150 GB of unused images, mostly stale operator
+# catalog digests.
+# Applying or changing this renders a MachineConfig: the MCO reboots the node,
+# i.e. the whole cluster. Merge only in a maintenance or upgrade window.
+apiVersion: machineconfiguration.openshift.io/v1
+kind: KubeletConfig
+metadata:
+  name: image-gc
+spec:
+  machineConfigPoolSelector:
+    matchLabels:
+      pools.operator.machineconfiguration.openshift.io/master: ""
+  kubeletConfig:
+    imageGCHighThresholdPercent: 75
+    imageGCLowThresholdPercent: 65
+    imageMaximumGCAge: 336h
