@@ -61,6 +61,7 @@ roleRef:
 # iptables for the egress NAT rules). The ServiceAccount the StatefulSet's
 # pod template actually uses is named after the ProxyGroup itself
 # ("egress-proxies"), NOT the generic "proxies" SA the chart also creates.
+# proxies-scc-fix.yaml's namespace-wide grant covers it too since 2026-12-19.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
