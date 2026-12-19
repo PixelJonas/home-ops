@@ -7,8 +7,10 @@
 #
 # Not gitea-app-http: the operator rejects headless Services, so this one has
 # a cluster IP. The infra-ops Tailscale ACL lets only tag:sakaar-gitea-egress
-# reach tag:gitea-actions, on tcp:3000. The operator's ingress proxy runs as
-# SA proxies in tailscale, which has the privileged SCC (proxies-scc-fix.yaml).
+# reach tag:gitea-actions, on tcp:3000. The operator's ingress proxy runs
+# under its own SA in tailscale (ts-gitea-actions-tailnet-<suffix>), which
+# gets the privileged SCC through the namespace-wide grant in
+# components-infra/tailscale-operator/base/proxies-scc-fix.yaml.
 apiVersion: v1
 kind: Service
 metadata:

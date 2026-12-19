@@ -25,25 +25,6 @@ spec:
   tags:
     - tag:sakaar-gitea-egress
 ---
-# The egress proxy pods run privileged (iptables NAT) under an SA named after
-# the ProxyGroup, like egress-proxies (components-infra/tailscale-operator/
-# base/egress-rbac-fixes.yaml).
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: system:openshift:scc:privileged-gitea-egress
-  namespace: tailscale
-  annotations:
-    argocd.argoproj.io/sync-wave: "30"
-subjects:
-  - kind: ServiceAccount
-    name: gitea-egress
-    namespace: tailscale
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: system:openshift:scc:privileged
----
 # The operator points externalName at the ClusterIP Service it creates in
 # tailscale (ignoreDifferences in bootstrap/overlays/sakaar/values-apps.yaml).
 apiVersion: v1
