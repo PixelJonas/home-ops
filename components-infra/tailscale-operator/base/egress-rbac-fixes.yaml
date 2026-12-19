@@ -57,26 +57,7 @@ roleRef:
   kind: ClusterRole
   name: tailscale-operator-proxygroup-finalizers
 ---
-# 2) The egress ProxyGroup's proxy pods run with privileged: true (NET_ADMIN/
-# iptables for the egress NAT rules). The ServiceAccount the StatefulSet's
-# pod template actually uses is named after the ProxyGroup itself
-# ("egress-proxies"), NOT the generic "proxies" SA the chart also creates.
-# proxies-scc-fix.yaml's namespace-wide grant covers it too since 2026-12-19.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: system:openshift:scc:privileged
-  namespace: tailscale
-subjects:
-  - kind: ServiceAccount
-    name: egress-proxies
-    namespace: tailscale
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: system:openshift:scc:privileged
----
-# 3) OpenShift's RestrictedEndpointsAdmission plugin rejects EndpointSlice
+# 2) OpenShift's RestrictedEndpointsAdmission plugin rejects EndpointSlice
 # writes that reference pod-network IPs (e.g. 10.128.x.x) unless the writer
 # also has update/create on the endpointslices/restricted subresource —
 # separate from the endpointslices CRUD already granted to the operator Role.

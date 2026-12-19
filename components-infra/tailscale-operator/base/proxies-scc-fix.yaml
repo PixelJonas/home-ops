@@ -13,10 +13,16 @@
 # namespace. The v1.106.6 bump on 2026-12-19 left every per-Service proxy
 # unschedulable until this changed.
 #
+# The grant also covers the egress ProxyGroups' SAs, which are named after the
+# ProxyGroup (egress-proxies here, gitea-egress on sakaar from
+# components-apps/gitea-runners-sakaar). Their own per-SA bindings went away on
+# 2026-12-19.
+#
 # Tradeoff: any pod in this namespace can run privileged. The namespace holds
 # only the operator (stays on anyuid, priority 10 wins) and its proxies, and
 # every identity that can create pods here could already pick the privileged
-# egress-proxies SA. Keep other workloads out of this namespace.
+# egress-proxies SA. Keep other workloads out of this namespace. A proxy that
+# moves to another namespace needs its own grant.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
