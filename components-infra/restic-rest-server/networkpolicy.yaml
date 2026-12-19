@@ -42,7 +42,6 @@ spec:
                 values:
                   - actual-budget
                   - gitea
-                  - happier
                   - hogwarts
                   # Scratch namespace of the Hogwarts restore drill
                   # (components-infra/hogwarts/drill): exists only while a
