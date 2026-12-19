@@ -5,13 +5,17 @@ metadata:
   namespace: openshift-gitops
 spec:
   resourceTrackingMethod: annotation
+  # CPU requests sized to real use on xandar (7d p99, 2026-12-19): controller
+  # ~0.39 cores, appset/redis/dex below 0.01. At 1000m + 3x250m the instance
+  # filled xandar's requests to ~96 %, so rollouts and Jobs pinned there
+  # stayed Pending (bge-m3, starknet-restic-check). Limits are unchanged.
   applicationSet:
     resources:
       limits:
         cpu: 500m
         memory: 512Mi
       requests:
-        cpu: 250m
+        cpu: 25m
         memory: 512Mi
   extraConfig:
     exec.enabled: "true"
@@ -50,7 +54,7 @@ spec:
       limits:
         memory: 4Gi
       requests:
-        cpu: 1000m
+        cpu: 500m
         memory: 3Gi
   monitoring:
     enabled: true
@@ -60,7 +64,7 @@ spec:
         cpu: 250m
         memory: 512Mi
       requests:
-        cpu: 250m
+        cpu: 25m
         memory: 256Mi
   sso:
     provider: dex
@@ -71,7 +75,7 @@ spec:
           cpu: 250m
           memory: 256Mi
         requests:
-          cpu: 250m
+          cpu: 10m
           memory: 128Mi
   server:
     resources:
