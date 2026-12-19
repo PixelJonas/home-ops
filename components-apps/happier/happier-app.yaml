@@ -41,7 +41,7 @@ spec:
               happier:
                 image:
                   repository: ghcr.io/happier-dev/relay-server
-                  tag: stable@sha256:0efe7000a03af46ecf26b369c642375d5a0054c50b027f5949f8e25ca389ed73
+                  tag: stable@sha256:4a40574b2fa700703cdcf0a5ec784d40ea93357a945e94bf3643abd4b15153aa
                   pullPolicy: IfNotPresent
                 ports:
                   - name: http
