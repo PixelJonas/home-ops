@@ -62,7 +62,6 @@ the volume's `backup/<volume>/kustomization.yaml`:
 | 05:01 | other | `actual-budget/data-backup` | home-ops |
 | 05:03 | other | `gitea/data-backup` | home-ops |
 | 05:04 | iSCSI clone | `immich/database-backup` | home-ops |
-| 05:05 | other | `happier/data-backup` | home-ops |
 | 05:07 | other | `immich/library-backup` | home-ops |
 | 05:08 | iSCSI clone | `ingestbuddy/database-backup` | home-ops |
 | 05:09 | other | `influxdb3/data-backup` | home-ops |
@@ -96,7 +95,6 @@ the volume's `backup/<volume>/kustomization.yaml`:
 | 05:56 | iSCSI clone | `media/radarr-backup` | private-ops |
 | 06:00 | iSCSI clone | `starknet-db/database-backup` | home-ops |
 | 06:01 | other | `actual-budget/data-backup-b2` | home-ops |
-| 06:03 | other | `happier/data-backup-b2` | home-ops |
 | 06:04 | iSCSI clone | `media/sonarr-backup` | private-ops |
 | 06:05 | other | `paperless/data-backup-b2` | home-ops |
 | 06:07 | other | `paperless/export-backup-b2` | home-ops |
