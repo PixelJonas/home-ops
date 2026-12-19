@@ -66,4 +66,20 @@ spec:
                 -n gitea --from-literal=token="$TOKEN" \
                 --dry-run=client -o yaml | oc apply -f -
 
+              # Repo-level token for artifactbuddy's own runner
+              # (gitea-actions-artifactbuddy-chart-app.yaml). Gitea returns
+              # the repo's active token, so a rerun writes the same value.
+              # A missing repo (fresh Gitea before the restore) only skips it.
+              echo "Requesting artifactbuddy's runner registration token..."
+              if REPO_TOKEN=$(curl -sf -u "$GITEA_ADMIN_USER:$GITEA_ADMIN_PASSWORD" \
+                  -X POST "$GITEA_URL/api/v1/repos/jonas/artifactbuddy/actions/runners/registration-token" \
+                  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])') \
+                && [ -n "$REPO_TOKEN" ]; then
+                oc create secret generic gitea-actions-artifactbuddy-runner-token \
+                  -n gitea --from-literal=token="$REPO_TOKEN" \
+                  --dry-run=client -o yaml | oc apply -f -
+              else
+                echo "WARNING: no token for jonas/artifactbuddy, its runner can't register" >&2
+              fi
+
               echo "Bootstrap complete."

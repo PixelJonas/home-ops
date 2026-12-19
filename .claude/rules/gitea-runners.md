@@ -11,6 +11,10 @@ Workflow side (which label to pick, mise-action, cache, required checks): `~/pro
 ## Pools
 
 - **altus**: ns `gitea`, chart `actions`, 3 replicas, runner 5.2.3 (the chart's default image). Labels `ubuntu-*` and `altus`.
+- **altus-artifactbuddy**: ns `gitea`, chart `actions` as release `gitea-actions-artifactbuddy`, 1 replica with `capacity: 1`, label `altus-artifactbuddy` only, registered at repo level to `jonas/artifactbuddy` (artifactbuddy #106). Its CI runs queue here one at a time: two browser suites side by side failed both runs, and a Gitea 1.27 concurrency group cancels pending runs instead of queueing them.
+  - Token: Secret `gitea-actions-artifactbuddy-runner-token`, written by `bootstrap-job.yaml` from `POST /repos/jonas/artifactbuddy/actions/runners/registration-token`. Check it registered: `GET /repos/jonas/artifactbuddy/actions/runners` (the instance pool isn't listed there).
+  - Pod layout copies the altus pool's (dind, socket dir, flags, prune sidecar); a change to one belongs in both files.
+  - While it is down, artifactbuddy's jobs wait (Gitea abandons a waiting job after 24 h); no other runner takes them.
 - **sakaar**: ns `gitea-runners` (`components-apps/gitea-runners-sakaar`), 2 replicas (4 saturated sakaar's CPU, 2026-12-05), runner 5.4.1, polls every 1-2 s. Labels `ubuntu-*` and `sakaar`; heavy jobs say `runs-on: sakaar` so they never run on altus.
   - Job containers get no Docker socket (`container.docker_host: "-"`), and a NetworkPolicy blocks private ranges. Anything needing `docker` (image builds, registry pushes) runs on altus.
   - It reaches Gitea over the tailnet since 2026-12-06: the egress Service `gitea-runners/gitea` (ProxyGroup `gitea-egress`) to `gitea/gitea-actions-tailnet` on altus, plain HTTP on 3000. Cloudflare challenged every artifact chunk upload (Bot Fight Mode, inferred).

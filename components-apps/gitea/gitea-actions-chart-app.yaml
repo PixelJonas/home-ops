@@ -1,3 +1,5 @@
+# artifactbuddy's own runner (gitea-actions-artifactbuddy-chart-app.yaml)
+# copies this pod layout: a change here belongs there too.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
