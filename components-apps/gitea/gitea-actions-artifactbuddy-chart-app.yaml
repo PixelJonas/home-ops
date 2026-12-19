@@ -1,0 +1,156 @@
+# One runner for jonas/artifactbuddy only, so that repo's CI runs queue
+# instead of running side by side (artifactbuddy #106). Two browser suites at
+# once slowed every test about 2x and failed both runs. Gitea 1.27 can't queue
+# them with a concurrency group: a shared group cancels pending runs. A job
+# that waits for a runner is never cancelled, so one runner with capacity 1
+# and a label nothing else declares makes the jobs wait their turn.
+#
+# Registered at repo level with a token for jonas/artifactbuddy (Secret
+# gitea-actions-artifactbuddy-runner-token, written by bootstrap-job.yaml),
+# so no other repo's job can land here. The registration lives in
+# /data/.runner on the PVC; the token is only read on the first start.
+#
+# Same pod layout as gitea-actions-chart-app.yaml (dind, socket dir, MTU and
+# DNS flags, LVMS ephemeral volumes, prune sidecar): keep the two in step.
+# Only the release name, replicas, token Secret, dind volume size and the
+# runner config differ. Write-up: .claude/rules/gitea-runners.md
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea-actions-artifactbuddy
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "112"
+  # Removing this file deletes the StatefulSet too, so a revert leaves no
+  # runner polling Gitea. The data-runner PVC (just /data/.runner) stays.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    namespace: gitea
+    server: "https://kubernetes.default.svc"
+  source:
+    chart: actions
+    repoURL: https://dl.gitea.com/charts
+    targetRevision: 0.1.4
+    helm:
+      values: |-
+        enabled: true
+        giteaRootURL: "http://gitea-app-http.gitea.svc.cluster.local:3000"
+        existingSecret: "gitea-actions-artifactbuddy-runner-token"
+        existingSecretKey: "token"
+        statefulset:
+          # One pod with capacity 1: one artifactbuddy job at a time.
+          replicas: 1
+          serviceAccountName: gitea-actions-runner
+          persistence:
+            size: 5Gi
+          extraVolumes:
+            # One repo's images and build cache: 100Gi is plenty, and the
+            # thin pool stays less overcommitted than with the shared
+            # pool's 250Gi.
+            - name: dind-storage
+              ephemeral:
+                volumeClaimTemplate:
+                  spec:
+                    accessModes: ["ReadWriteOnce"]
+                    storageClassName: lvms-vg1
+                    resources:
+                      requests:
+                        storage: 100Gi
+            - name: runner-cache
+              ephemeral:
+                volumeClaimTemplate:
+                  spec:
+                    accessModes: ["ReadWriteOnce"]
+                    storageClassName: lvms-vg1
+                    resources:
+                      requests:
+                        storage: 10Gi
+          runner:
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+            extraVolumeMounts:
+              - name: docker-socket
+                mountPath: /docker-sock
+              - name: runner-cache
+                mountPath: /root/.cache
+            extraEnvs:
+              - name: DOCKER_HOST
+                value: unix:///docker-sock/docker.sock
+            # `altus-artifactbuddy` is the only label: artifactbuddy's
+            # ci.yml says `runs-on: altus-artifactbuddy`, and no `altus` or
+            # `ubuntu-*` here, so its jobs can't spread to the shared pool
+            # and this runner takes nothing else.
+            config: |
+              log:
+                level: debug
+              runner:
+                capacity: 1
+                labels:
+                  - "altus-artifactbuddy:docker://docker.gitea.com/runner-images:ubuntu-latest"
+              cache:
+                enabled: false
+              container:
+                require_docker: true
+                docker_timeout: 300s
+          dind:
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+            extraVolumeMounts:
+              - name: dind-storage
+                mountPath: /var/lib/docker
+              - name: docker-socket
+                mountPath: /docker-sock
+            extraArgs:
+              - --mtu=1400
+              - --storage-driver=overlay2
+              - --default-network-opt=bridge=com.docker.network.driver.mtu=1400
+              - --dns-opt=ndots:1
+        postExtraInitContainers:
+          - name: docker-prune
+            image: docker.io/library/docker:29.10.2-cli # renovate
+            restartPolicy: Always
+            env:
+              - name: DOCKER_HOST
+                value: unix:///docker-sock/docker.sock
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                last=0
+                while true; do
+                  sleep 600
+                  docker info >/dev/null 2>&1 || continue
+                  used=$(df -P /var/lib/docker | awk 'NR==2 {sub("%", "", $5); print $5}')
+                  now=$(date +%s)
+                  if [ "${used:-0}" -ge 70 ]; then age=24h
+                  elif [ $((now - last)) -ge 86400 ]; then age=168h
+                  else continue; fi
+                  echo "$(date -Iseconds) store ${used}% used, pruning until=${age}"
+                  docker system prune -af --filter "until=${age}" | tail -1
+                  docker builder prune -af --filter "until=${age}" | tail -1
+                  df -P /var/lib/docker | awk 'NR==2 {print "after: " $5 " used"}'
+                  last=$now
+                done
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            volumeMounts:
+              - name: docker-socket
+                mountPath: /docker-sock
+              - name: dind-storage
+                mountPath: /var/lib/docker
+                readOnly: true
+
+  project: cluster-apps
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true

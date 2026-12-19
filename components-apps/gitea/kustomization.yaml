@@ -16,6 +16,7 @@ resources:
   - bootstrap-job.yaml
   - gitea-actions-privileged-clusterrolebinding.yaml
   - gitea-actions-chart-app.yaml
+  - gitea-actions-artifactbuddy-chart-app.yaml
 
 configMapGenerator:
   - name: gitea-workflow-lock
