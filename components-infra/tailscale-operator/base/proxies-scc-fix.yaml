@@ -1,20 +1,31 @@
-# Same root cause as egress-rbac-fixes.yaml's privileged grant for the
-# egress-proxies SA, hit again bringing up an annotation-based Service
-# exposure (tailscale.com/expose) for restic-rest-server: the operator's
-# per-Service ingress proxy pods also run with privileged: true (tsnet's
-# iptables/NAT setup), and they use the generic "proxies" ServiceAccount
-# (not a ProxyGroup-named one), which had no SCC grant at all — confirmed
-# empirically via the pod's FailedCreate event listing every SCC it was
-# rejected from.
+# The operator's proxy pods run with privileged: true (tsnet's iptables/NAT
+# setup and the sysctler init container), so their ServiceAccounts need the
+# privileged SCC. Confirmed empirically via the pods' FailedCreate events
+# listing every SCC they were rejected from.
+#
+# Since operator v1.106 (tailscale/tailscale 6aea659f96, "Legacy proxy
+# ServiceAccount: narrow its Secret access") every Service, Ingress, Connector
+# and PeerRelay proxy runs under its own ServiceAccount, named after its
+# headless Service with a random suffix (ts-<parent>-<5 chars>), instead of
+# the shared "proxies" SA. The operator sets this unconditionally; neither the
+# chart nor ProxyClass can bring back a shared SA. Names per SA can't be listed
+# here ahead of time, so the grant goes to every ServiceAccount in the
+# namespace. The v1.106.6 bump on 2026-12-19 left every per-Service proxy
+# unschedulable until this changed.
+#
+# Tradeoff: any pod in this namespace can run privileged. The namespace holds
+# only the operator (stays on anyuid, priority 10 wins) and its proxies, and
+# every identity that can create pods here could already pick the privileged
+# egress-proxies SA. Keep other workloads out of this namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: system:openshift:scc:privileged-proxies
   namespace: tailscale
 subjects:
-  - kind: ServiceAccount
-    name: proxies
-    namespace: tailscale
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: system:serviceaccounts:tailscale
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
