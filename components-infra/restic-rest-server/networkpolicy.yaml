@@ -41,6 +41,8 @@ spec:
                 operator: In
                 values:
                   - actual-budget
+                  - artifactbuddy
+                  - artifactbuddy-julia
                   - gitea
                   - hogwarts
                   # Scratch namespace of the Hogwarts restore drill

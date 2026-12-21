@@ -1,0 +1,7 @@
+# Jonas's instance: namespace artifactbuddy, the base as it is.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - ./backup

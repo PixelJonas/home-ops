@@ -1,0 +1,11 @@
+# artifactbuddy, shared by both instances. The base is Jonas's instance; each
+# instances/<name>/ kustomization renders one instance (namespace, hosts and
+# Doppler keys patched there), so an image bump is one change here.
+# Backups: base/backup/data, pulled in per instance with its namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - external-artifactbuddy-oidc.yaml
+  - artifactbuddy-app.yaml

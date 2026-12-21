@@ -98,6 +98,16 @@
       ],
     },
     {
+      description: "artifactbuddy (components-apps/artifactbuddy/base, both instances): pinned to an exact X.Y.Z tag; docker versioning only proposes other X.Y.Z tags, never the moving X.Y or latest. Minor and major releases wait for review: they can migrate the database, and after a migration the previous release refuses to start (rollback = restore the pre-migration copy). Patch releases automerge like everything else. git.janz.digital reports no release timestamps, so the age gate doesn't apply.",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["git.janz.digital/artifactbuddy/artifactbuddy"],
+      matchUpdateTypes: ["minor", "major"],
+      automerge: false,
+      prBodyNotes: [
+        "**artifactbuddy migrates its database at startup and has no downgrade.** Before merging, read the release notes. Each instance writes `/data/backups/pre-migration-*.db` before migrating; rolling back means restoring that copy and pinning the old `X.Y.Z` (artifactbuddy docs/deploy.md, \"Upgrades and rollback\"). After the rollout, re-run the skill's install line on each agent machine.",
+      ],
+    },
+    {
       description: "Own images: bumped by each project's release workflow (digest-only refs) or deployed from :latest / sha-<commit> tags that Renovate can't order. Lookups only produce dashboard warnings.",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/pixeljonas/**"],

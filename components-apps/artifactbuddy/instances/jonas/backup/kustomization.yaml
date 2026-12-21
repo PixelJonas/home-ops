@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: artifactbuddy
+
+resources:
+  - ../../../base/backup/data
+
+patches:
+  # Backup slot 05:43 UTC (non-iSCSI grid), see docs/volsync-schedules.md.
+  - target:
+      group: volsync.backube
+      version: v1alpha1
+      kind: ReplicationSource
+      name: data-backup
+    patch: |-
+      - op: replace
+        path: /spec/trigger/schedule
+        value: "43 5 * * *"
