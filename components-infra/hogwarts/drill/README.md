@@ -27,7 +27,8 @@ Hard-wired, checked by `scripts/check_hogwarts_drill.py` (CI job
   PVC `home-test`, never `hogwarts-home`;
 - the egress policy allows exactly the cluster DNS pods (5353) and the
   LiteLLM pods (TCP 4000), whole peers compared (namespace and pod selector,
-  ports): no `ipBlock` (internet), no Nextcloud, Paperless, Qdrant or Gitea;
+  ports): no `ipBlock` (internet), no Nextcloud, Paperless, Qdrant, Gitea or
+  artifactbuddy;
   ingress is exactly the knowhere VM's launcher pod on TCP 22;
 - the VM has exactly one masquerade interface on the pod network; no object
   uses host namespaces or a privileged container;

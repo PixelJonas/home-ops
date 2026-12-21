@@ -18,8 +18,12 @@
 #        Paperless paperless-ng.paperless.svc:8000      -> pod :8000
 #        Qdrant    qdrant-app.qdrant.svc:6333 (HTTP)    -> pod :6333
 #        Gitea     gitea-app-http.gitea.svc:3000 (HTTP) -> pod :3000
+#        artifactbuddy (Julia's instance only)
+#                  artifactbuddy-app.artifactbuddy-julia.svc:8080 -> pod :8080
 #      Gitea SSH, Qdrant gRPC, the databases and every other Service stay
-#      closed.
+#      closed. artifactbuddy: the App port only (/mcp for her three bots,
+#      jonas/artifactbuddy#158 on Gitea); never the Content port 8081 or Jonas's
+#      instance in namespace artifactbuddy.
 #   3. Internet: 0.0.0.0/0 except RFC 1918, CGNAT (100.64.0.0/10) and
 #      link-local. That also excludes the cluster network (10.128.0.0/14),
 #      the Service network (172.30.0.0/16), the nodes and the home LAN, so
@@ -118,6 +122,17 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: artifactbuddy-julia
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: artifactbuddy
+              app.kubernetes.io/controller: artifactbuddy
+      ports:
+        - protocol: TCP
+          port: 8080
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
