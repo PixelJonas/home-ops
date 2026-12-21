@@ -1,0 +1,16 @@
+# PVC of persistence `data` with releaseName artifactbuddy (the only PVC, so
+# it carries the release name alone), the same in both namespaces.
+- op: replace
+  path: /spec/sourcePVC
+  value: artifactbuddy
+
+- op: replace
+  path: /spec/restic/repository
+  value: restic-config-data
+
+- op: add
+  path: /spec/restic/copyMethod
+  value: Snapshot
+- op: add
+  path: /spec/restic/volumeSnapshotClassName
+  value: lvms-vg1

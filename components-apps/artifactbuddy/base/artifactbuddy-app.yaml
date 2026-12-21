@@ -1,0 +1,183 @@
+# artifactbuddy (git.janz.digital/artifactbuddy/artifactbuddy): one container,
+# App host on 8080, Content host on 8081, /data on lvms-vg1. Settings and proxy
+# requirements: the artifactbuddy repo's docs/deploy.md.
+#
+# Values are a valuesObject (not a `values: |` string) so instances/julia can
+# patch single fields. Per instance: metadata.name, spec.destination.namespace,
+# ARTIFACTBUDDY_APP_URL, ARTIFACTBUDDY_CONTENT_URL and the ingress host.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "111"
+  name: artifactbuddy-app
+  namespace: openshift-gitops
+spec:
+  destination:
+    namespace: artifactbuddy
+    server: "https://kubernetes.default.svc"
+  source:
+    chart: app-template
+    repoURL: https://bjw-s-labs.github.io/helm-charts
+    targetRevision: 5.4.0
+    helm:
+      # Same release name in both namespaces, so every object (Services, PVC)
+      # has the same name in each instance.
+      releaseName: artifactbuddy
+      valuesObject:
+        defaultPodOptions:
+          # Service variables would start with ARTIFACTBUDDY_ (the Service
+          # artifactbuddy-app sets ARTIFACTBUDDY_APP_PORT=tcp://..., which
+          # stops the server). Keep this.
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          # restricted-v2: no runAsUser/fsGroup. OpenShift assigns both from
+          # the namespace range; the image runs as any non-root uid in group 0
+          # (docs/deploy.md, "OpenShift"). The VolSync mover gets the same uid,
+          # so it can read the database.
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+        controllers:
+          artifactbuddy:
+            # One instance only: a lock in /data stops a second one.
+            replicas: 1
+            strategy: Recreate
+            containers:
+              app:
+                image:
+                  repository: git.janz.digital/artifactbuddy/artifactbuddy
+                  tag: 0.3.0
+                  pullPolicy: IfNotPresent
+                env:
+                  TZ: Europe/Berlin
+                  ARTIFACTBUDDY_APP_URL: https://artifactbuddy.apps.altus.janz.digital
+                  ARTIFACTBUDDY_CONTENT_URL: https://artifacts.janz.cloud
+                  # The OpenShift router (host network) reaches pods from the
+                  # node's OVN management port, cloudflared is a pod: both are
+                  # in the cluster network. The router appends X-Forwarded-For,
+                  # Cloudflare sets it before cloudflared.
+                  ARTIFACTBUDDY_TRUSTED_PROXIES: 10.128.0.0/14
+                  ARTIFACTBUDDY_OIDC_CLIENT_SECRET_FILE: /run/secrets/artifactbuddy/oidc-client-secret
+                # ARTIFACTBUDDY_OIDC_ISSUER, ARTIFACTBUDDY_OIDC_CLIENT_ID and,
+                # once the Owner has signed in, ARTIFACTBUDDY_OWNER_SUB
+                # (external-artifactbuddy-oidc.yaml). envFrom, because a
+                # missing key must not stop the pod and the chart's schema
+                # refuses `optional` on a secretKeyRef.
+                envFrom:
+                  - secretRef:
+                      name: artifactbuddy-env
+                ports:
+                  - name: app
+                    containerPort: 8080
+                  - name: content
+                    containerPort: 8081
+                probes:
+                  # Migrations run before the ports open: allow 30 minutes.
+                  startup:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /healthz
+                        port: 8080
+                      periodSeconds: 10
+                      failureThreshold: 180
+                  # Readiness on the App port, liveness on the Content port:
+                  # /healthz answers on both, so each port is checked.
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /healthz
+                        port: 8080
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /healthz
+                        port: 8081
+                      periodSeconds: 30
+                      timeoutSeconds: 5
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 256Mi
+                  limits:
+                    memory: 1Gi
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+
+        # Names are fixed: the Cloudflare tunnel origin is
+        # artifactbuddy-content.<namespace>.svc:8081.
+        service:
+          app:
+            controller: artifactbuddy
+            forceRename: artifactbuddy-app
+            ports:
+              http:
+                port: 8080
+                targetPort: 8080
+          content:
+            controller: artifactbuddy
+            forceRename: artifactbuddy-content
+            ports:
+              http:
+                port: 8081
+                targetPort: 8081
+
+        # The App host only, internal (*.apps.altus). The Content host has no
+        # Route: it's published only through the Cloudflare tunnel.
+        ingress:
+          app:
+            enabled: true
+            className: openshift-default
+            annotations:
+              route.openshift.io/termination: "edge"
+              # Uploads need at least 60 s (the router's default is 30 s).
+              haproxy.router.openshift.io/timeout: 60s
+            hosts:
+              - host: artifactbuddy.apps.altus.janz.digital
+                paths:
+                  - path: /
+                    service:
+                      identifier: app
+                      port: http
+
+        persistence:
+          data:
+            enabled: true
+            accessMode: ReadWriteOnce
+            storageClass: lvms-vg1
+            size: 10Gi
+            globalMounts:
+              - path: /data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+          oidc-client-secret:
+            type: secret
+            name: artifactbuddy-oidc-client-secret
+            items:
+              - key: oidc-client-secret
+                path: oidc-client-secret
+            globalMounts:
+              - path: /run/secrets/artifactbuddy
+                readOnly: true
+
+  project: cluster-apps
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true
