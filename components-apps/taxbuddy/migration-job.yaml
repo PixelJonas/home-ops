@@ -45,7 +45,7 @@ spec:
           # same PR, so the migrations applied here always come from the
           # code being rolled out. Requires an image built from a taxbuddy
           # commit containing `python -m tax_core.migrations` (#107).
-          image: "ghcr.io/pixeljonas/taxbuddy/ingestion_api@sha256:58c6091044bd44a100082c4473aae1d06cb6eebfe8b1a90c9c24971d4fcf7e59"
+          image: "ghcr.io/pixeljonas/taxbuddy/ingestion_api@sha256:f7f6e6acd359c8e442e6fdaac26258a647de89d1e6088ede1d3eed72fee7b95b"
           command: ["python", "-m", "tax_core.migrations", "upgrade", "head"]
           env:
             - name: DATABASE_URL
