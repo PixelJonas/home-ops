@@ -165,8 +165,10 @@ spec:
                       periodSeconds: 10
                       timeoutSeconds: 10
 
+          # Off since 2026-12-22: it only served kanban cards on taxbuddy-hermes,
+          # which is off too. Set both back to 1 to return.
           agent-runtime:
-            replicas: 1
+            replicas: 0
             pod:
               # app-template's chart default is false. This controller's
               # startup lifespan calls `oc exec deploy/taxbuddy-hermes-app`
