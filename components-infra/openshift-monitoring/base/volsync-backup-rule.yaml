@@ -35,7 +35,7 @@ spec:
             severity: warning
           annotations:
             summary: "VolSync backup {{ $labels.obj_namespace }}/{{ $labels.obj_name }} missed its scheduled window"
-            description: "ReplicationSource {{ $labels.obj_name }} in namespace {{ $labels.obj_namespace }} missed a scheduled sync and has not completed one since — check for a stuck mover Job (e.g. a stale restic lock, see infra-ops .claude/rules/kubernetes-argocd.md)."
+            description: "ReplicationSource {{ $labels.obj_name }} in namespace {{ $labels.obj_namespace }} missed a scheduled sync and has not completed one since — check for a stuck mover Job (e.g. a stale restic lock, see home-ops .claude/rules/volsync.md)."
         # No successful sync for >26h. Catches what MissedInterval can't: a
         # leftover spec.trigger.manual replaces the schedule entirely, so
         # VolSync never counts a missed interval and out_of_sync stays 0.
