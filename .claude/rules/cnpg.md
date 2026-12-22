@@ -10,15 +10,10 @@ paths:
 
 # CNPG / Postgres and DB dumps
 
-Dump capture, transfer and replay: `docs/runbooks/database-restore.md`. iSCSI read-only recovery for a CNPG Cluster (hibernation): `storage.md`.
+Dump capture, transfer and replay: `docs/runbooks/database-restore.md`.
 
-- **Before restoring a `pg_dumpall` dump, always `pg_terminate_backend(...)` + `DROP DATABASE <name>`**: CNPG bootstrap plus fast app migrations can pre-create the schema, so `CREATE DATABASE` no-ops and the load hits FK/"multiple primary keys" errors.
-- **Replay into a target with the source's encoding/locale** (UTF8/C, `TEMPLATE template0`): a SQL_ASCII scratch DB rejected a valid UTF-8 dump (2026-10-30).
-- **Copy the dump into the pod and compare sha256 on both ends, then `psql -f`.** Streaming a dump through `kubectl exec` stdout (`oc exec ... | psql`, `pg_dumpall` to stdout) truncates silently. That is why `templates/psql-backup` dumps over the Service with `--file` + structural validation since #1043.
-- **DB-dump CronJobs write `backup.sql.tmp` and `mv` it over `backup.sql` only if non-empty** (#686, private-ops #49). Otherwise a failed dump truncates the last good one and VolSync backs up 0 bytes.
-- **Live storage-class migration via replica + failover** (zero downtime; `spec.instances: 0` is rejected, and fencing doesn't release the PVC):
-  1. Set `spec.storage.storageClass: <new>` in git (applies only to new instances).
-  2. Raise `spec.instances` 1→2.
-  3. Wait for `status.readyInstances: 2` and `pg_stat_replication` `state: streaming`, no lag.
-  4. `oc delete pod <cluster>-1` (old primary): CNPG promotes the replica. For sensitive clusters use the `kubectl cnpg` plugin's `promote` instead of a raw pod delete.
-  5. Once `status.currentPrimary` is the new instance and healthy, verify data (`\dt`, row counts) and scale back to 1. CNPG removes the old instance and its PVC.
+- **Before restoring a `pg_dumpall` dump, `pg_terminate_backend(...)` + `DROP DATABASE`**: app migrations may have pre-created the schema.
+- Replay into a target with the source's encoding/locale (UTF8/C, `TEMPLATE template0`).
+- **Copy the dump into the pod and compare sha256 on both ends, then `psql -f`.** Never stream a dump through `oc exec` stdout: it truncates silently.
+- DB-dump CronJobs write `backup.sql.tmp` and `mv` it only if non-empty, so a failed dump never truncates the last good one.
+- Storage-class migration: new class in git, `instances` 1→2, wait for streaming replication, delete the old primary pod (or `kubectl cnpg promote`), verify data, back to 1.
