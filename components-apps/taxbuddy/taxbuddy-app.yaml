@@ -324,6 +324,7 @@ spec:
             type: cronjob
             cronjob:
               schedule: "23 5 * * 1"
+              suspend: true
               timeZone: Europe/Berlin
               concurrencyPolicy: Forbid
               successfulJobsHistory: 3
@@ -374,6 +375,7 @@ spec:
             type: cronjob
             cronjob:
               schedule: "23 6,18 * * *"
+              suspend: true
               timeZone: Europe/Berlin
               concurrencyPolicy: Forbid
               successfulJobsHistory: 3
@@ -439,6 +441,7 @@ spec:
             type: cronjob
             cronjob:
               schedule: "53 6 * * *"
+              suspend: true
               timeZone: Europe/Berlin
               concurrencyPolicy: Forbid
               successfulJobsHistory: 3
