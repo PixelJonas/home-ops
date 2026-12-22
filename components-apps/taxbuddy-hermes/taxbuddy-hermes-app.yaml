@@ -16,8 +16,10 @@ spec:
     helm:
       values: |-
         controllers:
+          # Off since 2026-12-22, replaced by an agent outside the cluster.
+          # The data PVC stays; agent-runtime needs this deployment running.
           hermes:
-            replicas: 1
+            replicas: 0
             pod:
               # Live finding (2026-10-01): hermes lazy-installs optional
               # dependencies with uv, a static musl binary. With the default
