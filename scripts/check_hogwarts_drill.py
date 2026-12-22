@@ -46,7 +46,7 @@ import sys
 NS = "hogwarts-restore"
 SENTINEL_TIME = "1970-01-01T00:00:00Z"
 SENTINEL_TOKEN = "drill-sentinel-unset"
-FORBIDDEN_NAMESPACES = {"hogwarts", "nextcloud", "paperless", "qdrant", "gitea"}
+FORBIDDEN_NAMESPACES = {"hogwarts", "nextcloud", "paperless", "qdrant", "gitea", "artifactbuddy-julia"}
 FORBIDDEN_TEXT = ("telegram", "tailscale", "hogwarts-home\"")
 
 EXPECTED = {
