@@ -651,7 +651,7 @@ spec:
               web-ui:
                 image:
                   repository: ghcr.io/pixeljonas/taxbuddy/web_ui
-                  digest: "sha256:f5d82c75f2b31067317fe2d32bb48ddf54e11d40835f9c1ca3d922d63ba37223"   # taxbuddy@880356a (P3-T07 merge, release run 35509422405); later bumps come from release.yml
+                  digest: "sha256:5a93d4efee6676453b4f883e8696af20d2b5c60102de24e6be695b5b1ef0283e"   # taxbuddy@880356a (P3-T07 merge, release run 35509422405); later bumps come from release.yml
                   pullPolicy: IfNotPresent
                 env:
                   TZ: Europe/Berlin
