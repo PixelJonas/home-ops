@@ -620,6 +620,11 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: ASSISTANT_MCP_TOKEN
+                  CASES_MCP_TOKEN:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-credentials
+                        key: CASES_MCP_TOKEN
                 probes:
                   liveness:
                     enabled: true
