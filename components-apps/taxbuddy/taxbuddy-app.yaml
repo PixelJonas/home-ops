@@ -763,6 +763,10 @@ spec:
           # against home-ops on every taxbuddy main build.
           sync-worker:
             type: cronjob
+            # A failed bank sync (expired bank consent) must not mark the app
+            # Degraded: that fails the parent's sync and blocks every rollout.
+            annotations:
+              argocd.argoproj.io/ignore-healthcheck: "true"
             cronjob:
               schedule: "15 5 * * *"
               timeZone: Europe/Berlin
