@@ -615,6 +615,11 @@ spec:
                       secretKeyRef:
                         name: taxbuddy-credentials
                         key: LOOKUP_MCP_TOKEN
+                  ASSISTANT_MCP_TOKEN:
+                    valueFrom:
+                      secretKeyRef:
+                        name: taxbuddy-credentials
+                        key: ASSISTANT_MCP_TOKEN
                 probes:
                   liveness:
                     enabled: true
