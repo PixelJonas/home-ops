@@ -16,9 +16,9 @@ kind: Kustomization
 #   - cloud-init template with hostname hogwarts-restore, otherwise the
 #     production template (partition: auto must REUSE the restored ext4);
 #   - egress: cluster DNS and LiteLLM only. No internet (Telegram, Tailscale,
-#     package mirrors), no Nextcloud, Paperless, Qdrant, Gitea or
-#     artifactbuddy, so a restored agent can't poll Julia's bots or write
-#     into her live data.
+#     package mirrors), no Nextcloud, Paperless, Qdrant, Gitea,
+#     artifactbuddy or scribebuddy, so a restored agent can't poll Julia's
+#     bots, claim Beedle's jobs or write into her live data.
 #     cloud-init's package step fails without internet: expected;
 #   - ingress: SSH from the knowhere VM only (the drill script's checks).
 # scripts/check_hogwarts_drill.py asserts all of this on the render.
@@ -155,8 +155,13 @@ patches:
         path: /spec/egress/6/to/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
         value: artifactbuddy-julia
       - op: test
-        path: /spec/egress/7/to/0/ipBlock/cidr
+        path: /spec/egress/7/to/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: scribebuddy
+      - op: test
+        path: /spec/egress/8/to/0/ipBlock/cidr
         value: 0.0.0.0/0
+      - op: remove
+        path: /spec/egress/8
       - op: remove
         path: /spec/egress/7
       - op: remove
