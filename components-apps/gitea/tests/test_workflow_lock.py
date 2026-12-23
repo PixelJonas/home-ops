@@ -71,12 +71,12 @@ class WorkflowLockTest(unittest.TestCase):
         self.git("commit", "-m", message)
         return self.git("rev-parse", "HEAD").stdout.strip()
 
-    def push(self, refspec, pusher="starknet", force=False):
+    def push(self, refspec, pusher="starknet", force=False, repo="other"):
         args = ["push", "origin"]
         if force:
             args.append("--force")
         args.append(refspec)
-        return self.git(*args, env={"GITEA_PUSHER_NAME": pusher}, check=False)
+        return self.git(*args, env={"GITEA_PUSHER_NAME": pusher, "GITEA_REPO_NAME": repo}, check=False)
 
     def assert_locked(self, result):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -104,6 +104,27 @@ class WorkflowLockTest(unittest.TestCase):
         self.commit({"src/main.txt": "ordinary change\n"}, "ordinary change")
         result = self.push("ordinary")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_infra_ops_locks_the_companys_own_guards_too(self):
+        roles = "stacks/knowhere/ansible/roles"
+        for number, name in enumerate((
+            f"{roles}/starknet_deploy/tasks/main.yml",
+            f"{roles}/starknet_new/tasks/main.yml",
+            "stacks/knowhere/ansible/host_vars/starknet.yml",
+            ".githooks/pre-commit",
+            "scripts/scan-blocklist.py",
+            "containers/tool/Dockerfile",
+            "stacks/midgard/bazzite/recipes/recipe.yml",
+        )):
+            with self.subTest(name=name):
+                self.git("checkout", "-B", f"guard-{number}", "main")
+                self.commit({name: "changed\n"}, "touch a guard")
+                refspec = f"HEAD:refs/for/main/guard-{number}"
+                self.assert_locked(self.push(refspec, repo="infra-ops"))
+                self.assertEqual(self.push(f"HEAD:other-{number}", repo="fuchsbau").returncode, 0)
+        self.git("checkout", "-B", "allowed", "main")
+        self.commit({f"{roles}/agent_services/files/x.py": "changed\n"}, "allowed")
+        self.assertEqual(self.push("HEAD:allowed", repo="infra-ops").returncode, 0)
 
     def test_non_starknet_pusher_is_not_locked(self):
         self.git("checkout", "-b", "review")
