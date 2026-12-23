@@ -97,6 +97,9 @@ class WorkflowLockTest(unittest.TestCase):
                 self.assert_locked(self.push(branch))
                 self.git("checkout", "main")
 
+        # A Worker's PR arrives as an AGit push, not as a branch.
+        self.assert_locked(self.push("locked-0:refs/for/main/task"))
+
         self.git("checkout", "-b", "ordinary", "main")
         self.commit({"src/main.txt": "ordinary change\n"}, "ordinary change")
         result = self.push("ordinary")

@@ -28,8 +28,9 @@ while read -r old_tip new_tip ref extra; do
       status=1
       continue
       ;;
-    refs/heads/*) ;;
-    *) continue ;;
+    # Every other ref is checked, not only branches: Workers open their PRs
+    # with AGit pushes to refs/for/<base>/<topic>, and Gitea runs the PR's own
+    # workflow files.
   esac
 
   if [[ "$new_tip" =~ ^0+$ ]]; then

@@ -3,3 +3,9 @@
 # then the Gitea pod won't start. Add a repo only after it exists.
 # jonas/starknet: the company-setup Project (starknet #123).
 jonas/starknet
+# The Projects the company works on (starknet #300).
+jonas/starknet-pilot-sandbox
+jonas/fuchsbau
+jonas/fuchsbau-backend
+jonas/vehicle-pipeline
+jonas/artifactbuddy
