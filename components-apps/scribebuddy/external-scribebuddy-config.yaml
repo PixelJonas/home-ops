@@ -1,0 +1,30 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: scribebuddy-config
+  namespace: scribebuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: doppler-cluster
+  target:
+    name: scribebuddy-config
+  # The keys are the app's env names (envFrom).
+  data:
+    - secretKey: SCRIBE_USERS
+      remoteRef:
+        key: SCRIBEBUDDY_USERS
+    - secretKey: SCRIBE_SESSION_SECRET
+      remoteRef:
+        key: SCRIBEBUDDY_SESSION_SECRET
+    - secretKey: SCRIBE_AGENT_TOKEN
+      remoteRef:
+        key: SCRIBEBUDDY_AGENT_TOKEN
+    - secretKey: LITELLM_BASE_URL
+      remoteRef:
+        key: SCRIBEBUDDY_LITELLM_BASE_URL
+    - secretKey: LITELLM_API_KEY
+      remoteRef:
+        key: SCRIBEBUDDY_LITELLM_API_KEY

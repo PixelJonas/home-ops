@@ -65,6 +65,7 @@ spec:
                   - paperless-mcp
                   - qdrant
                   - resilio-sync
+                  - scribebuddy
                   - starknet-db
                   - taxbuddy
                   - taxbuddy-hermes

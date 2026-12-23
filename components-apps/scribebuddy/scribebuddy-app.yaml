@@ -1,0 +1,114 @@
+# Scribe, a writing companion for fan fiction: one container, SQLite in /data.
+# Source and settings: git.janz.digital/jonas/scribebuddy (SPEC.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: scribebuddy-app
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "111"
+spec:
+  project: cluster-apps
+  destination:
+    namespace: scribebuddy
+    server: "https://kubernetes.default.svc"
+  source:
+    chart: app-template
+    repoURL: https://bjw-s-labs.github.io/helm-charts
+    targetRevision: 5.4.0
+    helm:
+      releaseName: scribebuddy
+      valuesObject:
+        defaultPodOptions:
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          # restricted-v2: OpenShift assigns the uid and fsGroup.
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        controllers:
+          scribebuddy:
+            # CI patches deployment/scribebuddy; keep that name.
+            forceRename: scribebuddy
+            # One pod only: it owns the SQLite file.
+            replicas: 1
+            strategy: Recreate
+            containers:
+              app:
+                image:
+                  repository: git.janz.digital/ci/scribebuddy
+                  tag: latest
+                  pullPolicy: Always
+                env:
+                  TZ: Europe/Berlin
+                  SCRIBE_MODEL: kimi-k3.1
+                envFrom:
+                  - secretRef:
+                      name: scribebuddy-config
+                resources:
+                  requests: {cpu: 20m, memory: 128Mi}
+                  limits: {memory: 512Mi}
+                probes:
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      tcpSocket: {port: 8080}
+                      initialDelaySeconds: 15
+                      periodSeconds: 20
+                      timeoutSeconds: 10
+                      failureThreshold: 5
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet: {path: /healthz, port: 8080}
+                      periodSeconds: 10
+                      timeoutSeconds: 10
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop: [ALL]
+        service:
+          app:
+            controller: scribebuddy
+            forceRename: scribebuddy
+            ports:
+              http:
+                port: 8080
+        ingress:
+          app:
+            className: openshift-default
+            annotations:
+              route.openshift.io/termination: "edge"
+              # An AI answer streams for minutes, and the agent's poll waits 25 s.
+              haproxy.router.openshift.io/timeout: 300s
+            hosts:
+              - host: scribebuddy.apps.altus.janz.digital
+                paths:
+                  - path: /
+                    service:
+                      identifier: app
+                      port: http
+        persistence:
+          data:
+            enabled: true
+            accessMode: ReadWriteOnce
+            storageClass: lvms-vg1
+            size: 5Gi
+            globalMounts:
+              - path: /data
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+          tmp:
+            type: emptyDir
+            globalMounts:
+              - path: /tmp
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false

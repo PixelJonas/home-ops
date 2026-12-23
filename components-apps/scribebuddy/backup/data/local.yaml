@@ -1,0 +1,15 @@
+# The PVC of persistence `data` carries the release name (the only PVC).
+- op: replace
+  path: /spec/sourcePVC
+  value: scribebuddy
+
+- op: replace
+  path: /spec/restic/repository
+  value: restic-config-data
+
+- op: add
+  path: /spec/restic/copyMethod
+  value: Snapshot
+- op: add
+  path: /spec/restic/volumeSnapshotClassName
+  value: lvms-vg1
