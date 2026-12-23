@@ -5,3 +5,4 @@ resources:
   - datavolume-rootdisk.yaml
   - external-secret-cloudinit.yaml
   - virtualmachine.yaml
+  - restart-hook.yaml

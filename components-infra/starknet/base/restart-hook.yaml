@@ -1,0 +1,96 @@
+# KubeVirt never restarts a VM because its definition changed; it only sets the
+# condition RestartRequired. This hook does the restart after each sync that
+# needs one. It asks nobody and does not wait for running agents: Paperclip
+# continues runs that a restart cut off. A failed restart shows as a failed sync.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: starknet-vm-restart
+  namespace: starknet
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: starknet-vm-restart
+  namespace: starknet
+rules:
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines", "virtualmachineinstances"]
+    resourceNames: ["starknet"]
+    verbs: ["get"]
+  - apiGroups: ["subresources.kubevirt.io"]
+    resources: ["virtualmachines/restart"]
+    resourceNames: ["starknet"]
+    verbs: ["update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: starknet-vm-restart
+  namespace: starknet
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: starknet-vm-restart
+subjects:
+  - kind: ServiceAccount
+    name: starknet-vm-restart
+    namespace: starknet
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: starknet-vm-restart
+  namespace: starknet
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      annotations:
+        openshift.io/required-scc: restricted-v2
+    spec:
+      serviceAccountName: starknet-vm-restart
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: restart
+          image: quay.io/openshift/origin-cli:5.1
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          command: ["/bin/bash", "-c"]
+          args:
+            - |-
+              set -euo pipefail
+              vm() { oc get virtualmachine starknet -o jsonpath="{.status.conditions[?(@.type==\"$1\")].status}"; }
+              uid() { oc get virtualmachineinstance starknet -o jsonpath='{.metadata.uid}'; }
+
+              # KubeVirt needs a moment to notice the change.
+              sleep 30
+              if [ "$(vm RestartRequired)" != True ]; then
+                echo "no restart needed"
+                exit 0
+              fi
+
+              old=$(uid)
+              echo "restarting the VM"
+              echo '{}' | oc replace --raw \
+                /apis/subresources.kubevirt.io/v1/namespaces/starknet/virtualmachines/starknet/restart -f -
+
+              # AgentConnected: the guest itself is up, not just its pod.
+              until new=$(uid 2>/dev/null) && [ -n "$new" ] && [ "$new" != "$old" ] \
+                && [ "$(vm Ready)" = True ] && [ "$(vm AgentConnected)" = True ]; do
+                sleep 5
+              done
+              echo "the VM is back"
