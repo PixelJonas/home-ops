@@ -28,6 +28,8 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: xandar
       evictionStrategy: None
+      # Default is 30 s, then KubeVirt cuts the power. The services need longer when agents run.
+      terminationGracePeriodSeconds: 120
       domain:
         cpu:
           model: Skylake-Client-noTSX-IBRS
