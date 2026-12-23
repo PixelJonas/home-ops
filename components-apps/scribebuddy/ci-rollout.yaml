@@ -1,0 +1,51 @@
+# CI in git.janz.digital/jonas/scribebuddy restarts the deployment after
+# pushing :latest. This account may get and patch that one deployment, and
+# nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: scribebuddy-ci
+  namespace: scribebuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: scribebuddy-rollout
+  namespace: scribebuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["scribebuddy"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: scribebuddy-rollout
+  namespace: scribebuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: scribebuddy-rollout
+subjects:
+  - kind: ServiceAccount
+    name: scribebuddy-ci
+    namespace: scribebuddy
+---
+# A long-lived token for the Gitea secret ALTUS_ROLLOUT_TOKEN. Deleting this
+# Secret revokes it; ArgoCD recreates it with a new token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: scribebuddy-ci-token
+  namespace: scribebuddy
+  annotations:
+    argocd.argoproj.io/sync-wave: "31"
+    kubernetes.io/service-account.name: scribebuddy-ci
+type: kubernetes.io/service-account-token
