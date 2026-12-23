@@ -108,6 +108,17 @@
       ],
     },
     {
+      description: "tailscale-operator (components-infra/tailscale-operator/base, kustomize helmCharts; both clusters render the same base, so one merge rolls altus and sakaar at once). No automerge: the 1.106 update (#1793, automerged on a Saturday) gave each per-Service proxy its own ServiceAccount without the privileged SCC, and proxy pods on both clusters were rejected for ~3h until #1801. The chart pins the operator and proxy images, the image rules only catch a future explicit pin.",
+      matchPackageNames: [
+        "tailscale-operator",
+        "/^(docker\\.io/|ghcr\\.io/)?tailscale/(k8s-operator|tailscale)$/",
+      ],
+      automerge: false,
+      prBodyNotes: [
+        "**tailscale-operator: merge by hand, on a weekday, and watch the rollout.** Read the operator changelog for RBAC/ServiceAccount/SCC changes (OpenShift needs the privileged SCC for every proxy SA, see `proxies-scc-fix.yaml`). After the sync check on both clusters: `oc get pods -n tailscale` all Running, and no `FailedCreate`/`unable to validate against any security context constraint` in `oc get events -n tailscale`.",
+      ],
+    },
+    {
       description: "Own images: bumped by each project's release workflow (digest-only refs) or deployed from :latest / sha-<commit> tags that Renovate can't order. Lookups only produce dashboard warnings.",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/pixeljonas/**"],
