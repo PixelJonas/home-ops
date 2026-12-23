@@ -20,6 +20,9 @@ spec:
           fuchsbau-backend:
             # CI patches deployment/fuchsbau-backend; keep that name.
             forceRename: fuchsbau-backend
+            # One pod, and the chart's default strategy Recreate: a print job
+            # lives in the pod's memory, so a second pod would answer 404 for
+            # it. HA sends a job lost to a restart again.
             replicas: 1
             containers:
               app:
@@ -89,8 +92,6 @@ spec:
             className: openshift-default
             annotations:
               route.openshift.io/termination: "edge"
-              # One edition can take up to about 2 minutes (two LLM attempts).
-              haproxy.router.openshift.io/timeout: 180s
             hosts:
               - host: fuchsbau-backend.apps.altus.janz.digital
                 paths:
