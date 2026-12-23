@@ -20,6 +20,8 @@
 #        Gitea     gitea-app-http.gitea.svc:3000 (HTTP) -> pod :3000
 #        artifactbuddy (Julia's instance only)
 #                  artifactbuddy-app.artifactbuddy-julia.svc:8080 -> pod :8080
+#        scribebuddy (Beedle polls its agent API)
+#                  scribebuddy.scribebuddy.svc:8080 -> pod :8080
 #      Gitea SSH, Qdrant gRPC, the databases and every other Service stay
 #      closed. artifactbuddy: the App port only (/mcp for her three bots,
 #      jonas/artifactbuddy#158 on Gitea); never the Content port 8081 or Jonas's
@@ -130,6 +132,17 @@ spec:
             matchLabels:
               app.kubernetes.io/name: artifactbuddy
               app.kubernetes.io/controller: artifactbuddy
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: scribebuddy
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: scribebuddy
+              app.kubernetes.io/controller: scribebuddy
       ports:
         - protocol: TCP
           port: 8080
