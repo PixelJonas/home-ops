@@ -201,6 +201,10 @@ spec:
         # unused images/containers/networks/build cache older than 7 days once
         # a day, or older than 24h whenever the store is >=70% full. `until`
         # only matches objects no container uses, so running jobs are safe.
+        # `until` compares creation time, not last use, so the daily prune
+        # skips images labelled ci.prune.keep (infra-ops containers/ci-tools):
+        # an unchanged job image older than 7 days was otherwise deleted and
+        # re-pulled every day. The >=70% prune ignores the label (disk bound).
         postExtraInitContainers:
           - name: docker-prune
             image: docker.io/library/docker:29.10.2-cli # renovate
@@ -217,11 +221,11 @@ spec:
                   docker info >/dev/null 2>&1 || continue
                   used=$(df -P /var/lib/docker | awk 'NR==2 {sub("%", "", $5); print $5}')
                   now=$(date +%s)
-                  if [ "${used:-0}" -ge 70 ]; then age=24h
-                  elif [ $((now - last)) -ge 86400 ]; then age=168h
+                  if [ "${used:-0}" -ge 70 ]; then age=24h keep=
+                  elif [ $((now - last)) -ge 86400 ]; then age=168h keep=ci.prune.keep
                   else continue; fi
-                  echo "$(date -Iseconds) store ${used}% used, pruning until=${age}"
-                  docker system prune -af --filter "until=${age}" | tail -1
+                  echo "$(date -Iseconds) store ${used}% used, pruning until=${age}${keep:+ except label ${keep}}"
+                  docker system prune -af --filter "until=${age}" ${keep:+--filter "label!=${keep}"} | tail -1
                   docker builder prune -af --filter "until=${age}" | tail -1
                   df -P /var/lib/docker | awk 'NR==2 {print "after: " $5 " used"}'
                   last=$now
