@@ -10,6 +10,18 @@ locked_paths=(
   .gitea/actions
   .github/actions
 )
+# infra-ops also holds the company's own guards, the leak hooks, and folders
+# whose merge builds and publishes an image. No name counts as infra-ops.
+if [ "${GITEA_REPO_NAME:-infra-ops}" = "infra-ops" ]; then
+  locked_paths+=(
+    'stacks/knowhere/ansible/roles/starknet_*'
+    stacks/knowhere/ansible/host_vars/starknet.yml
+    .githooks
+    scripts/scan-blocklist.py
+    containers
+    stacks/midgard/bazzite
+  )
+fi
 default_ref=""
 default_tip=""
 status=0
@@ -61,10 +73,10 @@ while read -r old_tip new_tip ref extra; do
   if [ -n "$differences" ]; then
     default_branch=${default_ref#refs/heads/}
     {
-      echo "Workflow lock: refused $ref because its tip differs from default branch '$default_branch' in locked CI paths:"
+      echo "Workflow lock: refused $ref because its tip differs from default branch '$default_branch' in locked paths:"
       echo "$differences"
       echo "Merge the current default branch ('$default_branch') into your branch so these paths match exactly, then retry."
-      echo "If you intended to change CI, ask the Infrastructure Service Team to make that change instead."
+      echo "If you intended to change them, ask the Infrastructure Service Team to make that change instead."
     } >&2
     status=1
   fi
