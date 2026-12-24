@@ -1,18 +1,15 @@
 name: Validate Manifests
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  # Nightly full run: validate-manifests builds every kustomization directory
+  # main is checked once a night, not after every merge. Full run: validate-manifests builds every kustomization directory
   # (--all) and the renovate config is validated without a change filter.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
 concurrency:
-  # The event name keeps a nightly or manual run on main and a push run on
-  # main from cancelling each other.
+  # The event name keeps a nightly and a manual run from cancelling each other.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -85,12 +82,12 @@ jobs:
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         # The workflow file carries RENOVATE_VERSION, so a bump runs the
         # validator too. An unknown base runs it as well.
         run: |
           run=true
-          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
+          if [ "$EVENT" = pull_request ]; then
             if git diff --quiet "$BASE" HEAD -- .github/renovate.json5 .github/renovate .github/workflows/validate-manifests.yaml; then
               run=false
             fi
@@ -146,7 +143,7 @@ jobs:
         run: python3 -I components-apps/gitea/tests/test_workflow_lock.py
       - name: Starknet infra authorization checker unit tests
         run: python3 -I scripts/test_check_starknet_infra_authorization.py
-      # yamllint runs in the lint job. Pushes and PRs build the top-level
+      # yamllint runs in the lint job. PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.
       - name: Validate Manifests
