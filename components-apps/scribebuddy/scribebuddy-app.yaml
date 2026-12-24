@@ -44,6 +44,7 @@ spec:
                   TZ: Europe/Berlin
                   SCRIBE_MODEL: kimi-k3.1
                   SCRIBE_AI: beedle
+                  SCRIBE_AGENT_OWNERS: julia
                 envFrom:
                   - secretRef:
                       name: scribebuddy-config
@@ -65,8 +66,9 @@ spec:
                     custom: true
                     spec:
                       httpGet: {path: /healthz, port: 8080}
-                      periodSeconds: 10
-                      timeoutSeconds: 10
+                      periodSeconds: 2
+                      timeoutSeconds: 5
+                      failureThreshold: 5
                 securityContext:
                   allowPrivilegeEscalation: false
                   readOnlyRootFilesystem: true
@@ -76,6 +78,10 @@ spec:
           app:
             controller: scribebuddy
             forceRename: scribebuddy
+            # For the phone away from home: http inside WireGuard, tailnet members only.
+            annotations:
+              tailscale.com/expose: "true"
+              tailscale.com/hostname: "scribe"
             ports:
               http:
                 port: 8080
