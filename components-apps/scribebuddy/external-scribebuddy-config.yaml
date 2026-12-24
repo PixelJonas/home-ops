@@ -28,3 +28,6 @@ spec:
     - secretKey: LITELLM_API_KEY
       remoteRef:
         key: SCRIBEBUDDY_LITELLM_API_KEY
+    - secretKey: ELEVENLABS_API_KEY
+      remoteRef:
+        key: SCRIBEBUDDY_ELEVENLABS_API_KEY
