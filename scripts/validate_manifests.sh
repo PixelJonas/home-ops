@@ -401,6 +401,16 @@ kbuild() {
   fi
 }
 
+check_schema() {
+  kubeconform \
+    -strict \
+    -ignore-missing-schemas \
+    -schema-location default \
+    -schema-location "$SCHEMA_LOCATION" \
+    ${KUBECONFORM_CACHE:+-cache "$KUBECONFORM_CACHE"} \
+    -
+}
+
 # validate_dir <n> <dir>: writes the full log to $WORK/log.<n> and the error
 # count to $WORK/rc.<n>.
 validate_dir() {
@@ -414,13 +424,9 @@ validate_dir() {
       errs=1
     else
       if [ "$SKIP_SCHEMA" -eq 0 ]; then
-        if ! printf '%s\n' "$build_output" | kubeconform \
-          -strict \
-          -ignore-missing-schemas \
-          -schema-location default \
-          -schema-location "$SCHEMA_LOCATION" \
-          ${KUBECONFORM_CACHE:+-cache "$KUBECONFORM_CACHE"} \
-          -; then
+        # A second try before it counts: with a cold cache a parallel worker can
+        # read a schema file another one is still writing ("EOF").
+        if ! check_schema <<<"$build_output" && ! { sleep 2; check_schema <<<"$build_output"; }; then
           err "Schema validation failed for $dir"
           errs=$((errs + 1))
         fi
@@ -468,7 +474,7 @@ run_group() {
 
 # shellcheck disable=SC2090 # YQ_HELM_VALUES is passed to yq as one word
 export WORK REPO_ROOT KUSTOMIZE_FLAVOUR SKIP_SCHEMA SKIP_LINT SKIP_GUARDS GUARDS GUARDS_STRICT YQ_HELM_VALUES REPO_URL SCHEMA_LOCATION KUBECONFORM_CACHE ERROR_COLOR NO_COLOR
-export -f err kbuild validate_dir run_group
+export -f err kbuild check_schema validate_dir run_group
 # Exit status is collected from the rc files, not from xargs.
 if [ "$n_targets" -gt 0 ]; then
   # shellcheck disable=SC2016 # $1 expands in the worker shell

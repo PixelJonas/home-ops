@@ -33,7 +33,7 @@
     // `# renovate: datasource=... depName=...` above `*_VERSION:` env in workflows
     "customManagers:githubActionsVersions",
   ],
-  dependencyDashboardTitle: "Renovate Dashboard 🤖",
+  dependencyDashboard: { title: "Renovate Dashboard 🤖" },
   suppressNotifications: ["prIgnoreNotification"],
   rebaseWhen: "conflicted",
   schedule: ["on saturday"],
@@ -125,23 +125,9 @@
       enabled: false,
     },
     {
-      description: "taxbuddy-hermes: the hermes-agent version lives in the gateway Containerfile FROM, the tools Containerfile ARG and the manifest tags of the own images (tag = hermes version). The own images are looked up as upstream hermes-agent, so one grouped PR bumps all of them. No platform automerge: Renovate merges only once EVERY check is green, including the PR image builds that push the new tag, so Argo CD never rolls to a missing image.",
-      matchPackageNames: [
-        "ghcr.io/pixeljonas/taxbuddy-hermes-gateway",
-        "ghcr.io/pixeljonas/taxbuddy-hermes-tools",
-      ],
-      enabled: true,
-      overridePackageName: "docker.io/nousresearch/hermes-agent",
-    },
-    {
-      matchPackageNames: [
-        "ghcr.io/pixeljonas/taxbuddy-hermes-gateway",
-        "ghcr.io/pixeljonas/taxbuddy-hermes-tools",
-        "docker.io/nousresearch/hermes-agent",
-        "nousresearch/hermes-agent",
-      ],
-      groupName: "taxbuddy-hermes",
-      platformAutomerge: false,
+      description: "taxbuddy-hermes is scaled to 0 since 2026-12-22 and its images are built by hand only, so a version bump would point the manifest at an image nobody built.",
+      matchPackageNames: ["docker.io/nousresearch/hermes-agent", "nousresearch/hermes-agent"],
+      enabled: false,
     },
     {
       description: "In-cluster OpenShift image registry: not reachable from the Renovate runner.",

@@ -1,0 +1,5 @@
+# Custom Gitea runner labels (components-apps/gitea and gitea-runners-sakaar).
+self-hosted-runner:
+  labels:
+    - altus
+    - sakaar

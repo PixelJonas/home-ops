@@ -2,6 +2,8 @@
 
 GitOps state for the home OpenShift clusters (altus = `local.home`, sakaar), reconciled by ArgoCD app-of-apps. Secrets come from Doppler through External Secrets Operator (`ClusterSecretStore` `doppler-secret-store` → `ExternalSecret` → `Secret`); never commit a secret value.
 
+**Gitea `jonas/home-ops` is the main repo** (`origin`): branch, PR and merge there. GitHub `PixelJonas/home-ops` (`github`) is a public copy that Gitea overwrites on every push, and what ArgoCD reads; never commit or open a PR there. Everything merged becomes public. Gitea down or mirror stuck: `docs/runbooks/gitea-down.md`.
+
 ## Layout and flow
 
 `bootstrap/initial/` installs ArgoCD → `bootstrap/base/` ApplicationSets deploy everything under `components-infra/` and `components-apps/` (cluster values in `bootstrap/overlays/<cluster>/`). Each component is Kustomize: `base/` + overlay; Helm via `helmCharts:`. Sync waves: 1 operators/RBAC, 2 storage/networking, 3+ apps. New apps: `docs/adding-apps.md`.
@@ -25,5 +27,5 @@ Runbooks in `docs/runbooks/` (`volsync-restore.md`, `database-restore.md`, `stor
 - Path-scoped notes in `.claude/rules/` (ArgoCD wrappers, storage, LVMS, VolSync, CNPG, KubeVirt, Gitea runners); other agents read the matching file before changing that area. Live ArgoCD operations, SCCs, etcd load: infra-ops `.claude/rules/kubernetes-argocd.md`.
 - **LiteLLM** runs with `STORE_MODEL_IN_DB=true`: `litellm-config.yaml`'s `model_list` is never loaded. Manage models via the Model Management API (`/model/new|update|delete`) or the Admin UI; keep the file to `general_settings`/`litellm_settings`.
 - **ingestbuddy** production facts (config, pinned defaults, taxbuddy callback, rollouts): `components-apps/ingestbuddy/README.md`. Grep `ingestbuddy-app.yaml` before renaming an ingestbuddy env key.
-- **Renovate** runs self-hosted (Gitea `renovate-config`, GitHub App `janz-renovate`); never re-enable the Mend app. Don't bump tags Renovate tracks. `main` protection has "strict" off on purpose (auto-merge never fires otherwise).
+- **Renovate** runs self-hosted (Gitea `renovate-config`); never re-enable the Mend app. Don't bump tags Renovate tracks.
 - YAML style per `.yamllint`: no `---`, truthy `yes`/`no` allowed. Occasional CLIs (e.g. `pv-migrate`) are `github:` pins in `mise.toml`, never vendored.

@@ -7,7 +7,7 @@
 #
 # No inbound at all: nothing connects to a runner (no probes, no metrics,
 # no container hooks). Outbound: cluster DNS, and HTTP/HTTPS to the
-# internet. A runner needs nothing in-cluster: it gets its JIT config from
+# internet, plus the tailnet proxy to Gitea. A runner needs nothing else in-cluster: it gets its JIT config from
 # the controller through the pod spec and then talks only to GitHub;
 # containerMode is empty, so no Kubernetes API calls either. podman
 # containers with --network=host share the pod's netns and the default
@@ -64,3 +64,18 @@ spec:
           port: 443
         - protocol: TCP
           port: 80
+    # taxbuddy's release job opens its digest PRs on Gitea (jonas/home-ops).
+    # Cloudflare challenges API calls from sakaar, so it takes the Gitea
+    # runners' tailnet proxy (components-apps/gitea-runners-sakaar/
+    # gitea-egress.yaml), which reaches nothing but Gitea's HTTP port. The
+    # operator picks the proxy's target port, so no port here.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: gitea-egress
+              tailscale.com/parent-resource-type: proxygroup
+      ports:
+        - protocol: TCP

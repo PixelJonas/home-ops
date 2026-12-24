@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     name: build and push
-    runs-on: ubuntu-latest
+    runs-on: altus  # the only runners with Docker
     steps:
       - name: Code Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -26,10 +26,9 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          # GITHUB_TOKEN gets permission_denied: write_package for packages
-          # owned by the user account but not linked to this repo; GHCR_TOKEN
-          # (classic PAT, write:packages) covers those.
-          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+          # Gitea's job token is invalid on ghcr.io: GHCR_TOKEN is a classic PAT
+          # (repo, write:packages) held as a Gitea secret.
+          password: ${{ secrets.GHCR_TOKEN }}
 
       - name: Compute tags
         id: meta

@@ -131,8 +131,8 @@ global_reason=""
 for f in scripts/validate_manifests.sh .kube-linter.yaml scripts/check_stateful_guards.py .github/stateful-guard-optout.txt; do
   grep -qx "$f" "$work/all" && global_reason="$f changed"
 done
-if git diff "$base" -- mise.toml mise.lock |
-  grep -qE '^[+-].*(kustomize|helm|kubeconform|kube-linter|mikefarah/yq)'; then
+if grep -qE '^[+-].*(kustomize|helm|kubeconform|kube-linter|mikefarah/yq)' \
+  < <(git diff "$base" -- mise.toml mise.lock); then
   global_reason="a renderer pin in mise.toml/mise.lock changed"
 fi
 [ "$FULL" = 1 ] && global_reason="VERIFY_FULL=1"
