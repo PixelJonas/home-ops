@@ -3,6 +3,7 @@ resources:
   - local-storage.yaml
   - local-storage-scratch.yaml
   - datavolume-rootdisk.yaml
+  - pvc-nasdata.yaml
   - external-secret-cloudinit.yaml
   - virtualmachine.yaml
   - restart-hook.yaml

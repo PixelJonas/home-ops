@@ -4,8 +4,15 @@
 # idle capacity. Memory requests equal limits, 1 GiB above the guest for
 # QEMU/libvirt, making memory the only hard limit.
 #
-# The root disk uses local-xandar storage on xandar. evictionStrategy None makes a node
-# drain stop the VM rather than wait for an impossible live migration.
+# Disks:
+# - rootdisk: the system, 30Gi on xandar's NVMe (local-xandar). It boots the VM.
+# - nasdata: 100Gi on the NAS (synology-iscsi-storage, pvc-nasdata.yaml) for
+#   caches, container images and work copies. It has no backup: everything on
+#   it can be lost. The guest finds it as /dev/disk/by-id/virtio-nasdata;
+#   infra-ops Ansible formats and mounts it. The VM starts without it mounted.
+# - cloudinitdisk: bootstrap user data from the starknet-cloudinit Secret.
+# evictionStrategy None makes a node drain stop the VM rather than wait for an
+# impossible live migration.
 # The only NIC is the default pod network; infra-ops installs tailnet access later.
 apiVersion: kubevirt.io/v1
 kind: VirtualMachine
@@ -49,6 +56,12 @@ spec:
               bootOrder: 1
               disk:
                 bus: virtio
+            - name: nasdata
+              disk:
+                bus: virtio
+              # Stable /dev/disk/by-id/virtio-nasdata in the guest; infra-ops
+              # Ansible refers to this path. No bootOrder: never a boot disk.
+              serial: nasdata
             - name: cloudinitdisk
               disk:
                 bus: virtio
@@ -62,6 +75,9 @@ spec:
         - name: rootdisk
           dataVolume:
             name: starknet-rootdisk
+        - name: nasdata
+          persistentVolumeClaim:
+            claimName: starknet-nasdata
         - name: cloudinitdisk
           cloudInitNoCloud:
             secretRef:
