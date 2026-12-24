@@ -33,7 +33,7 @@
     // `# renovate: datasource=... depName=...` above `*_VERSION:` env in workflows
     "customManagers:githubActionsVersions",
   ],
-  dependencyDashboardTitle: "Renovate Dashboard 🤖",
+  dependencyDashboard: { title: "Renovate Dashboard 🤖" },
   suppressNotifications: ["prIgnoreNotification"],
   rebaseWhen: "conflicted",
   schedule: ["on saturday"],
