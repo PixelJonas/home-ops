@@ -19,115 +19,123 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  MISE_LOCKED: "1"
+  # `mise exec` would otherwise first install every tool of mise.toml.
+  MISE_EXEC_AUTO_INSTALL: "false"
+
+# Gitea Actions on sakaar's runners; the GitHub copy runs nothing. Two jobs,
+# because every job pays for its own tool install. No job holds a secret: the
+# company opens PRs here and their code runs in the job. Workflow rules:
+# infra-ops .claude/rules/gitea-actions.md.
 jobs:
-  yamllint:
-    runs-on: ubuntu-latest
+  # Each check also runs after an earlier one failed (only a failed setup stops
+  # them), and any failed step fails the job.
+  lint:
+    runs-on: sakaar
     steps:
       - name: Code Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          persist-credentials: false
-      - name: Install tools
+          persist-credentials: true  # the base merge fetches; the job token only reads
+          fetch-depth: 0  # gitleaks scans the history, the base merge needs it
+      - name: Merge the base branch into the PR head (local only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/ci-merge-base.sh "$BASE_REF"
+      - name: Set up mise
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
         with:
-          cache: true
+          install: false
+          cache: false  # the runners have no cache server
+          github_token: ""  # mise.lock holds the URLs; PR code runs here, so no token
+      - name: Install tools
+        id: tools
+        run: >-
+          bash scripts/ci-retry.sh mise install pipx:yamllint aqua:rhysd/actionlint aqua:zizmorcore/zizmor
+          aqua:gitleaks/gitleaks aqua:koalaman/shellcheck aqua:hadolint/hadolint
+          aqua:kubernetes-sigs/kustomize aqua:mikefarah/yq github:prometheus/prometheus
       - name: yamllint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: mise exec -- yamllint .
-
-  actionlint:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
       - name: actionlint
-        run: mise exec -- actionlint .github/workflows/*.yaml
-
-  zizmor:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: mise exec -- actionlint
       - name: zizmor
-        run: mise exec -- zizmor .github/workflows/
-
-  gitleaks:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: mise exec -- zizmor --offline .github/workflows/
       - name: gitleaks
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: mise exec -- gitleaks git --redact --config .gitleaks.toml .
-
-  shellcheck:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
       - name: shellcheck
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: mise exec -- shellcheck scripts/*.sh bootstrap.sh components-apps/gitea/install-workflow-lock.sh components-apps/gitea/workflow-lock.sh
-
-  hadolint:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
       - name: hadolint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: mise exec -- hadolint containers/gha-runner/Containerfile
+      - name: Hogwarts restore-drill guard rails
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: mise exec -- ./scripts/test_hogwarts_drill.sh
+      - name: Test Prometheus rules
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: mise exec -- ./scripts/test_prometheus_rules.sh
+      - name: Check for renovate config changes
+        id: changes
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # The workflow file carries RENOVATE_VERSION, so a bump runs the
+        # validator too. An unknown base runs it as well.
+        run: |
+          run=true
+          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
+            if git diff --quiet "$BASE" HEAD -- .github/renovate.json5 .github/renovate .github/workflows/validate-manifests.yaml; then
+              run=false
+            fi
+          fi
+          echo "renovate=$run" | tee -a "$GITHUB_OUTPUT"
+      - name: Set up Node
+        id: node
+        if: ${{ !cancelled() && steps.changes.outputs.renovate == 'true' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+      - name: Validate renovate config
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        env:
+          # Pinned instead of whatever npm serves today (supply chain); Renovate
+          # bumps it via the customManagers:githubActionsVersions preset.
+          # renovate: datasource=npm depName=renovate
+          RENOVATE_VERSION: 44.264.1
+        # The shared preset is validated as a file too: the repo config only
+        # extends it from main, so a broken preset would otherwise pass CI.
+        run: npx --yes --package "renovate@${RENOVATE_VERSION}" renovate-config-validator --strict .github/renovate.json5 .github/renovate/base.json5
 
   validate-manifests:
-    runs-on: ubuntu-latest
+    runs-on: sakaar
     steps:
       - name: Code Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          persist-credentials: false
-      - name: Install tools
+          persist-credentials: true  # the base merge fetches; the job token only reads
+          fetch-depth: 0
+      - name: Merge the base branch into the PR head (local only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/ci-merge-base.sh "$BASE_REF"
+      - name: Set up mise
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
         with:
-          cache: true
-      # kubeconform's schema downloads, one cache per ISO week; the script
-      # also drops cached schemas older than 7 days, so a restored older
-      # cache refreshes them instead of pinning stale schemas.
-      - name: Schema cache key
-        id: schema-week
-        run: echo "week=$(date -u +%G-%V)" >>"$GITHUB_OUTPUT"
-      - name: Restore kubeconform schema cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.cache/kubeconform
-          key: kubeconform-${{ steps.schema-week.outputs.week }}
-          restore-keys: kubeconform-
+          install: false
+          cache: false
+          github_token: ""
+      - name: Install tools
+        run: >-
+          bash scripts/ci-retry.sh mise install aqua:kubernetes-sigs/kustomize aqua:mikefarah/yq
+          aqua:helm/helm aqua:yannh/kubeconform aqua:stackrox/kube-linter
       # Unit tests of the checker validate_manifests.sh runs per target
       # (stateful guards, D8; findings fail validate-manifests).
       - name: Stateful-guards checker unit tests
@@ -138,7 +146,7 @@ jobs:
         run: python3 -I components-apps/gitea/tests/test_workflow_lock.py
       - name: Starknet infra authorization checker unit tests
         run: python3 -I scripts/test_check_starknet_infra_authorization.py
-      # yamllint has its own job. Pushes and PRs build the top-level
+      # yamllint runs in the lint job. Pushes and PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.
       - name: Validate Manifests
@@ -150,68 +158,3 @@ jobs:
             schedule | workflow_dispatch) args+=(--all) ;;
           esac
           mise exec -- ./scripts/validate_manifests.sh "${args[@]}"
-
-  hogwarts-drill:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
-      - name: Hogwarts restore-drill guard rails
-        run: mise exec -- ./scripts/test_hogwarts_drill.sh
-
-  prometheus-rules:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install tools
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd  # v5.6.1
-        with:
-          cache: true
-      - name: Test Prometheus rules
-        run: mise exec -- ./scripts/test_prometheus_rules.sh
-
-  renovate-config:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Check for renovate config changes
-        id: changes
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
-        with:
-          # The workflow file carries RENOVATE_VERSION, so a bump runs the
-          # validator too.
-          filters: |
-            renovate:
-              - ".github/renovate.json5"
-              - ".github/renovate/**"
-              - ".github/workflows/validate-manifests.yaml"
-      - name: Set up Node
-        id: node
-        if: steps.changes.outputs.renovate == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: 24
-      - name: Validate renovate config
-        if: steps.node.outcome == 'success'
-        env:
-          # Pinned instead of whatever npm serves today (supply chain); Renovate
-          # bumps it via the customManagers:githubActionsVersions preset.
-          # renovate: datasource=npm depName=renovate
-          RENOVATE_VERSION: 44.264.1
-        # The shared preset is validated as a file too: the repo config only
-        # extends it from main, so a broken preset would otherwise pass CI.
-        run: npx --yes --package "renovate@${RENOVATE_VERSION}" renovate-config-validator --strict .github/renovate.json5 .github/renovate/base.json5
