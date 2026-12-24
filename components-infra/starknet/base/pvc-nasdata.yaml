@@ -1,0 +1,23 @@
+# Data disk on the NAS for caches, container images and work copies the guest
+# can fetch or build again. No backup: everything on it can be lost.
+# KubeVirt creates disk.img in this Filesystem PVC on first start; infra-ops
+# Ansible formats and mounts it in the guest (/dev/disk/by-id/virtio-nasdata).
+# synology-iscsi-storage binds at once (no WaitForFirstConsumer); wave 0 makes
+# the PVC Bound before the VM that uses it changes. reclaimPolicy Delete: the
+# guards keep ArgoCD from deleting the PVC and with it the DSM LUN.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: starknet-nasdata
+  namespace: starknet
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: synology-iscsi-storage
+  resources:
+    requests:
+      storage: 100Gi
