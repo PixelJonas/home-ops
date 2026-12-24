@@ -45,6 +45,11 @@ spec:
                   SCRIBE_MODEL: kimi-k3.1
                   SCRIBE_AI: beedle
                   SCRIBE_AGENT_OWNERS: julia
+                  # Finds facts by meaning, not only by words.
+                  SCRIBE_EMBED_MODEL: bge-m3
+                  # Reading aloud: the house voice, and ElevenLabs up to this many credits a month.
+                  SCRIBE_TTS_MODEL: tts-local
+                  SCRIBE_ELEVEN_MONTHLY: "100000"
                 envFrom:
                   - secretRef:
                       name: scribebuddy-config
