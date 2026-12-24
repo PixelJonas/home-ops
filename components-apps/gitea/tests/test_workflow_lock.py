@@ -126,6 +126,27 @@ class WorkflowLockTest(unittest.TestCase):
         self.commit({f"{roles}/agent_services/files/x.py": "changed\n"}, "allowed")
         self.assertEqual(self.push("HEAD:allowed", repo="infra-ops").returncode, 0)
 
+    def test_home_ops_guards_are_locked_there_only(self):
+        for number, name in enumerate(
+            (
+                "components-apps/gitea/workflow-lock.sh",
+                "components-apps/gitea-runners-sakaar/networkpolicy.yaml",
+                "components-apps/starknet/postgresql-database.yaml",
+                "components-infra/starknet-infra/base/clusterrole.json",
+                "components-infra/starknet-restic/cronjob.yaml",
+                "components-infra/starknet/base/external-secret-cloudinit.yaml",
+                "containers/gha-runner/Containerfile",
+            )
+        ):
+            with self.subTest(name=name):
+                self.git("checkout", "-B", f"home-{number}", "main")
+                self.commit({name: "changed\n"}, "touch a guard")
+                self.assert_locked(self.push(f"HEAD:refs/for/main/home-{number}", repo="home-ops"))
+                self.assertEqual(self.push(f"HEAD:else-{number}", repo="private-ops").returncode, 0)
+        self.git("checkout", "-B", "vm", "main")
+        self.commit({"components-infra/starknet/base/virtualmachine.yaml": "changed\n"}, "allowed")
+        self.assertEqual(self.push("HEAD:vm", repo="home-ops").returncode, 0)
+
     def test_non_starknet_pusher_is_not_locked(self):
         self.git("checkout", "-b", "review")
         self.commit({".gitea/workflows/ci.yml": "name: review\n"}, "review workflow")
