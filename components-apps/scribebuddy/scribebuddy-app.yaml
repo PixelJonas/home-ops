@@ -44,6 +44,7 @@ spec:
                   TZ: Europe/Berlin
                   SCRIBE_MODEL: kimi-k3.1
                   SCRIBE_AI: beedle
+                  SCRIBE_AGENT_OWNERS: julia
                 envFrom:
                   - secretRef:
                       name: scribebuddy-config
