@@ -49,6 +49,9 @@ tea api -X POST repos/jonas/<repo>/push_mirrors-sync
 ```
 
 - `main` rejected as non-fast-forward: someone committed on GitHub, do step 3.
+- Keep auto-merge and Actions off on both GitHub copies: when the required
+  checks were dropped there, queued Renovate PRs merged at once and put
+  GitHub's `main` ahead of Gitea's.
 - Authentication failed: the token is gone. It is a fine-grained GitHub token
   for exactly these two repos (Contents and Workflows: write), kept in Doppler
   infra-ops/prd as `GITHUB_OPS_MIRROR_PAT`. After replacing it there, delete the
