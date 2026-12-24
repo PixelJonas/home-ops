@@ -22,6 +22,20 @@ if [ "${GITEA_REPO_NAME:-infra-ops}" = "infra-ops" ]; then
     stacks/midgard/bazzite
   )
 fi
+# home-ops holds the company's own guards (this lock, the Git server and its
+# runners, the company's cluster rights, database and backups), and containers/,
+# whose merge publishes an image. Argo CD deploys every merge there.
+if [ "${GITEA_REPO_NAME:-home-ops}" = "home-ops" ]; then
+  locked_paths+=(
+    components-apps/gitea
+    components-apps/gitea-runners-sakaar
+    components-apps/starknet
+    components-infra/starknet-infra
+    components-infra/starknet-restic
+    components-infra/starknet/base/external-secret-cloudinit.yaml
+    containers
+  )
+fi
 default_ref=""
 default_tip=""
 status=0

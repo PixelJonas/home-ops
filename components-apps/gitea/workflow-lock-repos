@@ -12,3 +12,5 @@ jonas/artifactbuddy
 jonas/ingestbuddy
 jonas/infra-ops
 jonas/scribebuddy
+jonas/home-ops
+jonas/private-ops
