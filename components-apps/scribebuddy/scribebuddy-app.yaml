@@ -43,6 +43,7 @@ spec:
                 env:
                   TZ: Europe/Berlin
                   SCRIBE_MODEL: kimi-k3.1
+                  SCRIBE_AI: beedle
                 envFrom:
                   - secretRef:
                       name: scribebuddy-config
