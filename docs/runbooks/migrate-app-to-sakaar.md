@@ -75,7 +75,7 @@ Read `components-apps/<APP_NAME>/` in the home-ops repo:
   - StorageClass references (needs `synology-*`/`nfs-*` → `lvms-vg1`)
   - AccessMode (NFS uses `ReadWriteMany`, LVM needs `ReadWriteOnce`)
   - Any NFS server IPs or Synology-specific paths
-  - ExternalSecret secretStoreRef (should be `doppler-cluster`, works unchanged)
+  - ExternalSecret secretStoreRef (`doppler-cluster` works unchanged; once the app runs only on Sakaar, move it to `openbao`, see `docs/adding-apps.md`)
 
 ### Phase 2: Trigger Fresh Backup on Altus
 

@@ -11,4 +11,9 @@ patches:
     patch: |-
       - op: replace
         path: /spec/secretStoreRef/name
-        value: doppler-infra
+        value: openbao
+      - op: replace
+        path: /spec/data/0/remoteRef
+        value:
+          key: apps/sakaar-openshift-config/htpasswd
+          property: htpasswd

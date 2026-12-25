@@ -324,22 +324,27 @@ Examples in this repo: [n8n.yaml](../components-apps/n8n/n8n.yaml).
 
 ## Secrets: which ClusterSecretStore to use
 
-Two `ClusterSecretStore` objects exist, backed by different Doppler
-projects:
+**A new secret for an app that runs only on sakaar goes to OpenBao:**
+
+1. Create it: `sec set apps/<app>/<name> <field>` on knowhere (value on stdin,
+   or `--generate 40`). Change one later with `--replace`.
+2. A namespace that has none yet: add it in infra-ops
+   `stacks/openbao/clusters.tf` and apply that stack. The app then reads
+   `kv/apps/<app>/*` and nothing else.
+3. Use the store `openbao` with `key: apps/<app>/<name>` and `property: <field>`.
+
+The rest is still in Doppler until altus has moved. A value both clusters use
+stays there, so that it lives in one place only.
+
+The two Doppler stores:
 
 | Store | Doppler project | Exists on |
 |-------|------------------|-----------|
 | `doppler-cluster` | `homelab/home` (app secrets — DB passwords, API keys, per-app config) | both clusters |
 | `doppler-infra` | `infra-ops/prd` (cluster-infrastructure secrets — certs, oauth htpasswd) | **Sakaar only** |
 
-**Almost every app `ExternalSecret` should use `doppler-cluster`** — it's the
-only one that exists on both clusters, so an app built against it works
-unmodified on either. Only reach for `doppler-infra` for a component that is
-genuinely Sakaar-specific infrastructure (see
-`components-infra/openshift-oauth-htpasswd/overlays/sakaar/`) — if you find
-yourself wanting `doppler-infra` for something that should also run on
-Altus, that's a sign the secret store choice (or the app's cluster scope) is
-wrong, not that `doppler-infra` needs porting to `local.home`.
+An app on altus, or on both clusters, uses `doppler-cluster`. Nothing uses
+`doppler-infra` any more; what it served is in OpenBao.
 
 ---
 
