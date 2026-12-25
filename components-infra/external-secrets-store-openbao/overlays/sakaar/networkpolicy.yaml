@@ -1,0 +1,22 @@
+# The operator maps the Service's port 443 to a changing port on the proxy pod,
+# which allow-external-secrets-egress-https does not cover.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-external-secrets-egress-openbao
+  namespace: external-secrets
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: external-secrets
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: egress-proxies
+              tailscale.com/parent-resource-type: proxygroup

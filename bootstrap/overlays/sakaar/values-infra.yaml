@@ -23,6 +23,24 @@ applications:
     source:
       path: components-infra/external-secrets-store-doppler/overlays/sakaar
 
+  external-secrets-openbao:
+    annotations:
+      argocd.argoproj.io/sync-wave: "4"
+    destination:
+      namespace: external-secrets-operator
+    source:
+      path: components-infra/external-secrets-store-openbao/overlays/sakaar
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    extraFields: |
+      ignoreDifferences:
+        # Written by the Tailscale operator, as for litellm-egress below.
+        - kind: Service
+          name: openbao
+          namespace: tailscale
+          jsonPointers:
+            - /spec/externalName
+
   cert-manager-operator:
     annotations:
       argocd.argoproj.io/sync-wave: "2"

@@ -1,0 +1,19 @@
+# The way to OpenBao on the NAS: the egress proxies' existing tailnet
+# connection to the NAS Caddy, which answers under this Service's name (infra-ops
+# stacks/synology/caddy). The operator writes externalName (ignoreDifferences
+# in bootstrap/overlays/sakaar/values-infra.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: openbao
+  namespace: tailscale
+  annotations:
+    tailscale.com/tailnet-fqdn: "tailscale-router.tailbcdef.ts.net"
+    tailscale.com/proxy-group: "egress-proxies"
+spec:
+  type: ExternalName
+  externalName: "placeholder"
+  ports:
+    - port: 443
+      protocol: TCP
+      name: https
