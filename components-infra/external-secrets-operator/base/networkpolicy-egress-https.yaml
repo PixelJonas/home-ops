@@ -10,7 +10,7 @@
 # namespace than the OLM operator installer this kustomization otherwise
 # manages (`external-secrets-operator`).
 #
-# Unlike its sibling resources below (commented out to avoid a GitOps
+# Unlike the operator's own resources (commented out to avoid a GitOps
 # self-referential secrets-bootstrap chicken-and-egg problem), this policy
 # has no such dependency — it doesn't need any Secret to exist first, only
 # the `external-secrets` namespace, which the operator itself creates when
