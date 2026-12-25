@@ -1,5 +1,5 @@
 # /data to the in-cluster restic REST server only (no B2 leg, decided for
-# artifactbuddy). Each instance's backup/ sets the namespace, the Doppler repo
+# artifactbuddy). Each instance's backup/ sets the namespace, the OpenBao repo
 # key and its schedule slot (docs/volsync-schedules.md).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

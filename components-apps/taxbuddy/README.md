@@ -102,7 +102,7 @@ The CronJob is deliberately gated on the Actual budget existing:
 
 1. Finish the Actual bootstrap in `components-apps/actual-budget/README.md`
    (password, budget file, enableBanking flag, bank linking).
-2. Copy the budget's Sync ID (Actual UI: Settings → Advanced) into Doppler
+2. Copy the budget's Sync ID (Actual UI: Settings → Advanced) into OpenBao
    `homelab`/`home` as **`ACTUAL_BUDGET_SYNC_ID`** (recorded there since the
    #87 bank linking on 2026-09-20). Until this key exists,
    ExternalSecret `external-taxbuddy-actual-sync` stays in error state and the
@@ -197,7 +197,7 @@ each new digest together — no separate regex/manifest wiring was needed.
 - web-ui (`taxbuddy.apps.altus.janz.digital`): HTTP Basic, any user name, password `TAXBUDDY_WEB_TOKEN`; `/healthz` stays open, and without the token the service answers 503.
 - knowledge-service (`taxbuddy-knowledge.apps.altus.janz.digital`, the pack links in `[STEUERPAKET]`/`[CHECKLISTE]` cards): the same Basic password, any user name; `/healthz` open, 503 without the token.
 
-## Backup (Doppler `homelab`/`home` via ESO)
+## Backup (OpenBao via ESO)
 
 - `backup/database/`: `templates/psql-backup` + `templates/volsync/rest`
   (`TAXBUDDY_DATABASE_REST_REPO_LOCAL`), 05:00 UTC.
@@ -210,7 +210,7 @@ each new digest together — no separate regex/manifest wiring was needed.
   0600; no mover fsGroup), which also applies to `database-backup`.
 - Both share `RESTIC_PASSWORD`.
 
-## Secrets (Doppler `homelab`/`home` via ESO)
+## Secrets (OpenBao via ESO)
 
 | Key | Purpose |
 |-----|---------|

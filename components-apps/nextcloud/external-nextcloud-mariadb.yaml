@@ -8,16 +8,19 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: nextcloud-mariadb
   data:
     - secretKey: mariadb-root-password
       remoteRef:
-        key: NEXTCLOUD_MARIADB_ROOT_PASSWORD
+        key: apps/nextcloud/database
+        property: mariadb_root_password
     - secretKey: mariadb-password
       remoteRef:
-        key: NEXTCLOUD_MARIADB_PASSWORD
+        key: apps/nextcloud/database
+        property: mariadb_password
     - secretKey: mariadb-username
       remoteRef:
-        key: NEXTCLOUD_MARIADB_USERNAME
+        key: apps/nextcloud/database
+        property: mariadb_username

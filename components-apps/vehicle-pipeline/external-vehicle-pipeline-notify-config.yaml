@@ -13,10 +13,11 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: vehicle-pipeline-notify-config
   data:
     - secretKey: PUBLIC_BASE_URL
       remoteRef:
-        key: VEHICLE_PIPELINE_PUBLIC_BASE_URL
+        key: apps/vehicle-pipeline/app
+        property: public_base_url

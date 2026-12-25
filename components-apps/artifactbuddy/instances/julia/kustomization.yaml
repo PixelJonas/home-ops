@@ -1,5 +1,5 @@
 # Julia's instance (phase 2): namespace artifactbuddy-julia, her own hosts
-# and ARTIFACTBUDDY_JULIA_* Doppler keys. Everything else, image pin included,
+# and her own OpenBao entry. Everything else, image pin included,
 # comes from the base.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -26,13 +26,13 @@ patches:
         value: artifactbuddy-julia
       - op: replace
         path: /spec/data/0/remoteRef/key
-        value: ARTIFACTBUDDY_JULIA_OIDC_ISSUER
+        value: apps/artifactbuddy-julia/app
       - op: replace
         path: /spec/data/1/remoteRef/key
-        value: ARTIFACTBUDDY_JULIA_OIDC_CLIENT_ID
+        value: apps/artifactbuddy-julia/app
       - op: replace
-        path: /spec/dataFrom/0/find/name/regexp
-        value: "^ARTIFACTBUDDY_JULIA_OWNER_SUB$"
+        path: /spec/data/2/remoteRef/key
+        value: apps/artifactbuddy-julia/app
   - target:
       group: external-secrets.io
       kind: ExternalSecret
@@ -43,7 +43,7 @@ patches:
         value: artifactbuddy-julia
       - op: replace
         path: /spec/data/0/remoteRef/key
-        value: ARTIFACTBUDDY_JULIA_OIDC_CLIENT_SECRET
+        value: apps/artifactbuddy-julia/app
   - target:
       group: argoproj.io
       kind: Application

@@ -75,20 +75,21 @@ EXPECTED = {
 }
 
 
-SECRET_STORE = {"kind": "ClusterSecretStore", "name": "doppler-cluster"}
+SECRET_STORE = {"kind": "ClusterSecretStore", "name": "openbao"}
 # Every ExternalSecret of the drill: target name, template keys (None = no
-# template) and the exact secretKey -> Doppler key mapping.
+# template) and the exact secretKey -> (OpenBao entry, field) mapping.
 EXTERNAL_SECRETS = {
     "home-external-restic-config": (
         "restic-config-home",
         None,
-        {"RESTIC_REPOSITORY": "HOGWARTS_HOME_REST_REPO_LOCAL", "RESTIC_PASSWORD": "RESTIC_PASSWORD"},
+        {"RESTIC_REPOSITORY": ("shared/backup/local", "HOGWARTS_HOME_REST_REPO_LOCAL"),
+         "RESTIC_PASSWORD": ("shared/backup/restic", "password")},
     ),
     "hogwarts-restore-cloudinit-template": (
         "hogwarts-restore-cloudinit-template",
         {"engineVersion", "data"},
-        {"sshUser": "HOGWARTS_SSH_USER", "primaryUser": "HOGWARTS_PRIMARY_USER",
-         "sshPublicKey": "HOGWARTS_SSH_PUBLIC_KEY"},
+        {"sshUser": ("apps/hogwarts/app", "ssh_user"), "primaryUser": ("apps/hogwarts/app", "primary_user"),
+         "sshPublicKey": ("apps/hogwarts/app", "ssh_public_key")},
     ),
 }
 DNS_PEER = {
@@ -212,9 +213,9 @@ def check_external_secret(es, errors):
     if not isinstance(spec, dict) or set(spec) != {"secretStoreRef", "target", "data"}:
         keys = sorted(spec) if isinstance(spec, dict) else spec
         errors.append(f"ExternalSecret/{name} spec must be exactly secretStoreRef, target, data "
-                      f"(no dataFrom: never a whole Doppler config), got {keys}")
+                      f"(no dataFrom: never a whole entry), got {keys}")
     if spec.get("secretStoreRef") != SECRET_STORE:
-        errors.append(f"ExternalSecret/{name} must read the ClusterSecretStore doppler-cluster")
+        errors.append(f"ExternalSecret/{name} must read the ClusterSecretStore openbao")
     target = spec.get("target") or {}
     want_target = {"name"} | ({"template"} if template_keys else set())
     if not isinstance(target, dict) or set(target) != want_target or target.get("name") != target_name:
@@ -227,10 +228,10 @@ def check_external_secret(es, errors):
     if isinstance(data, list):
         for item in data:
             if (not isinstance(item, dict) or set(item) != {"secretKey", "remoteRef"}
-                    or not isinstance(item.get("remoteRef"), dict) or set(item["remoteRef"]) != {"key"}):
-                errors.append(f"ExternalSecret/{name} data entries must be secretKey + remoteRef.key only")
+                    or not isinstance(item.get("remoteRef"), dict) or set(item["remoteRef"]) != {"key", "property"}):
+                errors.append(f"ExternalSecret/{name} data entries must be secretKey + remoteRef.key and .property only")
                 continue
-            got[item["secretKey"]] = item["remoteRef"]["key"]
+            got[item["secretKey"]] = (item["remoteRef"]["key"], item["remoteRef"]["property"])
     if got != mapping or not isinstance(data, list) or len(data) != len(mapping):
         errors.append(f"ExternalSecret/{name} reads {sorted(got.values())}, expected {sorted(mapping.values())}")
 
@@ -497,7 +498,7 @@ def self_test(renders):
         "partition none": ("boot", lambda o: find(o, "ExternalSecret")["spec"]["target"]["template"]["data"].update(
             userData="#cloud-config\nhostname: hogwarts-restore\nfs_setup:\n  - partition: none\n")),
         "telegram key": ("boot", lambda o: find(o, "ExternalSecret")["spec"]["data"].append(
-            {"secretKey": "t", "remoteRef": {"key": "HOGWARTS_HERMIONE_TELEGRAM_BOT_TOKEN"}})),
+            {"secretKey": "t", "remoteRef": {"key": "agents/hogwarts/hermione", "property": "telegram"}})),
         "extra object": ("boot", lambda o: o.append(
             {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "x", "namespace": NS}})),
         "secret": ("restore", lambda o: o.append(
@@ -526,9 +527,9 @@ def self_test(renders):
             "kubevirt.io")),
         "ingress extra peer": ("boot", lambda o: find(o, "NetworkPolicy", "hogwarts-restore-ingress")["spec"][
             "ingress"][0]["from"].append({"podSelector": {}})),
-        # ExternalSecrets: never a whole Doppler config, pinned store and target.
+        # ExternalSecrets: never a whole entry, pinned store and target.
         "restic dataFrom extract": ("restore", lambda o: find(o, "ExternalSecret")["spec"].update(
-            dataFrom=[{"extract": {"key": "homelab"}}])),
+            dataFrom=[{"extract": {"key": "shared/backup/local"}}])),
         "restic template": ("restore", lambda o: find(o, "ExternalSecret")["spec"]["target"].update(
             template={"data": {"x": "{{ .RESTIC_PASSWORD }}"}})),
         "restic other store": ("restore", lambda o: find(o, "ExternalSecret")["spec"]["secretStoreRef"].update(
@@ -536,13 +537,13 @@ def self_test(renders):
         "restic other target": ("restore", lambda o: find(o, "ExternalSecret")["spec"]["target"].update(
             name="restic-config-other")),
         "restic extra key": ("restore", lambda o: find(o, "ExternalSecret")["spec"]["data"].append(
-            {"secretKey": "X", "remoteRef": {"key": "LITELLM_MASTER_KEY"}})),
+            {"secretKey": "X", "remoteRef": {"key": "apps/litellm/app", "property": "master_key"}})),
         "restic remoteRef property": ("restore", lambda o: find(o, "ExternalSecret")["spec"]["data"][0][
             "remoteRef"].update(property="x")),
         "cloud-init dataFrom": ("boot", lambda o: find(o, "ExternalSecret")["spec"].update(
             dataFrom=[{"find": {"name": {"regexp": ".*"}}}])),
         "cloud-init extra key": ("boot", lambda o: find(o, "ExternalSecret")["spec"]["data"].append(
-            {"secretKey": "k", "remoteRef": {"key": "HOGWARTS_HOME_REST_REPO_LOCAL"}})),
+            {"secretKey": "k", "remoteRef": {"key": "shared/backup/local", "property": "HOGWARTS_HOME_REST_REPO_LOCAL"}})),
         # VM network and helper Jobs pinned.
         "VM bridge interface": ("boot", lambda o: find(o, "VirtualMachine")["spec"]["template"]["spec"]["domain"][
             "devices"].update(interfaces=[{"name": "default", "bridge": {}}])),

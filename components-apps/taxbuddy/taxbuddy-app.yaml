@@ -253,7 +253,7 @@ spec:
                         key: TAXBUDDY_LLMCLIENT_LITELLM_KEY
                   # taxbuddy#160 re-OCR loop (ADR-0026): opt-in, enabled only
                   # when both are set. In-cluster ingestbuddy pipeline-api;
-                  # the secret is the shared REOCR_SHARED_SECRET Doppler key.
+                  # the secret is the shared REOCR_SHARED_SECRET OpenBao entry.
                   INGESTBUDDY_BASE_URL: http://ingestbuddy-app-api.ingestbuddy.svc.cluster.local:8000
                   INGESTBUDDY_REOCR_SECRET:
                     valueFrom:
@@ -796,7 +796,7 @@ spec:
                   ACTUAL_SERVER_URL: http://actual-budget-app.actual-budget.svc:5006
                   ACTUAL_PASSWORD_FILE: /secrets/actual-sync/password
                   # Budget sync ID — from the ESO-managed secret; sourced
-                  # from Doppler key ACTUAL_BUDGET_SYNC_ID (see
+                  # from OpenBao entry apps/taxbuddy/app#actual_budget_sync_id (see
                   # external-taxbuddy-actual-sync.yaml).
                   ACTUAL_SYNC_ID:
                     valueFrom:

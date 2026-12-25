@@ -65,7 +65,7 @@ If a CNPG cluster exists, the database migration is separate from PVC migration 
 KUBECONFIG=<altus-kubeconfig> oc get externalsecret -n <NAMESPACE> -o custom-columns='NAME:.metadata.name,STORE:.spec.secretStoreRef.name,KEYS:.spec.data[*].remoteRef.key'
 ```
 
-Verify all referenced Doppler keys exist in `homelab/home` (since Sakaar's `doppler-cluster` points there). If any key has a `SAKAAR_` prefix variant needed, note it.
+Verify every referenced entry exists: `sec names apps/<app>` and `sec names shared` on knowhere.
 
 - [ ] **1.5 Read the app's Application manifest**
 
@@ -75,7 +75,7 @@ Read `components-apps/<APP_NAME>/` in the home-ops repo:
   - StorageClass references (needs `synology-*`/`nfs-*` → `lvms-vg1`)
   - AccessMode (NFS uses `ReadWriteMany`, LVM needs `ReadWriteOnce`)
   - Any NFS server IPs or Synology-specific paths
-  - ExternalSecret secretStoreRef (`doppler-cluster` works unchanged; once the app runs only on Sakaar, move it to `openbao`, see `docs/adding-apps.md`)
+  - ExternalSecret secretStoreRef (`openbao` works unchanged once the namespace may log in)
 
 ### Phase 2: Trigger Fresh Backup on Altus
 
@@ -158,7 +158,7 @@ The app's `backup/` directory references the Altus local restic-rest-server. For
 
 - [ ] **3.4 Handle ExternalSecret store references**
 
-Entries on `doppler-cluster` work unchanged. Once the app runs only on sakaar, move them to OpenBao: `docs/adding-apps.md`, section "Secrets".
+Entries work unchanged once the namespace is added for sakaar in infra-ops `stacks/openbao/clusters.tf`: `docs/adding-apps.md`, section "Secrets".
 
 - [ ] **3.5 Validate with kustomize**
 
@@ -230,16 +230,18 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: restic-restore-b2
   data:
     - secretKey: RESTIC_REPOSITORY
       remoteRef:
-        key: <APP>_B2_RESTIC_REPO
+        key: shared/b2/repos
+        property: <APP>_<VOLUME>_REPO
     - secretKey: RESTIC_PASSWORD
       remoteRef:
-        key: RESTIC_PASSWORD
+        key: shared/backup/restic
+        property: password
 EOF
 ```
 

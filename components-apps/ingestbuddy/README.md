@@ -56,9 +56,9 @@ The directories are `1000:1000`, mode `0777` (the api runs as uid 1000).
   also receives the re-OCR callbacks. A failed delivery is recorded per
   bundle as a failed sink dispatch, not a worker crash.
 - **`TAXBUDDY_WEBHOOK_SECRET`** (`external-ingestbuddy-credentials.yaml`,
-  Doppler key `TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET`) signs the deliveries
+  OpenBao entry `shared/ingestbuddy-taxbuddy/hooks#webhook_secret`) signs the deliveries
   (Standard Webhooks HMAC, ingestbuddy ADR-0009). taxbuddy's
-  `INGESTBUDDY_INTAKE_SECRET` reads the same Doppler key.
+  `INGESTBUDDY_INTAKE_SECRET` reads the same OpenBao entry.
 - **Release images and rollouts** use manually reviewed, grouped home-ops PRs:
   each one updates the `api` and `worker` tag+digest pins in
   `ingestbuddy-app.yaml` and the api image in `migration-job.yaml` together.
@@ -71,12 +71,12 @@ The directories are `1000:1000`, mode `0777` (the api runs as uid 1000).
   `ingestbuddy migrate` (`python -m ingest_core.migrate`), which does the
   same; the Job hasn't been switched to it.
 
-## Backup (Doppler `homelab`/`home` via ESO)
+## Backup (OpenBao via ESO)
 
 `backup/database/` is `templates/psql-backup` + `templates/volsync/rest`
 only — **no Backblaze/B2** (infra-ops#61); the CNPG Postgres holds the
 documents (original bytes live in `ingest.bundles.original_file` bytea, no
-object storage). New Doppler key `INGESTBUDDY_DATABASE_REST_REPO_LOCAL`;
+object storage). New OpenBao entry `shared/backup/local#INGESTBUDDY_DATABASE_REST_REPO_LOCAL`;
 shared `RESTIC_PASSWORD` reused (same as every other app's REST backup).
 
 `backup/valkey/` backs up the Valkey queue PVC `ingestbuddy-app` (RQ jobs,
@@ -107,7 +107,7 @@ out.
 |-----|---------|
 | `INGESTBUDDY_POSTGRES_PASSWORD` | CNPG `ingestbuddy-db` password; templated into `ingestbuddy-db-connection`'s `uri` |
 | `INGESTBUDDY_GHCR_PULL_TOKEN` | GHCR pull secret for `ghcr.io/pixeljonas/ingestbuddy-api` and `ghcr.io/pixeljonas/ingestbuddy-worker` |
-| `INGESTBUDDY_PAPERLESS_WEBHOOK_SECRET` | Verifies incoming Paperless webhook calls: `ingestbuddy-credentials`/`PAPERLESS_WEBHOOK_SECRET`, consumed by the `api` controller as `PLUGINS_PAPERLESS_WEBHOOK_SECRET` (checked against the `x-paperless-webhook-secret` header, ingestbuddy#9); the same Doppler key is injected into the Paperless intake workflow by `components-apps/paperless`'s `paperless-workflows-apply` Job |
+| `INGESTBUDDY_PAPERLESS_WEBHOOK_SECRET` | Verifies incoming Paperless webhook calls: `ingestbuddy-credentials`/`PAPERLESS_WEBHOOK_SECRET`, consumed by the `api` controller as `PLUGINS_PAPERLESS_WEBHOOK_SECRET` (checked against the `x-paperless-webhook-secret` header, ingestbuddy#9); the same OpenBao entry is injected into the Paperless intake workflow by `components-apps/paperless`'s `paperless-workflows-apply` Job |
 | `INGESTBUDDY_DOCLING_SERVE_API_KEY` | docling-serve auth. **Same value as `TAXBUDDY_DOCLING_SERVE_API_KEY`** — docling-serve's own `DOCLING_SERVE_API_KEY` env is a single shared value the server checks against (upstream docling-serve has no multi-key support), so this must stay byte-for-byte identical to whatever `docling-serve-credentials`/`DOCLING_SERVE_API_KEY` actually holds. |
 | `INGESTBUDDY_LITELLM_KEY` | ingestbuddy's own LiteLLM virtual key |
 | `INGESTBUDDY_API_TOKEN` | Bearer token of pipeline_api's `api` scope (`ingestbuddy-credentials`/`API_TOKEN`, api only; ingestbuddy ADR-0008): `POST /v1/documents`, `GET /v1/search` and every plugin route. At least 32 characters and distinct from `REOCR_SHARED_SECRET`/`OCR_QUEUE_ADMIN_SECRET`, or the api refuses to boot. No in-cluster caller; unset, those routes answer 503. |

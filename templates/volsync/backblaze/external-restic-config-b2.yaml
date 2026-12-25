@@ -8,22 +8,26 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: restic-config-template-b2
   data:
     - secretKey: RESTIC_REPOSITORY
       remoteRef:
-        key: TEMPLATE_DATABASE_REPO
+        key: shared/b2/repos
+        property: TEMPLATE_DATABASE_REPO
 
     - secretKey: RESTIC_PASSWORD
       remoteRef:
-        key: RESTIC_PASSWORD
+        key: shared/backup/restic
+        property: password
 
     - secretKey: AWS_ACCESS_KEY_ID
       remoteRef:
-        key: BACKBLAZE_KEY_ID
+        key: shared/b2/key
+        property: id
 
     - secretKey: AWS_SECRET_ACCESS_KEY
       remoteRef:
-        key: BACKBLAZE_KEY_SECRET
+        key: shared/b2/key
+        property: secret

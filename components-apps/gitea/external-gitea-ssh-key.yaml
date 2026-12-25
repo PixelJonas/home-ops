@@ -8,10 +8,11 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: gitea-ssh-key
   data:
     - secretKey: public-key
       remoteRef:
-        key: GITEA_ADMIN_SSH_PUBLIC_KEY
+        key: apps/gitea/app
+        property: admin_ssh_public_key

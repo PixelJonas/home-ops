@@ -14,7 +14,7 @@
 - SCC: `anyuid` ClusterRoleBinding — the image has no `USER` directive and the
   pod is pinned to `runAsUser/fsGroup 1001` (the image's `actual` user).
 
-## Secrets (Doppler `homelab`/`home` via ESO)
+## Secrets (OpenBao via ESO)
 
 | Key | Purpose |
 |-----|---------|
@@ -39,7 +39,7 @@ cluster-wide keys.
    (App ID `5dc31083-c482-40fd-aea9-039d76d03765`) in the EB dashboard.
 5. In Actual: More → Bank Sync → Set up Enable Banking → paste the App ID and
    upload the RSA credential file. Both are in the `actual-budget-credentials`
-   K8s Secret (`EB_APP_ID` / `EB_PRIVATE_KEY`, sourced from Doppler
+   K8s Secret (`EB_APP_ID` / `EB_PRIVATE_KEY`, sourced from OpenBao
    `TAXBUDDY_EB_APP_ID` / `TAXBUDDY_EB_PRIVATE_KEY`); a local-only copy also
    lives in the taxbuddy repo `spikes/eb-secrets/` (gitignored). Consent is
    capped at 90 days by Actual.

@@ -46,7 +46,7 @@ spec:
           command: ["python3", "/config/apply.py"]
           env:
             # In-cluster Service DNS (`oc get svc -n paperless`) -- inline
-            # per docs/adding-apps.md's Doppler-vs-inline convention,
+            # per docs/adding-apps.md's secret-vs-inline convention,
             # matching how every other in-cluster URL in this repo is
             # wired (e.g. taxbuddy-app.yaml's INGESTBUDDY_BASE_URL).
             - name: PAPERLESS_URL

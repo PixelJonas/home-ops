@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: fuchsbau-backend-db-app-secret
     template:
@@ -22,4 +22,5 @@ spec:
   data:
     - secretKey: password
       remoteRef:
-        key: FUCHSBAU_BACKEND_POSTGRES_PASSWORD
+        key: apps/fuchsbau-backend/database
+        property: postgres_password

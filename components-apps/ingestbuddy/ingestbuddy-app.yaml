@@ -59,7 +59,7 @@ spec:
                   QUEUE_URL: redis://ingestbuddy-app-valkey:6379/0
                   # In-cluster Service DNS (confirmed via `oc get svc`) —
                   # inline per infra-ops#61: only *.apps.altus.janz.digital
-                  # (external) URLs and real secrets go through Doppler.
+                  # (external) URLs and real secrets go through OpenBao.
                   DOCLING_SERVE_URL: http://docling-serve-app.docling-serve.svc.cluster.local:5001
                   DOCLING_SERVE_API_KEY:
                     valueFrom:
@@ -86,7 +86,7 @@ spec:
                         name: ingestbuddy-credentials
                         key: PAPERLESS_PUBLIC_URL
                   # Verifies the x-paperless-webhook-secret header on
-                  # POST /v1/webhooks/paperless (ingestbuddy#9). Same Doppler
+                  # POST /v1/webhooks/paperless (ingestbuddy#9). Same OpenBao
                   # key (INGESTBUDDY_PAPERLESS_WEBHOOK_SECRET) the
                   # paperless-workflows-apply Job injects into the
                   # "pipeline:eingang intake" workflow's webhook header.
@@ -96,7 +96,7 @@ spec:
                         name: ingestbuddy-credentials
                         key: PAPERLESS_WEBHOOK_SECRET
                   # Bearer token of the `reocr` scope: taxbuddy's re-OCR
-                  # requests (ingestbuddy#36, #166); same Doppler key taxbuddy's
+                  # requests (ingestbuddy#36, #166); same OpenBao entry taxbuddy's
                   # agent_runtime reads as INGESTBUDDY_REOCR_SECRET.
                   REOCR_SHARED_SECRET:
                     valueFrom:
@@ -147,7 +147,7 @@ spec:
                   PROMPT_LOCALE: de
                   # Home Assistant event webhooks (wake/shutdown logic lives in
                   # HA). The URL embeds the webhook id, so it comes from
-                  # Doppler via url_env; only pipeline-api emits events.
+                  # OpenBao via url_env; only pipeline-api emits events.
                   HA_MIDGARD_OCR_WEBHOOK_URL:
                     valueFrom:
                       secretKeyRef:
@@ -250,7 +250,7 @@ spec:
                         key: LITELLM_API_KEY
                   # Sink dispatch (ingest_core.sinks / pipeline_worker.tasks,
                   # infra-ops#66, merged to ingestbuddy main ahead of this
-                  # ticket's own Doppler-key list): the worker hard-requires
+                  # ticket's own OpenBao entry list): the worker hard-requires
                   # every one of these to even build its resource singleton
                   # on the first job — process_document itself would raise
                   # RuntimeError without them, not just the dispatch step.
@@ -274,7 +274,7 @@ spec:
                   # taxbuddy's ingestion-api POST /intake/ingestbuddy
                   # (taxbuddy#109/#148), worker only. Deliveries are signed
                   # (Standard Webhooks HMAC, ingestbuddy ADR-0009) with
-                  # TAXBUDDY_WEBHOOK_SECRET (Doppler
+                  # TAXBUDDY_WEBHOOK_SECRET (OpenBao
                   # TAXBUDDY_INGESTBUDDY_WEBHOOK_SECRET, the same key
                   # taxbuddy's INGESTBUDDY_INTAKE_SECRET reads). The re-OCR
                   # callback (ingestbuddy#36) goes to the same URL.

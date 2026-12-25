@@ -48,9 +48,9 @@ document (consume folder, API upload, mail fetch, web UI).
   hand. A group a workflow references but `mcp-groups.json` doesn't declare is
   a hard error, never an implicit create.
 - The user `mcp-readonly` is **not** in git: creating it needs a password and
-  its API token lives in Doppler (`homelab/home` `PAPERLESS_MCP_API_TOKEN`).
+  its API token lives in OpenBao `apps/paperless-mcp/app#api_token`).
   Recreate it by hand as a non-staff, non-superuser member of `mcp-readers`
-  with no direct permissions, mint a token, and update that Doppler key.
+  with no direct permissions, mint a token, and update that OpenBao entry.
   The same holds for `taxbuddy-lookup`, whose token is
   `TAXBUDDY_LOOKUP_PAPERLESS_TOKEN`.
 - Existing documents, tags and correspondents were bulk-granted once on

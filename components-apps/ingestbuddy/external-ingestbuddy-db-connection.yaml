@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: ingestbuddy-db-connection
     template:
@@ -18,4 +18,5 @@ spec:
   data:
     - secretKey: password
       remoteRef:
-        key: INGESTBUDDY_POSTGRES_PASSWORD
+        key: apps/ingestbuddy/database
+        property: postgres_password

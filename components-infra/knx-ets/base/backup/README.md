@@ -3,7 +3,7 @@
 Active since 2026-10-11 (home-ops #878): `./backup` is wired into
 `../kustomization.yaml` and covers both PVCs (`volume` = root disk,
 `persistent-state` = vTPM/EFI state) with daily 05:00 restic syncs to the
-in-cluster restic-rest-server. Doppler keys
+in-cluster restic-rest-server. OpenBao entries
 `KNX_ETS_VOLUME_REST_REPO_LOCAL` and `KNX_ETS_PERSISTENT_STATE_REST_REPO_LOCAL`
 live in homelab/home. Local-only, no B2 by decision 2026-10-11.
 

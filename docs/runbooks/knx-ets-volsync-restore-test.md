@@ -26,7 +26,8 @@ Create namespace `knx-ets-restore-test`. The ReplicationDestination reads its
 restic credentials from a Secret named like the source's (`restic-config-volume`,
 `restic-config-persistent-state`) **in the destination namespace**. Do NOT
 `oc get secret -o yaml` the existing ones (that prints the restic password) —
-re-materialize them via ad-hoc ExternalSecrets against the same Doppler keys:
+re-materialize them via ad-hoc ExternalSecrets against the same OpenBao
+entries (this namespace may log in: infra-ops `stacks/openbao/clusters.tf`):
 
 ```yaml
 # one per volume: restic-config-volume, restic-config-persistent-state
@@ -36,13 +37,13 @@ metadata:
   name: <name>                     # external-restic-config-volume / -persistent-state
   namespace: knx-ets-restore-test
 spec:
-  secretStoreRef: {kind: ClusterSecretStore, name: doppler-cluster}
+  secretStoreRef: {kind: ClusterSecretStore, name: openbao}
   target: {name: <restic-config-volume|restic-config-persistent-state>}
   data:
     - secretKey: RESTIC_REPOSITORY
-      remoteRef: {key: <KNX_ETS_VOLUME_REST_REPO_LOCAL|KNX_ETS_PERSISTENT_STATE_REST_REPO_LOCAL>}
+      remoteRef: {key: shared/backup/local, property: <KNX_ETS_VOLUME_REST_REPO_LOCAL|KNX_ETS_PERSISTENT_STATE_REST_REPO_LOCAL>}
     - secretKey: RESTIC_PASSWORD
-      remoteRef: {key: RESTIC_PASSWORD}
+      remoteRef: {key: shared/backup/restic, property: password}
 ```
 
 Verify `SecretSynced` on both before continuing.

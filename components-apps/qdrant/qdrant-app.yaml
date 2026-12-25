@@ -36,9 +36,9 @@ spec:
                   TZ: Europe/Berlin
                   # Enables Qdrant's built-in API-key auth (checked against
                   # the `api-key` request header / `?api-key=` query param).
-                  # Value comes from Doppler `QDRANT_API_KEY` via the
+                  # Value comes from OpenBao `shared/qdrant-write/api#key` via the
                   # ExternalSecret below — generate it once, store it in
-                  # Doppler first, then this env var picks it up on the
+                  # OpenBao first, then this env var picks it up on the
                   # next ExternalSecret refresh / pod restart.
                   QDRANT__SERVICE__API_KEY:
                     valueFrom:

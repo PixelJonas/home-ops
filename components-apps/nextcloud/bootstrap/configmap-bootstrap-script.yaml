@@ -202,7 +202,7 @@ data:
     # exporter's NC-Token request header against a value that must be
     # separately registered server-side via `occ config:app:set serverinfo
     # token`. The exporter's NEXTCLOUD_AUTH_TOKEN env var (wired from this
-    # same Secret's nextcloud-token key, sourced from Doppler homelab/home
+    # same Secret's nextcloud-token key, sourced from OpenBao
     # NEXTCLOUD_EXPORTER_TOKEN -- see nextcloud-app.yaml's metrics.* values
     # and external-nextcloud-admin.yaml) has nothing to match without this
     # call: every scrape attempt 401s, which escalates into Nextcloud's own

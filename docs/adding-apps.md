@@ -322,22 +322,21 @@ Examples in this repo: [n8n.yaml](../components-apps/n8n/n8n.yaml).
 
 ---
 
-## Secrets: which ClusterSecretStore to use
+## Secrets
 
-**A new secret for an app that runs only on sakaar goes to OpenBao:**
+App secrets live in OpenBao; both clusters read them through the store `openbao`.
 
 1. Create it: `sec set apps/<app>/<name> <field>` on knowhere (value on stdin,
-   or `--generate 40`). Change one later with `--replace`.
-2. A namespace that has none yet: add it in infra-ops
-   `stacks/openbao/clusters.tf` and apply that stack. The app then reads
-   `kv/apps/<app>/*` and nothing else.
-3. Use the store `openbao` with `key: apps/<app>/<name>` and `property: <field>`.
+   or `--generate 40`). Change one later with `--replace`. A value several
+   apps need is kept once, under `shared/<purpose>/<name>`.
+2. A new namespace, or a new reader of a shared value: add it in infra-ops
+   `stacks/openbao/clusters.tf` and apply that stack. A namespace reads
+   `kv/apps/<app>/*` and the shared purposes it is listed for, nothing else.
+3. Use `key: apps/<app>/<name>` (or `shared/<purpose>/<name>`) and
+   `property: <field>`.
 
-The rest is still in Doppler until altus has moved. A value both clusters use
-stays there, so that it lives in one place only.
-
-The Doppler store is `doppler-cluster` (project `homelab/home`), on both
-clusters. An app on altus, or on both clusters, uses it.
+`doppler-cluster` (Doppler `homelab/home`) is left for `operator-oauth` alone:
+that login opens the path to OpenBao. Don't add to it.
 
 ---
 
@@ -420,7 +419,7 @@ patches:
   path: /spec/target/name
   value: restic-config-<volume>
 - op: replace
-  path: /spec/data/0/remoteRef/key
+  path: /spec/data/0/remoteRef/property
   value: <APP>_<VOLUME>_REST_REPO_LOCAL
 ```
 
@@ -440,7 +439,7 @@ patches:
   path: /spec/target/name
   value: restic-config-<volume>-b2
 - op: replace
-  path: /spec/data/0/remoteRef/key
+  path: /spec/data/0/remoteRef/property
   value: <APP>_<VOLUME>_REPO
 ```
 
@@ -459,10 +458,12 @@ need to restore. This exact bug went undetected on `hermes-user1`/
 `oc get pvc -n <app-name>` before writing `local.yaml`, don't infer it from
 convention.
 
-### Doppler secrets required per backed-up volume
-| Doppler key | Purpose |
-|-------------|---------|
-| `<APP>_<VOLUME>_REST_REPO_LOCAL` | Restic REST server repository URL, format `rest:http://restic-rest-server-app.restic-rest:8000/<app-name>-<volume>/` |
-| `<APP>_<VOLUME>_REPO` | Backblaze B2 restic repository URL |
+### Secrets required per backed-up volume
+| Entry | Field | Purpose |
+|-------|-------|---------|
+| `shared/backup/local` | `<APP>_<VOLUME>_REST_REPO_LOCAL` | Restic REST server repository URL, format `rest:http://restic-rest-server-app.restic-rest:8000/<app-name>-<volume>/`. The restic verifier checks every field of this entry |
+| `shared/b2/repos` | `<APP>_<VOLUME>_REPO` | Backblaze B2 restic repository URL |
 
-`RESTIC_PASSWORD`, `BACKBLAZE_KEY_ID`, and `BACKBLAZE_KEY_SECRET` are shared cluster-wide secrets already in Doppler.
+Add a field with `sec set shared/backup/local <FIELD> --replace`, and the
+namespace to `backup` (and `b2`) in infra-ops `stacks/openbao/clusters.tf`. The
+templates bring the restic password and the B2 key themselves.

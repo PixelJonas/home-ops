@@ -6,17 +6,20 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   data:
     - secretKey: synoip
       remoteRef:
-        key: SYNOLOGY_IP
+        key: apps/synology-csi/app
+        property: ip
     - secretKey: synouser
       remoteRef:
-        key: SYNOLOGY_CSI_USERNAME
+        key: apps/synology-csi/app
+        property: username
     - secretKey: synopass
       remoteRef:
-        key: SYNOLOGY_PASSWORD
+        key: apps/synology-csi/app
+        property: password
   target:
     name: client-info-secret
     template:
