@@ -1,8 +1,8 @@
 # Trip detector (controller `detector` in vehicle-pipeline-app.yaml): Home
 # Assistant access plus the phone/vehicle signal config. Re-uses the
-# EXISTING Doppler keys of mygarage's trip-enricher
+# EXISTING values of mygarage's trip-enricher
 # (components-apps/mygarage/external-trip-enricher-config.yaml) so both run
-# side by side from one source of truth; nothing new in Doppler.
+# side by side.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -13,19 +13,23 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: vehicle-pipeline-trip-config
   data:
     - secretKey: HA_URL
       remoteRef:
-        key: VEHICLE_PIPELINE_HA_URL
+        key: apps/vehicle-pipeline/app
+        property: ha_url
     - secretKey: HA_TOKEN
       remoteRef:
-        key: VEHICLE_PIPELINE_HA_TOKEN
+        key: apps/vehicle-pipeline/app
+        property: ha_token
     - secretKey: TRIP_VEHICLES
       remoteRef:
-        key: VEHICLE_PIPELINE_TRIP_VEHICLES
+        key: apps/vehicle-pipeline/app
+        property: trip_vehicles
     - secretKey: TRIP_PHONES
       remoteRef:
-        key: VEHICLE_PIPELINE_TRIP_PHONES
+        key: apps/vehicle-pipeline/app
+        property: trip_phones

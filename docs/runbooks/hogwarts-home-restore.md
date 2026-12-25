@@ -77,19 +77,20 @@ separate drill that has not been run yet.
      name: home-external-restic-config
      namespace: hogwarts-restore
    spec:
-     secretStoreRef: {kind: ClusterSecretStore, name: doppler-cluster}
+     secretStoreRef: {kind: ClusterSecretStore, name: openbao}
      target: {name: restic-config-home}
      data:
        - secretKey: RESTIC_REPOSITORY
-         remoteRef: {key: HOGWARTS_HOME_REST_REPO_LOCAL}
+         remoteRef: {key: shared/backup/local, property: HOGWARTS_HOME_REST_REPO_LOCAL}
        - secretKey: RESTIC_PASSWORD
-         remoteRef: {key: RESTIC_PASSWORD}
+         remoteRef: {key: shared/backup/restic, property: password}
    ```
 
    `hogwarts-restore` is listed permanently among the mover namespaces of
    `components-infra/restic-rest-server/networkpolicy.yaml` (the namespace
    exists only during a drill); a drill under another namespace name would
-   hang on connect until it is added there.
+   hang on connect until it is added there. The same goes for its OpenBao login
+   (infra-ops `stacks/openbao/clusters.tf`).
 
 3. **Destination PVC** `home-test`: 60Gi, `lvms-vg1`, `ReadWriteOnce`,
    `volumeMode: Filesystem`, no `dataSource`.

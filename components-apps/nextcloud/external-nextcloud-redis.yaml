@@ -8,10 +8,11 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: nextcloud-redis
   data:
     - secretKey: redis-password
       remoteRef:
-        key: NEXTCLOUD_REDIS_PASSWORD
+        key: apps/nextcloud/database
+        property: redis_password

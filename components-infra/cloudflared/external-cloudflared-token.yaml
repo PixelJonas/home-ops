@@ -6,10 +6,11 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: cloudflared-token
   data:
     - secretKey: token
       remoteRef:
-        key: CF_TUNNEL_K8S_TOKEN
+        key: apps/cloudflared/app
+        property: k8s_token

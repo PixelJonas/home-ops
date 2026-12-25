@@ -4,7 +4,7 @@ Scribe, a writing companion for fan fiction. Source, SPEC and settings:
 `git.janz.digital/jonas/scribebuddy`.
 
 - Altus only: one family, one SQLite file.
-- Secrets from Doppler `homelab/home`: `SCRIBEBUDDY_USERS` (JSON, name to
+- Secrets from OpenBao: `apps/scribebuddy/app#users` (JSON, name to
   password), `SCRIBEBUDDY_SESSION_SECRET`, `SCRIBEBUDDY_AGENT_TOKEN`,
   `SCRIBEBUDDY_LITELLM_BASE_URL`, `SCRIBEBUDDY_LITELLM_API_KEY` (from
   `infra-ops/stacks/litellm`), `SCRIBEBUDDY_ELEVENLABS_API_KEY`,

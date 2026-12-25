@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: recordbuddy-worker-de-ghcr-pull-secret
     template:
@@ -20,4 +20,5 @@ spec:
   data:
     - secretKey: token
       remoteRef:
-        key: TAXBUDDY_GHCR_PULL_TOKEN
+        key: shared/ghcr/pull
+        property: token

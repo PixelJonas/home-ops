@@ -33,7 +33,7 @@ Hard-wired, checked by `scripts/check_hogwarts_drill.py` (CI job
 - the VM has exactly one masquerade interface on the pod network; no object
   uses host namespaces or a privileged container;
 - each ExternalSecret is exactly `secretStoreRef` + `target` + `data` (no
-  `dataFrom`, so never a whole Doppler config), with the store, target and
+  `dataFrom`, so never a whole OpenBao config), with the store, target and
   keys pinned;
 - the helper Jobs run one container with the pinned script, digest-pinned
   image, `runAsUser: 0` and no env;

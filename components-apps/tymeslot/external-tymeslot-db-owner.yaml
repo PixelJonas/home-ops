@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: tymeslot-db-tymeslot-secret
     template:
@@ -21,4 +21,5 @@ spec:
   data:
     - secretKey: password
       remoteRef:
-        key: TYMESLOT_POSTGRES_USER_PASSWORD
+        key: apps/tymeslot/database
+        property: postgres_user_password

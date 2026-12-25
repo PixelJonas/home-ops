@@ -11,4 +11,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/data/0/remoteRef/key
-        value: ALTUS_OCP_ADMIN_HTPASSWD
+        value: apps/altus-openshift-config/app
+      - op: replace
+        path: /spec/data/0/remoteRef/property
+        value: ocp_admin_htpasswd

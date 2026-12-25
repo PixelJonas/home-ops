@@ -8,25 +8,31 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: nextcloud-admin
   data:
     - secretKey: nextcloud-username
       remoteRef:
-        key: NEXTCLOUD_ADMIN_USER
+        key: apps/nextcloud/app
+        property: admin_user
     - secretKey: nextcloud-password
       remoteRef:
-        key: NEXTCLOUD_ADMIN_PASSWORD
+        key: apps/nextcloud/app
+        property: admin_password
     - secretKey: nextcloud-token
       remoteRef:
-        key: NEXTCLOUD_EXPORTER_TOKEN
+        key: apps/nextcloud/app
+        property: exporter_token
     - secretKey: smtp-host
       remoteRef:
-        key: MAIL_HOST
+        key: shared/mail/smtp
+        property: host
     - secretKey: smtp-username
       remoteRef:
-        key: MAIL_USERNAME
+        key: shared/mail/smtp
+        property: username
     - secretKey: smtp-password
       remoteRef:
-        key: MAIL_PASSWORD
+        key: shared/mail/smtp
+        property: password

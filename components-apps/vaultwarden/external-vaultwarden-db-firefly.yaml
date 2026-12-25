@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: vaultwarden-db-vaultwarden-secret
     template:
@@ -21,4 +21,5 @@ spec:
   data:
     - secretKey: password
       remoteRef:
-        key: VAULTWARDEN_POSTGRES_USER_PASSWORD
+        key: apps/vaultwarden/database
+        property: postgres_user_password

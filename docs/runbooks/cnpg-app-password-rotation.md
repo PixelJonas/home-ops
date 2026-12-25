@@ -1,14 +1,14 @@
 # CNPG App-User Password Rotation Runbook
 
 Rotating the Postgres app-user password of a CloudNativePG cluster whose
-credential chain is **Doppler → External Secrets Operator → CNPG bootstrap
+credential chain is **OpenBao → External Secrets Operator → CNPG bootstrap
 secret → app workloads**. Written from the live `taxbuddy-db` rotation on
 2026-10-11 (Altus, CNPG v1.30.1); adapt names per app.
 
 ## Credential chain (know it before you start)
 
-One Doppler key (e.g. `TAXBUDDY_POSTGRES_PASSWORD`, project `homelab`,
-config `home`) fans out to two ESO-managed secrets in the app namespace:
+One OpenBao field (e.g. `apps/taxbuddy/database`, field
+`postgres_password`) fans out to two ESO-managed secrets in the app namespace:
 
 - `<app>-db-app-secret` (keys `username` + `password`) — referenced by the
   CNPG cluster's `bootstrap.initdb.secret.name`. CNPG tracks it via
@@ -18,7 +18,7 @@ config `home`) fans out to two ESO-managed secrets in the app namespace:
   the ExternalSecret template (`external-<app>-db-connection.yaml`).
   Consumed as env by every DB-touching workload.
 
-So: **rotate the single Doppler key; never edit k8s secrets by hand.**
+So: **rotate the single OpenBao field; never edit k8s secrets by hand.**
 
 Consumers come in two pickup classes:
 
@@ -45,14 +45,10 @@ All secret handling is hash/compare-only — never print a value.
    openssl rand -hex 24 > /tmp/rot-pw && chmod 600 /tmp/rot-pw
    ```
 
-2. **Update Doppler** (output suppressed; verify by hash, not by printing):
+2. **Update OpenBao** (`sec` prints no value; step 4 compares the result):
 
    ```bash
-   doppler secrets set TAXBUDDY_POSTGRES_PASSWORD="$(tr -d '\n' < /tmp/rot-pw)" \
-     -p homelab -c home > /dev/null 2>&1; echo "rc=$?"
-   doppler secrets get TAXBUDDY_POSTGRES_PASSWORD --plain -p homelab -c home \
-     | tr -d '\n' | sha256sum
-   tr -d '\n' < /tmp/rot-pw | sha256sum   # must match
+   tr -d '\n' < /tmp/rot-pw | sec set apps/taxbuddy/database postgres_password --replace
    ```
 
 3. **Force-sync both ExternalSecrets** (default refreshInterval is 1h):

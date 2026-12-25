@@ -1,6 +1,6 @@
-# The OIDC client (Authelia) and the Owner's sub. Doppler keys per instance:
-# Jonas ARTIFACTBUDDY_*, Julia ARTIFACTBUDDY_JULIA_* (instances/julia patches
-# the remote keys; the Secrets' own keys are the same in both).
+# The OIDC client (Authelia) and the Owner's sub. One OpenBao entry per
+# instance: apps/artifactbuddy/app and apps/artifactbuddy-julia/app
+# (instances/julia patches the key; the Secrets' own keys are the same in both).
 #
 # artifactbuddy-env goes into the container whole (envFrom), so its keys are
 # the env names. The client secret is a separate Secret mounted as a file
@@ -15,32 +15,25 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: artifactbuddy-env
   data:
     - secretKey: ARTIFACTBUDDY_OIDC_ISSUER
       remoteRef:
-        key: ARTIFACTBUDDY_OIDC_ISSUER
+        key: apps/artifactbuddy/app
+        property: oidc_issuer
     - secretKey: ARTIFACTBUDDY_OIDC_CLIENT_ID
       remoteRef:
-        key: ARTIFACTBUDDY_OIDC_CLIENT_ID
-  # The Owner's sub exists only after the Owner's first sign-in. A find with
-  # no match leaves ARTIFACTBUDDY_OWNER_SUB out of the Secret instead of
-  # failing it (a missing data[] key would), and the app starts without an
-  # Owner. To set it: add the Doppler key, then force a refresh
-  # (`oc annotate externalsecret artifactbuddy-env -n <ns>
-  # force-sync=$(date +%s) --overwrite`, else up to 1 h) and
-  # `oc rollout restart deployment/artifactbuddy -n <ns>`: env is read only
-  # at start.
-  dataFrom:
-    - find:
-        name:
-          regexp: "^ARTIFACTBUDDY_OWNER_SUB$"
-      rewrite:
-        - regexp:
-            source: "^.*$"
-            target: ARTIFACTBUDDY_OWNER_SUB
+        key: apps/artifactbuddy/app
+        property: oidc_client_id
+    # The Owner's sub exists only after the Owner's first sign-in: a new
+    # instance starts without this item (a missing field fails the whole
+    # Secret). Env is read only at start, so restart the deployment after.
+    - secretKey: ARTIFACTBUDDY_OWNER_SUB
+      remoteRef:
+        key: apps/artifactbuddy/app
+        property: owner_sub
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -52,10 +45,11 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: artifactbuddy-oidc-client-secret
   data:
     - secretKey: oidc-client-secret
       remoteRef:
-        key: ARTIFACTBUDDY_OIDC_CLIENT_SECRET
+        key: apps/artifactbuddy/app
+        property: oidc_client_secret

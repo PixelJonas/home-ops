@@ -17,7 +17,7 @@ Full context: `docs/journal/altus-to-sakaar-migration.md` in infra-ops (gitignor
 - **Storage class choice on Altus**: see the journal's storage-class recommendation notes (or ask — this was worked out in a 2026-07-26 follow-up session). Rule of thumb: RWO + latency-critical → `lvms-vg1`. RWO + NAS-backed, want zero cleanup → `synology-iscsi-storage`. RWX (shared, e.g. media stack apps needing concurrent access) → default to `synology-nfs-storage` (backed by `nfs-subdir-external-provisioner`, not synology-csi directly — this is a deliberate exception, see the journal for why). Only use `synology-smb-storage` if you have a specific reason to want synology-csi's CSI features on an RWX volume, since it has `reclaimPolicy: Retain` and needs manual two-step cleanup (`synoshare --del` on the NAS + `oc delete pv`) whenever a PVC using it is deleted.
 - **`*_REST_REPO_LOCAL` Doppler values are cluster-agnostic** (same in-cluster DNS service name pattern resolves correctly on both clusters) — no Doppler changes needed for local restic backup targets. `*_REPO`/`*_B2_RESTIC_REPO` (Backblaze B2) values are cluster-agnostic by definition (a bucket in the cloud, not tied to either cluster).
 - **NFS-backed apps** (immich, media stack) should point at the Synology's **LAN IP** (`10.10.10.40` via the direct link, or whatever the app's base manifest already specifies) rather than any Tailscale IP used for Sakaar's remote access — Altus is LAN-local to the NAS. Double-check the base manifest already has this right (it should, since it predates the Sakaar move) rather than assuming.
-- **`doppler-cluster` ClusterSecretStore exists on both clusters** — most app secrets need no changes. An entry that uses the store `openbao` needs its namespace added for altus in infra-ops `stacks/openbao/clusters.tf`.
+- **The store `openbao` exists on both clusters.** Add the app's namespace for the target cluster in infra-ops `stacks/openbao/clusters.tf` (own folder and shared values), otherwise its entries stay unsynced.
 - **Cloudflare Tunnel repointing**: only `paperless` and `vaultwarden` are publicly exposed (paperless.janz.digital, vault.janz.digital). These need their Cloudflare Tunnel ingress rule repointed from the Sakaar tunnel back to the `home-k8s` tunnel once the app is confirmed healthy on Altus. Every other returning app is LAN-only (`*.apps.altus.janz.digital`), no Cloudflare changes needed.
 - **GitHub Actions runners never move.** `tax-agent`'s app returns to Altus, but its CI runner stays on Sakaar permanently (infra-category, not app-category) — don't touch `arc-runners` namespace or the runner scale-sets for this.
 
@@ -142,16 +142,18 @@ Full context: `docs/journal/altus-to-sakaar-migration.md` in infra-ops (gitignor
   spec:
     secretStoreRef:
       kind: ClusterSecretStore
-      name: doppler-cluster
+      name: openbao
     target:
       name: restic-restore-b2
     data:
       - secretKey: RESTIC_REPOSITORY
         remoteRef:
-          key: <APP>_B2_RESTIC_REPO
+          key: shared/b2/repos
+          property: <APP>_<VOLUME>_REPO
       - secretKey: RESTIC_PASSWORD
         remoteRef:
-          key: RESTIC_PASSWORD
+          key: shared/backup/restic
+          property: password
   EOF
   ```
 

@@ -60,7 +60,7 @@ spec:
           ## SMTP via the household's existing Fastmail account, sending
           ## as cloud@famjanz.de. host/name/password come from the same
           ## nextcloud-admin existingSecret above (smtp-host/smtp-username/
-          ## smtp-password keys, ExternalSecret-synced from Doppler
+          ## smtp-password keys, ExternalSecret-synced from OpenBao
           ## MAIL_HOST/MAIL_USERNAME/MAIL_PASSWORD in homelab/home).
           mail:
             enabled: true
