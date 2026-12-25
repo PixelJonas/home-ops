@@ -1,5 +1,6 @@
-# The operator maps the Service's port 443 to a changing port on the proxy pod,
-# which allow-external-secrets-egress-https does not cover.
+# The operator denies External Secrets everything but the API server and DNS.
+# OpenBao is the only store, so this is its only other way out. The proxy pod's
+# port behind the Service changes, so it is not named here.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
