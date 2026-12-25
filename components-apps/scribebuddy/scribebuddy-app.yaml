@@ -87,6 +87,8 @@ spec:
             annotations:
               tailscale.com/expose: "true"
               tailscale.com/hostname: "scribe"
+              # Own tag, so the tailnet policy can open this one app to a family member.
+              tailscale.com/tags: "tag:scribe"
             ports:
               http:
                 port: 8080
