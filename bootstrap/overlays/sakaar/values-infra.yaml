@@ -15,14 +15,6 @@ default:
       targetRevision: HEAD
 
 applications:
-  external-secrets-doppler:
-    annotations:
-      argocd.argoproj.io/sync-wave: "2"
-    destination:
-      namespace: external-secrets-operator
-    source:
-      path: components-infra/external-secrets-store-doppler/overlays/sakaar
-
   external-secrets-openbao:
     annotations:
       argocd.argoproj.io/sync-wave: "4"

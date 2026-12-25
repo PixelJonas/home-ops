@@ -45,14 +45,6 @@ applications:
     source:
       path: components-infra/openshift-virtualization/base
 
-  external-secrets-doppler:
-    annotations:
-      argocd.argoproj.io/sync-wave: "2"
-    destination:
-      namespace: external-secrets-operator
-    source:
-      path: components-infra/external-secrets-store-doppler/base
-
   external-secrets-openbao:
     annotations:
       argocd.argoproj.io/sync-wave: "4"

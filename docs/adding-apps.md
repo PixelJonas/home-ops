@@ -335,8 +335,9 @@ App secrets live in OpenBao; both clusters read them through the store `openbao`
 3. Use `key: apps/<app>/<name>` (or `shared/<purpose>/<name>`) and
    `property: <field>`.
 
-`doppler-cluster` (Doppler `homelab/home`) is left for `operator-oauth` alone:
-that login opens the path to OpenBao. Don't add to it.
+The only app secret that does not come this way is the Tailscale operator's
+login, because the operator carries the path to OpenBao. infra-ops writes it:
+`mise run altus:tailscale-login`, `mise run sakaar:tailscale-login`.
 
 ---
 

@@ -5,7 +5,3 @@ resources:
   # The operator's settings. infra-ops applies a bare copy once so that a new
   # cluster gets its first secrets; from then on this one holds.
   - externalsecrets.yaml
-  # Not part of the chicken-and-egg bootstrap problem the two resources
-  # above are commented out for (no Secret dependency) — see the file's
-  # own header comment for why this one is safe to manage via GitOps.
-  - networkpolicy-egress-https.yaml
