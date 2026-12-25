@@ -1,0 +1,23 @@
+# A worthless entry that proves the path before and while real ones use it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao-check
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: openbao-check
+  namespace: openbao-check
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: openbao-check
+  data:
+    - secretKey: value
+      remoteRef:
+        key: apps/openbao-check/dummy
+        property: value
