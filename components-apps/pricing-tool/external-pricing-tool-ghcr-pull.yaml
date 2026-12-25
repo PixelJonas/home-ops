@@ -8,7 +8,7 @@ metadata:
 spec:
   secretStoreRef:
     kind: ClusterSecretStore
-    name: doppler-cluster
+    name: openbao
   target:
     name: pricing-tool-ghcr-pull-secret
     template:
@@ -20,4 +20,5 @@ spec:
   data:
     - secretKey: token
       remoteRef:
-        key: PRICING_TOOL_GHCR_PULL_TOKEN
+        key: apps/pricing-tool/ghcr-pull
+        property: token

@@ -1,6 +1,6 @@
 # AGENTS.md (also loaded as CLAUDE.md)
 
-GitOps state for the home OpenShift clusters (altus = `local.home`, sakaar), reconciled by ArgoCD app-of-apps. Secrets come from Doppler through External Secrets Operator (`ClusterSecretStore` `doppler-secret-store` → `ExternalSecret` → `Secret`); never commit a secret value.
+GitOps state for the home OpenShift clusters (altus = `local.home`, sakaar), reconciled by ArgoCD app-of-apps. Secrets reach the clusters through External Secrets Operator (`ClusterSecretStore` → `ExternalSecret` → `Secret`): from OpenBao for sakaar's own apps (store `openbao`), from Doppler for altus and everything both clusters share (`doppler-cluster`). `docs/adding-apps.md` says which and how; never commit a secret value.
 
 **Gitea `jonas/home-ops` is the main repo** (`origin`): branch, PR and merge there. GitHub `PixelJonas/home-ops` (`github`) is a public copy that Gitea overwrites on every push, and what ArgoCD reads; never commit or open a PR there. Everything merged becomes public. Gitea down or mirror stuck: `docs/runbooks/gitea-down.md`.
 
