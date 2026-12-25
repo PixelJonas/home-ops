@@ -158,7 +158,7 @@ The app's `backup/` directory references the Altus local restic-rest-server. For
 
 - [ ] **3.4 Handle ExternalSecret store references**
 
-If any ExternalSecret in the base references a Doppler key that lives in `infra-ops/prd` (not `homelab/home`), patch the `secretStoreRef` to use `doppler-infra` in the Sakaar overlay. Most app secrets live in `homelab/home` and work unchanged.
+Entries on `doppler-cluster` work unchanged. Once the app runs only on sakaar, move them to OpenBao: `docs/adding-apps.md`, section "Secrets".
 
 - [ ] **3.5 Validate with kustomize**
 

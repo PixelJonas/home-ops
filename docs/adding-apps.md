@@ -336,15 +336,8 @@ Examples in this repo: [n8n.yaml](../components-apps/n8n/n8n.yaml).
 The rest is still in Doppler until altus has moved. A value both clusters use
 stays there, so that it lives in one place only.
 
-The two Doppler stores:
-
-| Store | Doppler project | Exists on |
-|-------|------------------|-----------|
-| `doppler-cluster` | `homelab/home` (app secrets — DB passwords, API keys, per-app config) | both clusters |
-| `doppler-infra` | `infra-ops/prd` (cluster-infrastructure secrets — certs, oauth htpasswd) | **Sakaar only** |
-
-An app on altus, or on both clusters, uses `doppler-cluster`. Nothing uses
-`doppler-infra` any more; what it served is in OpenBao.
+The Doppler store is `doppler-cluster` (project `homelab/home`), on both
+clusters. An app on altus, or on both clusters, uses it.
 
 ---
 
