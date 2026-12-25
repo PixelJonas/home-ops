@@ -1,7 +1,7 @@
 # The way to OpenBao on the NAS: the egress proxies' existing tailnet
 # connection to the NAS Caddy, which answers under this Service's name (infra-ops
 # stacks/synology/caddy). The operator writes externalName (ignoreDifferences
-# in bootstrap/overlays/sakaar/values-infra.yaml).
+# in bootstrap/overlays/*/values-infra.yaml).
 apiVersion: v1
 kind: Service
 metadata:
