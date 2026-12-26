@@ -7,3 +7,4 @@ resources:
   - secret.yaml
   - clusterrole.yaml
   - clusterrolebinding.yaml
+  - openbao-minter.yaml

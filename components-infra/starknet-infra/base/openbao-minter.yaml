@@ -1,0 +1,26 @@
+# OpenBao on the NAS may issue 12-hour tokens for the Starknet company, and nothing else here
+# (account: components-infra/claude-admin; infra-ops stacks/openbao/cluster-tokens.tf).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openbao-minter
+  namespace: starknet-agents
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["starknet-infra"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openbao-minter
+  namespace: starknet-agents
+subjects:
+  - kind: ServiceAccount
+    name: openbao-minter
+    namespace: claude-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openbao-minter
