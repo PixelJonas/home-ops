@@ -21,6 +21,11 @@ spec:
 
         controllers:
           recordbuddy-worker:
+            # Reloader restarts the pod when this Secret changes
+            # (docs/adding-apps.md, section Secrets). A running job reloads
+            # as queued from the PVC, so a restart loses no job.
+            annotations:
+              secret.reloader.stakater.com/reload: recordbuddy-worker-credentials
             containers:
               recordbuddy-worker:
                 image:

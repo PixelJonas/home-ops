@@ -24,6 +24,10 @@ spec:
         controllers:
           coppermind-mcp:
             strategy: Recreate
+            # Reloader restarts the pod when this Secret changes
+            # (docs/adding-apps.md, section Secrets).
+            annotations:
+              secret.reloader.stakater.com/reload: coppermind-mcp-credentials
             containers:
               mcp:
                 image:
