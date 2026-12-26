@@ -1,0 +1,26 @@
+# Publishes sakaar's API on the tailnet through the Tailscale operator, so
+# OpenBao on the NAS can ask it for short-lived claude-admin tokens. The NAS
+# must not accept the hypervisor's subnet route instead: it would then accept
+# its own router's routes too and lose DNS and Caddy (2026-12-26).
+# tag:sakaar-api is owned by tag:k8s-operator in infra-ops
+# stacks/tailscale/acl.tf. Selects the static kube-apiserver pods, like the
+# operator-managed Service `apiserver` in the same namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: apiserver-tailnet
+  namespace: openshift-kube-apiserver
+  annotations:
+    ignore-check.kube-linter.io/dangling-service: "selects the static kube-apiserver pods (not in git)"
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: "sakaar-api"
+    tailscale.com/tags: "tag:sakaar-api"
+spec:
+  type: ClusterIP
+  selector:
+    apiserver: "true"
+  ports:
+    - name: https
+      port: 6443
+      protocol: TCP
+      targetPort: 6443
