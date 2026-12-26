@@ -1,0 +1,43 @@
+# OpenBao on the NAS issues 12-hour claude-admin tokens with this account
+# (infra-ops stacks/openbao/cluster-tokens.tf). It can do nothing else. Its own
+# long-lived token goes from here into OpenBao with infra-ops
+# scripts/openbao-cluster-minter.sh and cannot be read back there.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-minter
+  namespace: claude-admin
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openbao-minter
+  namespace: claude-admin
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["claude-admin"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openbao-minter
+  namespace: claude-admin
+subjects:
+  - kind: ServiceAccount
+    name: openbao-minter
+    namespace: claude-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openbao-minter
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: openbao-minter-token
+  namespace: claude-admin
+  annotations:
+    kubernetes.io/service-account.name: openbao-minter
+type: kubernetes.io/service-account-token
