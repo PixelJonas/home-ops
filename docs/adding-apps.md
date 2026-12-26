@@ -339,6 +339,40 @@ The only app secret that does not come this way is the Tailscale operator's
 login, because the operator carries the path to OpenBao. infra-ops writes it:
 `mise run altus:tailscale-login`, `mise run sakaar:tailscale-login`.
 
+### Restart on a secret change (Reloader)
+
+A pod reads environment variables once, at start. When a value changes in
+OpenBao, the ExternalSecret writes the new value into the Secret at its next
+refresh (`refreshInterval`), but the running pod keeps the old one. Reloader
+(`components-infra/reloader`, on both clusters) closes that gap for apps that
+opt in: it rolls the workload when the Secret changes.
+
+Nothing restarts without an annotation on the workload. To opt in, annotate
+the Deployment, StatefulSet or DaemonSet with the Secrets it reads:
+
+```yaml
+metadata:
+  annotations:
+    secret.reloader.stakater.com/reload: <secret-name>[,<other-secret>]
+```
+
+In a bjw-s `app-template` chart, put it under
+`controllers.<name>.annotations`. Name the Secret: the generic
+`reloader.stakater.com/auto: "true"` restarts the app on a change to any
+Secret or ConfigMap it references. A ConfigMap uses
+`configmap.reloader.stakater.com/reload`. Reloader runs with the annotations
+strategy: it sets a pod template annotation. The default env-var strategy
+writes an env var into the pod template, and Argo CD self-heal fights it.
+
+Leave the annotation off when:
+
+- the app reads the secret from a mounted file and reloads it by itself (a
+  mounted Secret updates in place, except through `subPath`);
+- a restart loses work, such as an in-flight upload, a running job without
+  saved state, or a long-lived session users would notice;
+- the workload is a database or other stateful service whose restart needs a
+  maintenance window.
+
 ---
 
 ## Backup (volsync)

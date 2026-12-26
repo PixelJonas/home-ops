@@ -1,0 +1,30 @@
+# Stakater Reloader, opt-in only. A workload restarts only when it carries a
+# Reloader annotation; docs/adding-apps.md (section Secrets) says how and when.
+reloader:
+  # Opt-in: no workload restarts without its own annotation.
+  autoReloadAll: false
+  # The default env-vars strategy writes an env var into the pod template,
+  # which Argo CD self-heal reverts. The annotations strategy writes a pod
+  # template annotation instead.
+  reloadStrategy: annotations
+  reloadOnCreate: false
+  reloadOnDelete: false
+  # Grants Reloader can do without. isOpenshift would add DeploymentConfigs,
+  # isArgoRollouts Rollouts; ignoreJobs/ignoreCronJobs drop the batch grants
+  # (Jobs create/delete, CronJobs read).
+  isOpenshift: false
+  isArgoRollouts: false
+  ignoreJobs: true
+  ignoreCronJobs: true
+  enableHA: false
+  readOnlyRootFileSystem: true
+  deployment:
+    # OpenShift's restricted SCC assigns the UID from the namespace range:
+    # null removes the chart's fixed runAsUser 65534.
+    securityContext:
+      runAsUser: null
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
