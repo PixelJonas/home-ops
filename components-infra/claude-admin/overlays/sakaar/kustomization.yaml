@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - api-tailnet-service.yaml
 
 # Rotated token for sakaar, same pattern as overlays/local.home: a legacy
 # service-account token depends only on the Secret name and the
