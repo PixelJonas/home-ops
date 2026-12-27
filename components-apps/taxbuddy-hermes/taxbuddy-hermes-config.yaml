@@ -376,6 +376,10 @@ data:
       `next_trip_key`: its closing reading `reading_km` came with the car's wake-up
       and lies at most 1 km above `limit_km` (`ref_km` − `gps_km`, the most the car
       can have shown at departure). When the gap comes up, say the two likely are one trip.
+    - Trip `vehicle_provisional`: `true` while `vehicle_id` is a presumed car (e.g. from
+      the CarPlay mapping) that waits for the next odometer readings. The car is
+      provisional and can still change: call it provisional ("Multivan?"), not a fact.
+      The trip key stays the same if it changes. `false` on every other trip.
     - `deductible`: Werbungskosten from the cost per km, after reimbursement.
       `est_tax_benefit_max` is an upper bound only. `km_since`: km before this date
       aren't covered by any trip, so the year's cost per km reads too high.
