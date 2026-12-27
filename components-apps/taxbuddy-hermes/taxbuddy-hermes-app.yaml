@@ -19,6 +19,10 @@ spec:
           # Off since 2026-12-22, replaced by an agent outside the cluster.
           # The data PVC stays; agent-runtime needs this deployment running.
           hermes:
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: taxbuddy-hermes-credentials
             replicas: 0
             pod:
               # Live finding (2026-10-01): hermes lazy-installs optional

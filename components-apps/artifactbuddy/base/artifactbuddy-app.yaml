@@ -45,6 +45,10 @@ spec:
             # One instance only: a lock in /data stops a second one.
             replicas: 1
             strategy: Recreate
+            # Reloader restarts the pod when the env Secret changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: artifactbuddy-env
             containers:
               app:
                 image:

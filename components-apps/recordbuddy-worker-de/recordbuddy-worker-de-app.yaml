@@ -21,6 +21,10 @@ spec:
 
         controllers:
           recordbuddy-worker-de:
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: recordbuddy-worker-de-credentials,recordbuddy-worker-de-hf-token
             containers:
               recordbuddy-worker-de:
                 image:

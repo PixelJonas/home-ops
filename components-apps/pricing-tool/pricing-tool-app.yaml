@@ -21,6 +21,11 @@ spec:
 
         controllers:
           pricing-tool:
+            # Reloader restarts the pod when this Secret changes: nginx mounts its
+            # .htpasswd through subPath, which never updates in place
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: pricing-tool-basic-auth
             containers:
               pricing-tool:
                 image:

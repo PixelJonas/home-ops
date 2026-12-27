@@ -33,6 +33,10 @@ spec:
             forceRename: scribebuddy
             # One pod only: it owns the SQLite file.
             replicas: 1
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: scribebuddy-config
             strategy: Recreate
             containers:
               app:

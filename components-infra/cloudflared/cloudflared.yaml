@@ -4,6 +4,10 @@ kind: Deployment
 metadata:
   name: cloudflared
   namespace: cloudflared
+  annotations:
+    # Reloader rolls the tunnel when the token changes
+    # (docs/adding-apps.md, "Restart on a secret change").
+    secret.reloader.stakater.com/reload: cloudflared-token
 spec:
   replicas: 1
   revisionHistoryLimit: 3
