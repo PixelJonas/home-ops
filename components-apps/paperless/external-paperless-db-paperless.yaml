@@ -1,3 +1,8 @@
+# The database owner password is generated in the cluster
+# (generator-paperless-db-password.yaml) and replaced every 90 days.
+# On a change CloudNativePG sets it for the owner role (label cnpg.io/reload)
+# and Reloader restarts paperless. Every ExternalSecret that calls the
+# generator gets its own value, so no second ExternalSecret may read it.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -6,20 +11,21 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "30"
 spec:
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: openbao
+  refreshInterval: 2160h
   target:
     name: paperless-db-paperless-secret
     template:
       engineVersion: v2
       type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
       data:
         username: "paperless"
         password: "{{ .password }}"
-
-  data:
-    - secretKey: password
-      remoteRef:
-        key: apps/paperless/database
-        property: postgres_user_password
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: paperless-db-password
