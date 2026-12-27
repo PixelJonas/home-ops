@@ -17,6 +17,10 @@ spec:
       values: |-
         controllers:
           docling-serve:
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: docling-serve-credentials
             containers:
               docling-serve:
                 image:

@@ -22,6 +22,10 @@ spec:
         controllers:
           api:
             replicas: 1
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-connection
             containers:
               api:
                 image:

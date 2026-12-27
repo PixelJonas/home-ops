@@ -23,6 +23,10 @@ spec:
 
         controllers:
           paperless-mcp:
+            # Reloader restarts the pod when one of these Secrets changes
+            # (docs/adding-apps.md, "Restart on a secret change").
+            annotations:
+              secret.reloader.stakater.com/reload: paperless-mcp-credentials
             strategy: Recreate
             containers:
               # Paperless MCP backend: loopback only, reached through the proxy.
