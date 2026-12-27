@@ -1,3 +1,9 @@
+# The database owner password is generated in the cluster
+# (generator-vehicle-pipeline-db-password.yaml) and replaced every 90 days.
+# On a change CloudNativePG sets it for the owner role (label cnpg.io/reload)
+# and Reloader restarts the app and the trip detector. Every ExternalSecret
+# that calls the generator gets its own value, so `uri` is built here, in the
+# same template, and no second ExternalSecret may read the generator.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -6,14 +12,15 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "30"
 spec:
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: openbao
+  refreshInterval: 2160h
   target:
     name: vehicle-pipeline-db-app-secret
     template:
       engineVersion: v2
       type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
       data:
         username: "vehicle_pipeline"
         password: "{{ .password }}"
@@ -21,7 +28,8 @@ spec:
         # with a `uri` key post-provisioning: builds the connection string
         # from the same password value plus CNPG's standard `<cluster>-rw`
         # read-write Service DNS name, which is stable regardless of CNPG's
-        # own secret-management behavior.
+        # own secret-management behavior. The generated password has no
+        # symbols, so it needs no URL escaping.
         #
         # Scheme is plain `postgresql://`, NOT `postgresql+psycopg://`
         # (unlike taxbuddy's/mygarage's SQLAlchemy-based db-connection
@@ -31,8 +39,9 @@ spec:
         # against containers/vehicle-pipeline/src/vehicle_pipeline/{main,db}.py
         # and pyproject.toml (psycopg[binary]/psycopg-pool, no sqlalchemy dep).
         uri: "postgresql://vehicle_pipeline:{{ .password }}@vehicle-pipeline-db-rw.vehicle-pipeline.svc:5432/vehicle_pipeline"
-  data:
-    - secretKey: password
-      remoteRef:
-        key: apps/vehicle-pipeline/database
-        property: postgres_password
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: vehicle-pipeline-db-password

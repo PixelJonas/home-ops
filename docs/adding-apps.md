@@ -339,6 +339,26 @@ The only app secret that does not come this way is the Tailscale operator's
 login, because the operator carries the path to OpenBao. infra-ops writes it:
 `mise run altus:tailscale-login`, `mise run sakaar:tailscale-login`.
 
+### Database password (generated, replaced every 90 days)
+
+A new app with a CNPG database gets its owner password from the cluster, not
+from OpenBao. Example: `components-apps/vehicle-pipeline/`.
+
+- A `Password` generator (`generators.external-secrets.io/v1alpha1`): 40
+  characters, `symbols: 0`, sync wave 29.
+- One ExternalSecret writes the owner's Secret (the one in
+  `bootstrap.initdb.secret.name`). It has no `secretStoreRef`, reads the
+  generator through `dataFrom.sourceRef.generatorRef` and sets
+  `refreshInterval: 2160h`. Its template sets the label
+  `cnpg.io/reload: "true"`, so CloudNativePG sets the new password for the
+  owner role. The `Cluster` needs nothing else.
+- Annotate every workload that reads the Secret for Reloader (above).
+
+One ExternalSecret per password: every ExternalSecret that calls a generator
+gets its own random value. Build everything derived from the password, such
+as a `uri` key, in the template of that one ExternalSecret, and point every
+reader at its Secret.
+
 ### Restart on a secret change (Reloader)
 
 A pod reads environment variables once, at start. When a value changes in
