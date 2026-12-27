@@ -6,6 +6,7 @@ resources:
 
   - namespace.yaml
   - external-vehicle-pipeline-credentials.yaml
+  - generator-vehicle-pipeline-db-password.yaml
   - external-vehicle-pipeline-db.yaml
   - external-vehicle-pipeline-trip-config.yaml
   - external-vehicle-pipeline-notify-config.yaml
