@@ -5,6 +5,7 @@ kind: Kustomization
 # topics from repeating (fuchsbau spec 2026-12-04, section 7.2).
 resources:
   - namespace.yaml
+  - generator-fuchsbau-backend-db-password.yaml
   - external-fuchsbau-backend-db.yaml
   - external-fuchsbau-backend-config.yaml
   - postgresql-database.yaml

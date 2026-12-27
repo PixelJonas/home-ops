@@ -6,6 +6,7 @@ resources:
   - paperless-chart-app.yaml
   - namespace.yaml
   - paperless-consume-pvc.yaml
+  - generator-paperless-db-password.yaml
   - external-paperless-db-paperless.yaml
   - external-paperless-secret-key.yaml
   - external-paperless-workflows-credentials.yaml
