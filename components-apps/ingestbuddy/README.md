@@ -104,7 +104,7 @@ out.
 
 | Key | Purpose |
 |-----|---------|
-| `INGESTBUDDY_POSTGRES_PASSWORD` | CNPG `ingestbuddy-db` password; templated into `ingestbuddy-db-connection`'s `uri` |
+| none, generated in the cluster | CNPG `ingestbuddy-db` password, replaced every 90 days (`generator-ingestbuddy-db-password.yaml`); in `ingestbuddy-db-app-secret` as `password` and `uri` |
 | `INGESTBUDDY_GHCR_PULL_TOKEN` | GHCR pull secret for `ghcr.io/pixeljonas/ingestbuddy-api` and `ghcr.io/pixeljonas/ingestbuddy-worker` |
 | `INGESTBUDDY_PAPERLESS_WEBHOOK_SECRET` | Verifies incoming Paperless webhook calls: `ingestbuddy-credentials`/`PAPERLESS_WEBHOOK_SECRET`, consumed by the `api` controller as `PLUGINS_PAPERLESS_WEBHOOK_SECRET` (checked against the `x-paperless-webhook-secret` header, ingestbuddy#9); the same OpenBao entry is injected into the Paperless intake workflow by `components-apps/paperless`'s `paperless-workflows-apply` Job |
 | `INGESTBUDDY_DOCLING_SERVE_API_KEY` | docling-serve auth. **Same value as `TAXBUDDY_DOCLING_SERVE_API_KEY`** — docling-serve's own `DOCLING_SERVE_API_KEY` env is a single shared value the server checks against (upstream docling-serve has no multi-key support), so this must stay byte-for-byte identical to whatever `docling-serve-credentials`/`DOCLING_SERVE_API_KEY` actually holds. |

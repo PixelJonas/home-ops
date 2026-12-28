@@ -25,7 +25,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-connection
+              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-app-secret
             containers:
               api:
                 image:
@@ -58,7 +58,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: ingestbuddy-db-connection
+                        name: ingestbuddy-db-app-secret
                         key: uri
                   QUEUE_URL: redis://ingestbuddy-app-valkey:6379/0
                   # In-cluster Service DNS (confirmed via `oc get svc`) —
@@ -208,7 +208,7 @@ spec:
             # the longest job timeout (7200 s, ingest_core.queue), or kubelet
             # kills the job. An idle worker exits within seconds.
             annotations:
-              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-connection
+              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-app-secret
             pod:
               terminationGracePeriodSeconds: 7260
             containers:
@@ -243,7 +243,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: ingestbuddy-db-connection
+                        name: ingestbuddy-db-app-secret
                         key: uri
                   QUEUE_URL: redis://ingestbuddy-app-valkey:6379/0
                   DOCLING_SERVE_URL: http://docling-serve-app.docling-serve.svc.cluster.local:5001

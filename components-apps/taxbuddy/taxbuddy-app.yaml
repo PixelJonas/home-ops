@@ -24,7 +24,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection,taxbuddy-valkey
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret,taxbuddy-valkey
             replicas: 1
             containers:
               ingestion-api:
@@ -37,7 +37,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   # redis://default:<password>@taxbuddy-app-valkey:6379/0
                   # (external-taxbuddy-valkey.yaml, taxbuddy ADR-0035).
@@ -99,7 +99,7 @@ spec:
             # the job timeout (900 s, tax_core.queue), or kubelet kills the
             # job. An idle worker exits within seconds.
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection,taxbuddy-valkey
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret,taxbuddy-valkey
             pod:
               terminationGracePeriodSeconds: 960
             containers:
@@ -113,7 +113,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   # Password-bearing (taxbuddy ADR-0035); the worker CMD
                   # hands it to rq as RQ_REDIS_URL, never as --url.
@@ -183,7 +183,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection,taxbuddy-valkey
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret,taxbuddy-valkey
             replicas: 0
             pod:
               # app-template's chart default is false. This controller's
@@ -214,7 +214,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   PAPERLESS_URL:
                     valueFrom:
@@ -421,7 +421,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   LITELLM_BASE_URL:
                     valueFrom:
@@ -487,7 +487,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   LITELLM_BASE_URL:
                     valueFrom:
@@ -522,7 +522,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret
             replicas: 1
             containers:
               knowledge-service:
@@ -535,7 +535,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   # Only the pack ZIP bundle endpoint
                   # (/packs/<jahr>/<anlage>/belege.zip) and the Beleg links
@@ -583,7 +583,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret
             # Read-only Paperless + Qdrant lookup tools for Hermes over MCP
             # (streamable HTTP at /mcp, bearer-token auth; taxbuddy#154,
             # ADR-0024). Wired into taxbuddy-hermes' config.yaml.
@@ -601,7 +601,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   PAPERLESS_URL:
                     valueFrom:
@@ -675,7 +675,7 @@ spec:
             # Reloader restarts the pod when one of these Secrets changes
             # (docs/adding-apps.md, "Restart on a secret change").
             annotations:
-              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-connection
+              secret.reloader.stakater.com/reload: taxbuddy-credentials,taxbuddy-db-app-secret
             replicas: 1
             containers:
               web-ui:
@@ -688,7 +688,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   # taxbuddy ADR-0036: same Basic password as
                   # knowledge-service; images from taxbuddy#303 on answer 503
@@ -815,7 +815,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   # In-cluster service of the actual-budget app (cross-
                   # namespace; no route round-trip). Service name is
@@ -879,7 +879,7 @@ spec:
                   DATABASE_URL:
                     valueFrom:
                       secretKeyRef:
-                        name: taxbuddy-db-connection
+                        name: taxbuddy-db-app-secret
                         key: uri
                   PAPERLESS_URL:
                     valueFrom:

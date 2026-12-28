@@ -5,20 +5,33 @@ credential chain is **OpenBao → External Secrets Operator → CNPG bootstrap
 secret → app workloads**. Written from the live `taxbuddy-db` rotation on
 2026-10-11 (Altus, CNPG v1.30.1); adapt names per app.
 
+**Most apps don't need this.** Where the repo has a
+`generator-<app>-db-password.yaml` (or jellystat's in private-ops), the
+password is generated in the cluster and replaced every 90 days, and Reloader
+restarts the app. To replace one now:
+
+```bash
+oc annotate externalsecret <app>-db-app-secret -n <ns> force-sync=$(date +%s) --overwrite
+```
+
+The steps below are for the apps whose password still sits in OpenBao: gitea,
+litellm, nextcloud, tymeslot and vaultwarden.
+
 ## Credential chain (know it before you start)
 
-One OpenBao field (e.g. `apps/taxbuddy/database`, field
-`postgres_password`) fans out to two ESO-managed secrets in the app namespace:
+One OpenBao field (e.g. `apps/tymeslot/database`, field
+`postgres_user_password`) feeds the app secret. Some apps also hold the full
+address, password included, in a second OpenBao field:
 
 - `<app>-db-app-secret` (keys `username` + `password`) — referenced by the
   CNPG cluster's `bootstrap.initdb.secret.name`. CNPG tracks it via
   `status.secretsResourceVersion.applicationSecretVersion` and reconciles
   the Postgres role password from it.
-- `<app>-db-connection` (key `uri`) — the full `DATABASE_URL` assembled in
-  the ExternalSecret template (`external-<app>-db-connection.yaml`).
-  Consumed as env by every DB-touching workload.
+- `<app>-credentials`, key `db-url` (tymeslot, vaultwarden) or
+  `DATABASE_URL` (litellm). Consumed as env by the app.
 
-So: **rotate the single OpenBao field; never edit k8s secrets by hand.**
+So: **change every OpenBao field that holds the password; never edit k8s
+secrets by hand.**
 
 Consumers come in two pickup classes:
 
@@ -48,13 +61,13 @@ All secret handling is hash/compare-only — never print a value.
 2. **Update OpenBao** (`sec` prints no value; step 4 compares the result):
 
    ```bash
-   tr -d '\n' < /tmp/rot-pw | sec set apps/taxbuddy/database postgres_password --replace
+   tr -d '\n' < /tmp/rot-pw | sec set apps/<app>/database postgres_user_password --replace
    ```
 
 3. **Force-sync both ExternalSecrets** (default refreshInterval is 1h):
 
    ```bash
-   oc annotate externalsecret <app>-db-app-secret <app>-db-connection \
+   oc annotate externalsecret <app>-db-<app>-secret <app>-credentials \
      -n <ns> force-sync=$(date +%s) --overwrite
    ```
 
@@ -117,7 +130,7 @@ All secret handling is hash/compare-only — never print a value.
 ## Notes / gotchas
 
 - No rollback in the old direction — the role password is replaced.
-  Recovery from a botched step is simply re-setting the Doppler key and
+  Recovery from a botched step is simply setting the OpenBao field again and
   re-running from step 3.
 - One shared app user means all services rotate together; there is no
   per-service rotation.
