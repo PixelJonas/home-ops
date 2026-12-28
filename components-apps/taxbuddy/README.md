@@ -8,7 +8,7 @@ the `sync-worker`, `self-benchmark`, `bmf-watcher`, and `bgbl-watcher` CronJobs.
 ## Database migrations (HARD-T01)
 
 `migration-job.yaml` is a sync-wave-gated Job (`taxbuddy-db-migrate`, wave 105 —
-after the CNPG cluster at wave 100 and the `taxbuddy-db-connection` secret at
+after the CNPG cluster at wave 100 and the `taxbuddy-db-app-secret` secret at
 wave 30, before the `taxbuddy-app` Application CR at wave 111) that runs
 `python -m tax_core.migrations upgrade head` from the pinned `ingestion_api`
 image on every sync. Properties:
@@ -65,7 +65,7 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: taxbuddy-db-connection
+                  name: taxbuddy-db-app-secret
                   key: uri
 EOF
 oc logs -n taxbuddy -f job/taxbuddy-db-migrate-manual
@@ -214,7 +214,7 @@ each new digest together — no separate regex/manifest wiring was needed.
 
 | Key | Purpose |
 |-----|---------|
-| `TAXBUDDY_POSTGRES_PASSWORD` | CNPG `taxbuddy-db` password; templated into `taxbuddy-db-connection` `uri` |
+| none, generated in the cluster | CNPG `taxbuddy-db` password, replaced every 90 days (`generator-taxbuddy-db-password.yaml`); in `taxbuddy-db-app-secret` as `password` and `uri` |
 | `TAXBUDDY_VALKEY_PASSWORD` | Valkey `requirepass` (taxbuddy ADR-0035), hex; templated into `taxbuddy-valkey` `url`, every client's `QUEUE_URL`. `valkey-cli` in the Valkey pod authenticates through `REDISCLI_AUTH` |
 | `TAXBUDDY_PAPERLESS_URL` / `TAXBUDDY_PAPERLESS_TOKEN` | Paperless ingest |
 | `TAXBUDDY_LOOKUP_PAPERLESS_TOKEN` | lookup-mcp's view-only Paperless token, user `taxbuddy-lookup` in group `mcp-readers` (taxbuddy#226; see `components-apps/paperless/README.md`) |

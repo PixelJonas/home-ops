@@ -7,7 +7,7 @@ metadata:
     # Regular sync-phase resource at wave 105 — deliberately NOT a PreSync
     # hook: hook phase takes precedence over sync waves in ArgoCD's ordering
     # (phase → wave → kind → name), so a PreSync hook would run before the
-    # CNPG cluster (wave 100) and the db-connection secret (wave 30) are
+    # CNPG cluster (wave 100) and the database secret (wave 30) are
     # even applied on a fresh deploy and deadlock the first sync. As a
     # wave-105 resource it runs after them and still strictly before the
     # taxbuddy-app Application CR (wave 111): ArgoCD waits for each wave to
@@ -51,5 +51,5 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: taxbuddy-db-connection
+                  name: taxbuddy-db-app-secret
                   key: uri

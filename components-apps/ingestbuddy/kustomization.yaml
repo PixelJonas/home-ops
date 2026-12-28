@@ -6,7 +6,7 @@ resources:
   - anyuid-rolebinding.yaml
   - external-ingestbuddy-credentials.yaml
   - external-ingestbuddy-db.yaml
-  - external-ingestbuddy-db-connection.yaml
+  - generator-ingestbuddy-db-password.yaml
   - external-ingestbuddy-ghcr-pull.yaml
   - migration-sa.yaml
   - migration-job.yaml
