@@ -389,7 +389,10 @@ Leave the annotation off when:
 - the app reads the secret from a mounted file and reloads it by itself (a
   mounted Secret updates in place, except through `subPath`);
 - a restart loses work, such as an in-flight upload, a running job without
-  saved state, or a long-lived session users would notice;
+  saved state, or a long-lived session users would notice. A queue worker that
+  finishes its job on SIGTERM (rq does) only needs a
+  `terminationGracePeriodSeconds` above its longest job timeout, then it can
+  opt in: ingestbuddy's `worker`, taxbuddy's `doc-pipeline`;
 - the workload is a database or other stateful service whose restart needs a
   maintenance window.
 

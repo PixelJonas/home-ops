@@ -26,8 +26,7 @@ so this file is the one that counts. Env vars still override it (the `PLUGINS_*`
 `ingestbuddy-app.yaml`).
 
 The pods read the file once, at boot, and an edit doesn't restart them. After
-the edit has synced, check that the queues are idle (`jobs:reocr`
-StartedJobRegistry empty), then run
+the edit has synced, run
 `oc rollout restart deploy/ingestbuddy-app-api deploy/ingestbuddy-app-worker -n ingestbuddy`.
 
 ## NFS scan inbox (ingestbuddy#9)
@@ -63,9 +62,9 @@ The directories are `1000:1000`, mode `0777` (the api runs as uid 1000).
   each one updates the `api` and `worker` tag+digest pins in
   `ingestbuddy-app.yaml` and the api image in `migration-job.yaml` together.
   The legacy `release.yml` job `bump-home-ops` remains only until E7 retires
-  it; its auto-merge is not the release-image rollout mechanism. Before the
-  manual merge, check that `jobs:reocr`'s StartedJobRegistry is empty and
-  Valkey is healthy, because a rollout kills in-flight re-OCR.
+  it; its auto-merge is not the release-image rollout mechanism. A
+  rollout waits for the worker's running job (up to 2 hours). Check before
+  the manual merge that Valkey is healthy.
 - **`migration-job.yaml`** runs alembic inline against the installed
   `ingest_core.migrations` package. ingestbuddy now ships
   `ingestbuddy migrate` (`python -m ingest_core.migrate`), which does the
@@ -129,5 +128,5 @@ Production facts the ingestbuddy repo no longer carries (it's going public).
 - **taxbuddy:** the webhook instance `taxbuddy` (`PLUGINS_WEBHOOK_INSTANCES__TAXBUDDY__*`) is the one gated on tax metadata (`requires_namespace: tax`; `machinery_tags: reviewed`). Its url is taxbuddy's `POST /intake/ingestbuddy`, which also receives the re-OCR callbacks: ingestbuddy picks the instance whose url equals the request's `callback_url` exactly, so taxbuddy's `INGESTBUDDY_REOCR_CALLBACK_URL` (`components-apps/taxbuddy/taxbuddy-app.yaml`) must stay byte-identical. Keep the instance name `taxbuddy` (sink-dispatch history). The old taxbuddy plugin is gone: `PLUGINS_TAXBUDDY_ENABLED` fails the boot.
 - **Paperless tags and workflows** for prod come from `components-apps/paperless`'s `paperless-workflows-apply` Job (`workflows/apply.py`); ingestbuddy's `ingestbuddy setup paperless-workflow` is a port of it, not run here.
 - **Switching the qdrant physical collection** (ingestbuddy `docs/operations.md`, "Switching the physical collection"): run steps (1) to (3) as one-off Kubernetes Jobs with the worker image and env plus `PLUGINS_QDRANT_PHYSICAL_COLLECTION=<new>`; step (4) is that pin on both controllers in `ingestbuddy-app.yaml` and a rollout. A new embedding model is an edit to the ConfigMap's `llm` section.
-- **Images and rollouts:** release-image upgrades use manually reviewed, grouped home-ops PRs that pin the api and worker tag+digest in `ingestbuddy-app.yaml` and the same api tag+digest in `migration-job.yaml`. The legacy `release.yml` job `bump-home-ops` and its `renovate-manual/ingestbuddy` branch remain only until E7 retires them; its auto-merge is not the release-image rollout mechanism. A rollout kills in-flight re-OCR: before the manual merge, check that `jobs:reocr`'s StartedJobRegistry is empty and Valkey is healthy. The manifests depend on ingestbuddy module paths: the worker probes run `python3 -m pipeline_worker.healthcheck`, and the migration Job imports `ingest_core.migrations`.
+- **Images and rollouts:** release-image upgrades use manually reviewed, grouped home-ops PRs that pin the api and worker tag+digest in `ingestbuddy-app.yaml` and the same api tag+digest in `migration-job.yaml`. The legacy `release.yml` job `bump-home-ops` and its `renovate-manual/ingestbuddy` branch remain only until E7 retires them; its auto-merge is not the release-image rollout mechanism. A rollout waits for the worker's running job (up to 2 hours); check before the manual merge that Valkey is healthy. The manifests depend on ingestbuddy module paths: the worker probes run `python3 -m pipeline_worker.healthcheck`, and the migration Job imports `ingest_core.migrations`.
 - **CI runners:** ingestbuddy's CI and release jobs run on sakaar's ARC runner scale set `components-infra/gha-runner-scale-set-ingestbuddy/` (`runnerScaleSetName: arc-runner-set-ingestbuddy`, namespace `arc-runners`) while the repo is private, and on `ubuntu-24.04` once it's public.

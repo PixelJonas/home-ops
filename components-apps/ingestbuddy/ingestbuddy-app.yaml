@@ -203,6 +203,14 @@ spec:
 
           worker:
             replicas: 1
+            # A restart waits for the running job: rq takes SIGTERM as "finish
+            # this job, take no new one, exit". The grace period has to outlast
+            # the longest job timeout (7200 s, ingest_core.queue), or kubelet
+            # kills the job. An idle worker exits within seconds.
+            annotations:
+              secret.reloader.stakater.com/reload: ingestbuddy-credentials,ingestbuddy-db-connection
+            pod:
+              terminationGracePeriodSeconds: 7260
             containers:
               worker:
                 image:
