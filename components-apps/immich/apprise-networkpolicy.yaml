@@ -1,0 +1,26 @@
+# Only the Immich server may reach Apprise. Egress stays open: Apprise sends
+# to whatever target URL Immich passes along.
+#
+# Kubelet probes come from the node's management port, which OVN-Kubernetes
+# always allows, so no rule is needed for them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: immich-apprise-ingress
+  namespace: immich
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: immich-apprise
+      app.kubernetes.io/controller: apprise
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: immich-app
+              app.kubernetes.io/controller: server
+      ports:
+        - protocol: TCP
+          port: 8000

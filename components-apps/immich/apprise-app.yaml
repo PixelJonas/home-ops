@@ -1,0 +1,109 @@
+# Apprise API server for Immich's notifications. Stateless: Immich sends the
+# target URLs with each POST to /notify, nothing is stored. In-cluster only
+# (no ingress); apprise-networkpolicy.yaml admits only the Immich server.
+#
+# Its own Helm release, so its pods get their own ServiceAccount: the
+# immich-app ServiceAccount holds the anyuid and privileged SCCs, this one
+# none, so the pod runs under restricted-v2 with a namespace UID.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: immich-apprise
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "111"
+spec:
+  destination:
+    namespace: immich
+    server: https://kubernetes.default.svc
+  project: cluster-apps
+  source:
+    chart: app-template
+    repoURL: https://bjw-s-labs.github.io/helm-charts
+    targetRevision: 5.4.0
+    helm:
+      values: |-
+        defaultPodOptions:
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+        controllers:
+          apprise:
+            containers:
+              apprise:
+                image:
+                  repository: docker.io/caronc/apprise
+                  tag: 2.4.0@sha256:f45f635d939ec647b5f99a410020ee8fc17eea122290137072d3b5825af0703f
+                  pullPolicy: IfNotPresent
+                env:
+                  TZ: Europe/Berlin
+                  # Stateless only: no stored configuration, no reminders
+                  # (they are stored too), no attachments, no web UI.
+                  APPRISE_STATEFUL_MODE: disabled
+                  APPRISE_REMINDER_ENABLED: "no"
+                  APPRISE_ATTACH_SIZE: "0"
+                  APPRISE_API_ONLY: "yes"
+                  APPRISE_WORKER_COUNT: "1"
+                  # The Service is IPv4 only; skip nginx's [::] listener.
+                  IPV4_ONLY: "yes"
+                  # Below the image default (INFO). Apprise masks secrets in
+                  # the URLs it logs; nginx logs method, path and status, never
+                  # the body that carries the target URLs. Keep DEBUG unset.
+                  LOG_LEVEL: WARNING
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 128Mi
+                  limits:
+                    memory: 512Mi
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+                probes:
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /status
+                        port: 8000
+                      initialDelaySeconds: 10
+                      periodSeconds: 30
+                      timeoutSeconds: 5
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /status
+                        port: 8000
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+
+        service:
+          apprise:
+            controller: apprise
+            ports:
+              http:
+                port: 8000
+
+        persistence:
+          # nginx, gunicorn and supervisord write sockets, pid files and
+          # request buffers under /tmp; the root filesystem stays read-only.
+          tmp:
+            type: emptyDir
+            globalMounts:
+              - path: /tmp
+
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true

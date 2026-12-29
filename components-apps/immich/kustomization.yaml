@@ -8,4 +8,6 @@ resources:
   - anyuid-rolebinding.yaml
   - privileged-rolebinding.yaml
   - immich-nfs-pvs.yaml
+  - apprise-app.yaml
+  - apprise-networkpolicy.yaml
   - backup
