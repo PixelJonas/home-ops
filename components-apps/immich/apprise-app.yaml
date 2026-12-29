@@ -100,6 +100,11 @@ spec:
             type: emptyDir
             globalMounts:
               - path: /tmp
+          # /status answers 417 and the probes fail when this isn't writable.
+          store:
+            type: emptyDir
+            globalMounts:
+              - path: /config/store
 
   syncPolicy:
     syncOptions:
