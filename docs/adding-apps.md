@@ -499,6 +499,12 @@ patches:
 - op: replace
   path: /spec/data/0/remoteRef/property
   value: <APP>_<VOLUME>_REPO
+- op: replace
+  path: /spec/data/2/remoteRef/key
+  value: apps/<app-name>/b2
+- op: replace
+  path: /spec/data/3/remoteRef/key
+  value: apps/<app-name>/b2
 ```
 
 **Schedule slot:** every ReplicationSource needs its own start time. Pick
@@ -524,4 +530,7 @@ convention.
 
 Add a field with `sec set shared/backup/local <FIELD> --replace`, and the
 namespace to `backup` (and `b2`) in infra-ops `stacks/openbao/clusters.tf`. The
-templates bring the restic password and the B2 key themselves.
+templates bring the restic password themselves. The B2 key belongs to the app and
+reaches only its own buckets: add app and bucket to `BACKUPS` in infra-ops
+`scripts/b2-key`, then run `scripts/b2-key rotate <app-name>`, which fills
+`apps/<app-name>/b2`.

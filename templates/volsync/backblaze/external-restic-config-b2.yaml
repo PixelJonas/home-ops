@@ -24,10 +24,10 @@ spec:
 
     - secretKey: AWS_ACCESS_KEY_ID
       remoteRef:
-        key: shared/b2/key
+        key: apps/template/b2
         property: id
 
     - secretKey: AWS_SECRET_ACCESS_KEY
       remoteRef:
-        key: shared/b2/key
+        key: apps/template/b2
         property: secret
