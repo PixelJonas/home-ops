@@ -37,6 +37,39 @@ spec:
                   repository: ghcr.io/immich-app/immich-server
                   tag: v4.0.1
                   pullPolicy: IfNotPresent
+                probes:
+                  # Database migrations and reindexing run before the port opens:
+                  # allow 30 minutes, a restart in between would interrupt them.
+                  startup:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /api/server/ping
+                        port: 2283
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                      failureThreshold: 180
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /api/server/ping
+                        port: 2283
+                      periodSeconds: 30
+                      timeoutSeconds: 10
+                      failureThreshold: 10
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /api/server/ping
+                        port: 2283
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                      failureThreshold: 3
                 # Sized from 7d usage (2026-09-29); requests only so the
                 # scheduler accounts for immich's load, no limits.
                 resources:
@@ -50,7 +83,7 @@ spec:
                   DB_HOSTNAME: immich-app-database.immich.svc.cluster.local
                   # Immich's default is http://immich-machine-learning:3003;
                   # app-template names the Service immich-app-machine-learning.
-                  IMMICH_MACHINE_LEARNING_URL: http://immich-app-machine-learning.immich.svc.cluster.local:3003
+                  IMMICH_CONFIG_MACHINE_LEARNING_URLS: http://immich-app-machine-learning.immich.svc.cluster.local:3003
                   DB_USERNAME:
                     valueFrom:
                       secretKeyRef:
@@ -70,6 +103,38 @@ spec:
                   repository: ghcr.io/immich-app/immich-machine-learning
                   tag: v4.0.1
                   pullPolicy: IfNotPresent
+                probes:
+                  # Liveness is lenient: a busy CPU must not restart the pod.
+                  startup:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /ping
+                        port: 3003
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                      failureThreshold: 180
+                  liveness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /ping
+                        port: 3003
+                      periodSeconds: 30
+                      timeoutSeconds: 10
+                      failureThreshold: 10
+                  readiness:
+                    enabled: true
+                    custom: true
+                    spec:
+                      httpGet:
+                        path: /ping
+                        port: 3003
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                      failureThreshold: 3
                 # Sized from 7d usage (2026-09-29); requests only so the
                 # scheduler accounts for immich's load, no limits.
                 resources:
