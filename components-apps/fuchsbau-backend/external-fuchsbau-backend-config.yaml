@@ -24,3 +24,15 @@ spec:
       remoteRef:
         key: apps/fuchsbau-backend/app
         property: litellm_api_key
+    - secretKey: IMMICH_BASE_URL
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: immich_base_url
+    - secretKey: IMMICH_API_KEY
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: immich_api_key
+    - secretKey: IMMICH_ALBUM_ID
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: immich_album_id

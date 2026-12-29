@@ -57,6 +57,15 @@ spec:
                   LITELLM_API_KEY:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-config, key: LITELLM_API_KEY}
+                  IMMICH_BASE_URL:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: IMMICH_BASE_URL}
+                  IMMICH_API_KEY:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: IMMICH_API_KEY}
+                  IMMICH_ALBUM_ID:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: IMMICH_ALBUM_ID}
                 resources:
                   requests: {cpu: 20m, memory: 128Mi}
                   limits: {memory: 512Mi}
