@@ -289,6 +289,33 @@ defaultPodOptions:
 ### Image works with any UID
 No rolebinding needed. Omit the anyuid file and remove it from `kustomization.yaml`.
 
+### Try a new image locally before the PR
+
+`mise run verify` only renders manifests. An image that can't write where it
+wants to fails first on the cluster. For a container with a read-only root or
+a non-root user, run it once with the manifest's settings and put the probe's
+result in the PR:
+
+```bash
+podman run -d --name probe-<app> -p 127.0.0.1:18000:<port> \
+  --read-only --read-only-tmpfs=false --image-volume=ignore --tmpfs /dev/shm \
+  --user 1000:0 --cap-drop=ALL --security-opt no-new-privileges \
+  --tmpfs /tmp \
+  -e KEY=value \
+  <image>:<tag>@<digest>
+curl -s -w '\n%{http_code}\n' http://127.0.0.1:18000/<probe path>
+podman logs probe-<app>
+podman rm -f -v probe-<app>
+```
+
+- One `--tmpfs` per `emptyDir` in the manifest, one `-e` per env variable.
+  Dummy values for secrets.
+- Keep the second line. Without it podman makes `/tmp`, `/run` and every
+  `VOLUME` of the image writable, which Kubernetes doesn't, and the check
+  passes although the pod will fail.
+- `1000:0` stands in for the namespace UID: any non-root user, group 0.
+  Use the manifest's own `runAsUser` if it sets one.
+
 ---
 
 ## Alpine DNS Issue on Kubernetes
