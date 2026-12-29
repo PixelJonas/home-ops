@@ -39,7 +39,7 @@ applications:
     destination:
       namespace: cert-manager-operator
     source:
-      path: components-infra/cert-manager-operator/aggregate/overlays/letsencrypt
+      path: components-infra/cert-manager-operator/aggregate/overlays/letsencrypt-sakaar
 
   cluster-dns:
     annotations:

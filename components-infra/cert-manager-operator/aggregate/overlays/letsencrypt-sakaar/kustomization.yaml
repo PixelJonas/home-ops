@@ -1,0 +1,11 @@
+resources:
+  - ../letsencrypt
+
+patches:
+  - target:
+      kind: ExternalSecret
+      name: external-cloudflare-api-token
+    patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: apps/sakaar-cert-manager/dns
