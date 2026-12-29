@@ -66,6 +66,9 @@ spec:
                   IMMICH_ALBUM_ID:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-config, key: IMMICH_ALBUM_ID}
+                  GOOGLE_PHOTOS_ALBUMS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: GOOGLE_PHOTOS_ALBUMS}
                 resources:
                   requests: {cpu: 20m, memory: 128Mi}
                   limits: {memory: 512Mi}

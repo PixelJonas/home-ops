@@ -36,3 +36,7 @@ spec:
       remoteRef:
         key: apps/fuchsbau-backend/app
         property: immich_album_id
+    - secretKey: GOOGLE_PHOTOS_ALBUMS
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: google_photos_albums
