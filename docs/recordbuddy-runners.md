@@ -26,17 +26,19 @@ RecordBuddy (M0.5 milestone) needs two CI runner targets:
 - `minRunners: 0`, `maxRunners: 3`
 - Runs the shared image `ghcr.io/pixeljonas/sakaar-gha-runner`, pinned to a `sha-` tag (same tag across all scale-sets)
 - Uses the **shared** GitHub App credentials via the existing
-  `gha-runners-github-secret` ExternalSecret (Doppler keys
-  `GHA_RUNNERS_APP_ID` / `GHA_RUNNERS_INSTALLATION_ID` /
-  `GHA_RUNNERS_PRIVATE_KEY`, ClusterSecretStore `doppler-cluster`) — the same
-  secret the other scale sets (tax-agent / private-ops) use.
+  `gha-runners-github-secret` ExternalSecret
+  (`components-infra/gha-runners-shared/externalsecret.yaml`). It reads the
+  OpenBao entry `apps/arc-runners/github-app`, fields `app_id`,
+  `installation_id` and `private_key`, through the ClusterSecretStore
+  `openbao`. The other scale sets (tax-agent, private-ops) use the same
+  secret.
 - A privileged `ClusterRoleBinding`
   (`arc-runner-set-recordbuddy-privileged` → SA
   `arc-runner-set-recordbuddy-gha-rs-no-permission`) grants the runner pods
   the `privileged` SCC, matching the other scale sets.
 
-No new Doppler keys are needed for this part — it rides the shared
-`GHA_RUNNERS_*` GitHub App.
+This part needs no new OpenBao entry: it uses the shared GitHub App in
+`apps/arc-runners/github-app`.
 
 ### REQUIRED MANUAL STEP: install the GitHub App on the repo
 
@@ -104,7 +106,7 @@ applied on asgard with `mise run asgard:switch`. What the module does:
 - Fetches the short-lived registration token **via the primary user's `gh`
   CLI auth** (`gh api -X POST
   repos/PixelJonas/recordbuddy/actions/runners/registration-token`) on every
-  (re)start. No runner token is stored anywhere — no Doppler key, no PAT on
+  (re)start. No runner token is stored anywhere: no OpenBao entry, no PAT on
   disk. Registration tokens expire after 1h, which is why they are fetched
   just-in-time.
 - Ephemeral cycle: after each job GitHub de-registers the runner, the
@@ -158,8 +160,9 @@ notarization credentials. These rules are not optional:
 - **Repository-scoped registration only.** Never register this runner at
   the organization level, never add it to shared runner groups.
 - Ephemeral mode (`--ephemeral`) is mandatory — see above.
-- Notarization credentials live only in Doppler and only enter the runner
-  process via `doppler run --`.
+- Notarization credentials live only in OpenBao (see §3) and enter only
+  the signing and notarization steps on this runner, never the repo or the
+  runner's disk.
 
 ### Manual bootstrap checklist (remaining, owner-only)
 
@@ -185,7 +188,7 @@ For M6 (public release / distribution to other Macs):
       keychain and set the partition list via
       `security set-key-partition-list -S apple-tool:,apple: -s` so
       codesign can use it non-interactively
-- [ ] Create the Apple notarization Doppler keys (see §3)
+- [ ] Create the Apple notarization entry in OpenBao (see §3)
 - [ ] Enable "Require approval for all outside collaborators" in repo
       settings before making the repo public
 
@@ -198,31 +201,39 @@ If the runner is stuck (e.g. `gh auth` broken), fix auth, then:
 
 ---
 
-## 3. Doppler keys to create
+## 3. OpenBao entry to create
 
-Owner decision (2026-07-27): reuse the existing **`homelab`** project,
-config **`home`** (same place the shared `GHA_RUNNERS_*` ARC app
-credentials live) instead of a dedicated `recordbuddy` project.
+The shared ARC app's credentials are in `apps/arc-runners/github-app`. The
+Apple credentials don't exist yet.
 
-**No key is needed for runner registration** — the Mac mini runner fetches
-tokens just-in-time via `gh` auth, and the ARC scale set rides the shared
-`GHA_RUNNERS_*` app.
+**No entry is needed for runner registration.** The Mac mini runner fetches
+tokens just-in-time via `gh` auth, and the ARC scale set uses the shared
+GitHub App.
 
-Needed only for M1 (signing/notarization) — none exist yet:
+Needed only for M1 (signing and notarization). Create one entry,
+`apps/recordbuddy/apple-notarization`, with these fields, following
+`docs/adding-apps.md`, section "Secrets" (`sec set
+apps/recordbuddy/apple-notarization <field>`, value on stdin):
 
-| Key | Purpose | Where used |
-|-----|---------|-----------|
-| `APPLE_ID` | Apple ID for notarization (`xcrun notarytool` / altool) | Mac runner env via `doppler run --` in signing/notarize workflow steps |
-| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for the Apple ID (simplest notarization auth) | Mac runner env via `doppler run --` |
-| `APPSTORE_CONNECT_KEY_ID` | App Store Connect API key ID (alternative notarization auth) | Mac runner env via `doppler run --` |
-| `APPSTORE_CONNECT_ISSUER_ID` | App Store Connect API issuer ID | Mac runner env via `doppler run --` |
-| `APPSTORE_CONNECT_PRIVATE_KEY` | App Store Connect API private key (.p8 contents) | Mac runner env via `doppler run --` |
-| `APPLE_TEAM_ID` | Apple Developer Team ID (codesign identity + notarytool `--team-id`) | Mac runner env via `doppler run --` |
+| Field | Purpose | Where used |
+|-------|---------|-----------|
+| `apple_id` | Apple ID for notarization (`xcrun notarytool` / altool) | signing and notarize workflow steps on the Mac runner |
+| `app_specific_password` | App-specific password for the Apple ID (simplest notarization auth) | notarize step on the Mac runner |
+| `appstore_connect_key_id` | App Store Connect API key ID (alternative notarization auth) | notarize step on the Mac runner |
+| `appstore_connect_issuer_id` | App Store Connect API issuer ID | notarize step on the Mac runner |
+| `appstore_connect_private_key` | App Store Connect API private key (.p8 contents) | notarize step on the Mac runner |
+| `team_id` | Apple Developer Team ID (codesign identity + notarytool `--team-id`) | signing and notarize steps on the Mac runner |
 
-Already present in `homelab`/`home`, reusable: `HUGGINGFACE_TOKEN` (model
-mirror downloads, see recordbuddy §5.6).
+Model mirror downloads (see recordbuddy §5.6) need a Hugging Face token.
+No manifest here and no line of infra-ops `stacks/openbao/doppler-map.json`
+names an OpenBao entry for the shared one. The German worker reads its own,
+`apps/recordbuddy-worker/huggingface`, field `token`.
 
-Use **either** `APPLE_APP_SPECIFIC_PASSWORD` **or** the
-`APPSTORE_CONNECT_*` trio for notarization — document which one the
-workflows actually use once decided; keep both sets only if there's a
-concrete reason.
+The Mac runner is outside both clusters, so no ClusterSecretStore reaches
+it. How the workflow steps read the entry is still open; decide it together
+with the auth method below.
+
+Use **either** `app_specific_password` **or** the three
+`appstore_connect_*` fields for notarization. Document which one the
+workflows use once decided; keep both sets only if there's a concrete
+reason.

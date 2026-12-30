@@ -11,18 +11,17 @@ Repeatable procedure to migrate one application from Altus to Sakaar using VolSy
 
 Before starting, verify:
 
-1. **Kubeconfigs exist** at the paths below (or fetch from Doppler):
-   - Altus: `/private/tmp/claude-501/migration-scratch/kubeconfigs/altus.kubeconfig`
-   - Sakaar: `/private/tmp/claude-501/migration-scratch/kubeconfigs/sakaar.kubeconfig`
+1. **Cluster access works.** Run `oc-sa altus <oc arguments>` or `oc-sa sakaar <oc arguments>`; the commands below use it. It asks OpenBao for a cluster-admin token that ends after 12 hours, so no kubeconfig file is needed. Setup and the fallback while OpenBao is down: infra-ops `stacks/openbao/README.md`, section "Cluster access for agents".
 
-2. **Sakaar infra is healthy** — run:
+2. **The store reaches OpenBao.** Both clusters run the ClusterSecretStore `openbao` (`components-infra/external-secrets-store-openbao/`). Each ExternalSecret logs in as its own namespace's `default` service account, with a 10-minute token made for the audience `openbao`, through the JWT login `jwt-altus` or `jwt-sakaar` and the role `apps`. The store reaches OpenBao through the Service `openbao` in namespace `tailscale`: the Tailscale egress proxies forward it over the tailnet to the NAS's Caddy, which serves OpenBao. A namespace reads only `kv/apps/<app>/*` and the `kv/shared/<purpose>/*` entries it is listed for in infra-ops `stacks/openbao/clusters.tf`. The ExternalSecret `openbao-check` in namespace `openbao-check` proves the path: `oc-sa <cluster> get externalsecret -n openbao-check openbao-check` must show `READY` `True`.
+
+3. **Sakaar infra is healthy** — run:
    ```bash
-   KUBECONFIG=/private/tmp/claude-501/migration-scratch/kubeconfigs/sakaar.kubeconfig \
-     oc get applications -n openshift-gitops -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'
+   oc-sa sakaar get applications -n openshift-gitops -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'
    ```
    All infra apps should show Synced/Healthy. restic-rest-server-app must be Running in namespace `restic-rest`.
 
-3. **App name and namespace** — identify the app to migrate (e.g., `silverbullet` in namespace `silverbullet`).
+4. **App name and namespace** — identify the app to migrate (e.g., `silverbullet` in namespace `silverbullet`).
 
 ## Input
 
@@ -38,7 +37,7 @@ When invoking this skill, provide:
 - [ ] **1.1 List the app's PVCs**
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc get pvc -n <NAMESPACE>
+oc-sa altus get pvc -n <NAMESPACE>
 ```
 
 Record each PVC name, size, storageClass, and accessMode.
@@ -46,7 +45,7 @@ Record each PVC name, size, storageClass, and accessMode.
 - [ ] **1.2 List existing ReplicationSources**
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc get replicationsource -n <NAMESPACE>
+oc-sa altus get replicationsource -n <NAMESPACE>
 ```
 
 Identify which PVCs have B2 backups (names ending in `-b2` or `-backup-b2`). Note the last sync time — if stale (>24h old), a fresh backup is needed.
@@ -54,18 +53,18 @@ Identify which PVCs have B2 backups (names ending in `-b2` or `-backup-b2`). Not
 - [ ] **1.3 Check for CNPG databases**
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc get cluster.postgresql.cnpg.io -n <NAMESPACE> 2>/dev/null
+oc-sa altus get cluster.postgresql.cnpg.io -n <NAMESPACE> 2>/dev/null
 ```
 
 If a CNPG cluster exists, the database migration is separate from PVC migration — CNPG has its own backup/restore mechanism. Note the cluster name for Phase 4.
 
-- [ ] **1.4 Identify app-specific Doppler secrets**
+- [ ] **1.4 Identify the app's OpenBao entries**
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc get externalsecret -n <NAMESPACE> -o custom-columns='NAME:.metadata.name,STORE:.spec.secretStoreRef.name,KEYS:.spec.data[*].remoteRef.key'
+oc-sa altus get externalsecret -n <NAMESPACE> -o custom-columns='NAME:.metadata.name,STORE:.spec.secretStoreRef.name,KEYS:.spec.data[*].remoteRef.key'
 ```
 
-Verify every referenced entry exists: `sec names apps/<app>` and `sec names shared` on knowhere.
+Verify every referenced entry and field exists, without printing a value: `sec names apps/<app>` and `sec names shared` list the entries, their fields and age. App entries are `apps/<app>/<name>`, values several apps share are `shared/<purpose>/<name>` (`docs/adding-apps.md`, section "Secrets").
 
 - [ ] **1.5 Read the app's Application manifest**
 
@@ -84,7 +83,7 @@ Read `components-apps/<APP_NAME>/` in the home-ops repo:
 For each PVC that has a B2 ReplicationSource:
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc patch replicationsource <name>-b2 -n <NAMESPACE> \
+oc-sa altus patch replicationsource <name>-b2 -n <NAMESPACE> \
   --type merge -p "{\"spec\":{\"trigger\":{\"manual\":\"migrate-$(date +%s)\"}}}"
 ```
 
@@ -95,7 +94,7 @@ This triggers an immediate one-shot backup to B2.
 Poll until `lastSyncTime` updates:
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc get replicationsource <name>-b2 -n <NAMESPACE> \
+oc-sa altus get replicationsource <name>-b2 -n <NAMESPACE> \
   -o jsonpath='{.status.lastSyncTime}'
 ```
 
@@ -106,7 +105,7 @@ Wait until the timestamp is newer than before the trigger. Also check `.status.c
 If the app has a CNPG cluster:
 
 ```bash
-KUBECONFIG=<altus-kubeconfig> oc apply -f - <<EOF
+oc-sa altus apply -f - <<EOF
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
 metadata:
@@ -149,9 +148,8 @@ The kustomization.yaml should reference this file as a resource (replacing the b
 
 The app's `backup/` directory references the Altus local restic-rest-server. For Sakaar:
 - Create `backup/overlays/sakaar/` if needed
-- Update the restic repo URL Doppler key references:
-  - Change `<APP>_REST_REPO_LOCAL` → create a new Doppler key `<APP>_REST_REPO_SAKAAR` pointing to Sakaar's restic-rest-server (`rest:http://restic-rest-server-app.restic-rest:8000/<app>-data/`)
-  - Or if using the same key name, update the Doppler value for Sakaar's context
+- The repository comes from the `<APP>_<VOLUME>_REST_REPO_LOCAL` field of the OpenBao entry `shared/backup/local`. It names an in-cluster service that resolves on both clusters, so the field normally stays as it is.
+  - If Sakaar needs a different repository, add a field `<APP>_<VOLUME>_REST_REPO_SAKAAR` to that entry (`sec set shared/backup/local <field> --replace`, value on stdin) and patch the overlay's `property` to it.
 - B2 backup config can remain unchanged (same B2 bucket)
 
 **Decision point:** If the app only needs B2 backup (no local rest server backup), skip local restic config.
@@ -204,7 +202,7 @@ git push
 - [ ] **4.3 Wait for ArgoCD to deploy**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get application <APP_NAME> -n openshift-gitops -w
+oc-sa sakaar get application <APP_NAME> -n openshift-gitops -w
 ```
 
 Wait for `Synced`/`Healthy` (or `Progressing` if first deploy). If the app stays `Unknown` or `OutOfSync`, check:
@@ -221,7 +219,7 @@ Wait for `Synced`/`Healthy` (or `Progressing` if first deploy). If the app stays
 The ReplicationDestination needs a restic secret pointing to the B2 repo. Create an ExternalSecret or direct secret:
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc apply -f - <<EOF
+oc-sa sakaar apply -f - <<EOF
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -247,7 +245,7 @@ EOF
 
 Verify the secret was created:
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get secret restic-restore-b2 -n <NAMESPACE>
+oc-sa sakaar get secret restic-restore-b2 -n <NAMESPACE>
 ```
 
 - [ ] **5.2 Scale down the app**
@@ -255,7 +253,7 @@ KUBECONFIG=<sakaar-kubeconfig> oc get secret restic-restore-b2 -n <NAMESPACE>
 The target PVC must not be in use during restore:
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc scale deployment/<APP_NAME>-app -n <NAMESPACE> --replicas=0
+oc-sa sakaar scale deployment/<APP_NAME>-app -n <NAMESPACE> --replicas=0
 ```
 
 Wait for pods to terminate.
@@ -263,7 +261,7 @@ Wait for pods to terminate.
 - [ ] **5.3 Create ReplicationDestination**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc apply -f - <<EOF
+oc-sa sakaar apply -f - <<EOF
 apiVersion: volsync.backube/v1alpha1
 kind: ReplicationDestination
 metadata:
@@ -282,7 +280,7 @@ EOF
 - [ ] **5.4 Wait for restore completion**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get replicationdestination <PVC_NAME>-restore -n <NAMESPACE> -w
+oc-sa sakaar get replicationdestination <PVC_NAME>-restore -n <NAMESPACE> -w
 ```
 
 Wait for `.status.lastSyncTime` to be set and `.status.conditions` to show success.
@@ -290,14 +288,14 @@ Wait for `.status.lastSyncTime` to be set and `.status.conditions` to show succe
 - [ ] **5.5 Scale the app back up**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc scale deployment/<APP_NAME>-app -n <NAMESPACE> --replicas=1
+oc-sa sakaar scale deployment/<APP_NAME>-app -n <NAMESPACE> --replicas=1
 ```
 
 - [ ] **5.6 Clean up restore resources**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc delete replicationdestination <PVC_NAME>-restore -n <NAMESPACE>
-KUBECONFIG=<sakaar-kubeconfig> oc delete externalsecret restic-restore-b2 -n <NAMESPACE>
+oc-sa sakaar delete replicationdestination <PVC_NAME>-restore -n <NAMESPACE>
+oc-sa sakaar delete externalsecret restic-restore-b2 -n <NAMESPACE>
 ```
 
 ### Phase 5b: Restore CNPG Database (if applicable)
@@ -311,7 +309,7 @@ The Sakaar CNPG cluster spec should include a `bootstrap.recovery` section point
 - [ ] **6.1 Verify pod status**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get pods -n <NAMESPACE>
+oc-sa sakaar get pods -n <NAMESPACE>
 ```
 
 All pods should be Running/Ready.
@@ -319,7 +317,7 @@ All pods should be Running/Ready.
 - [ ] **6.2 Verify ArgoCD status**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get application <APP_NAME> -n openshift-gitops \
+oc-sa sakaar get application <APP_NAME> -n openshift-gitops \
   -o custom-columns='SYNC:.status.sync.status,HEALTH:.status.health.status'
 ```
 
@@ -328,7 +326,7 @@ Should show Synced/Healthy.
 - [ ] **6.3 Verify route/ingress (if applicable)**
 
 ```bash
-KUBECONFIG=<sakaar-kubeconfig> oc get route -n <NAMESPACE>
+oc-sa sakaar get route -n <NAMESPACE>
 ```
 
 Check the route hostname resolves and returns a valid response:
