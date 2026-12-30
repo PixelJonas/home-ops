@@ -2,8 +2,9 @@
 # Starknet VM's run-user egress filter (infra-ops host_vars/starknet.yml,
 # destination gitea-http) opens exactly one private address on TCP 3000, and
 # its managed git config rewrites the Gitea URL to http://<this ClusterIP>:3000.
-# infra-ops' Doppler key STARKNET_EGRESS_GITEA_HTTP_ADDRESSES (infra-ops/prd)
-# must equal spec.clusterIP below.
+# infra-ops' STARKNET_EGRESS_GITEA_HTTP_ADDRESSES (OpenBao entry
+# infra/starknet/host, field egress_gitea_http_addresses) must equal
+# spec.clusterIP below.
 #
 # The ClusterIP is pinned so that it can't move, and it is owned here so that
 # removing another feature's Service (gitea-actions-tailnet) can't leave the
@@ -13,7 +14,7 @@
 # 172.30.0.1 (kubernetes) and 172.30.0.10 (dns-default).
 #
 # spec.clusterIP is immutable: changing it means recreating the Service and
-# updating the Doppler key plus an infra-ops converge in the same window.
+# updating that OpenBao field plus an infra-ops converge in the same window.
 # Removing this Service makes git from the VM fail closed. Not gitea-app-http:
 # it is headless, so it has no address to filter on.
 #
