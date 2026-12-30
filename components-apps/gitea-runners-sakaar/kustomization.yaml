@@ -7,4 +7,5 @@ resources:
   - externalsecret.yaml
   - networkpolicy.yaml
   - gitea-egress.yaml
+  - tailnet-dns.yaml
   - gitea-runners-sakaar-app.yaml

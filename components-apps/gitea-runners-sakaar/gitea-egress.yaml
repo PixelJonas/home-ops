@@ -43,3 +43,27 @@ spec:
     - port: 3000
       protocol: TCP
       name: http
+---
+# The same path over HTTPS: the egress to altus' Ingress gitea-actions-https
+# (components-apps/gitea/gitea-actions-https-ingress.yaml), which terminates
+# TLS with a ts.net certificate. Runners and job containers connect to
+# https://gitea-actions-https.tailbcdef.ts.net itself, not to this Service:
+# the operator's nameserver (tailnet-dns.yaml) answers that name with the
+# ClusterIP of the operator's Service behind this one. This Service only tells
+# the operator which tailnet name and port to forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea-https
+  namespace: gitea-runners
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    tailscale.com/tailnet-fqdn: "gitea-actions-https.tailbcdef.ts.net"
+    tailscale.com/proxy-group: "gitea-egress"
+spec:
+  type: ExternalName
+  externalName: "placeholder"
+  ports:
+    - port: 443
+      protocol: TCP
+      name: https

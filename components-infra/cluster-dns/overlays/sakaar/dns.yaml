@@ -1,4 +1,4 @@
-# Cluster DNS forward zone for janz.digital on sakaar.
+# Cluster DNS forward zones on sakaar: janz.digital, and one tailnet name.
 #
 # The hypervisor uses Tailscale MagicDNS, whose tailnet-wide split-DNS route
 # sends janz.digital to the home AdGuard resolver, which is unreachable from
@@ -11,6 +11,12 @@
 # DNS to 1.1.1.1 answers, UDP times out). Public answers are what sakaar needs
 # (Cloudflare-proxied names); internal-only names under the zone never resolved
 # here anyway.
+#
+# gitea-actions-https.<tailnet>.ts.net goes to the Tailscale operator's
+# nameserver (static ClusterIP, components-apps/gitea-runners-sakaar/
+# tailnet-dns.yaml), which answers with the in-cluster egress proxy to Gitea's
+# HTTPS Ingress on altus. The zone is that single name, so every other ts.net
+# name resolves as before (not at all).
 #
 # ServerSideApply: Argo owns only spec.servers; the DNS operator keeps the rest.
 # Delete=false/Prune=false: removing this app must never delete dns.operator
@@ -33,3 +39,10 @@ spec:
         upstreams:
           - 1.1.1.1
           - 1.0.0.1
+    - name: tailnet-gitea-actions-https
+      zones:
+        - gitea-actions-https.tailbcdef.ts.net
+      forwardPlugin:
+        policy: Random
+        upstreams:
+          - 172.30.0.53
