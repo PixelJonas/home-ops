@@ -121,7 +121,7 @@ The database and `config/config.php` are one unit. Restore them from the
 **same night**, never one of them alone and never a DB dump onto a freshly
 generated `config.php`. `config.php` lives only on the app-data PVC
 (`nextcloud-app-nextcloud`, subPath `config`, mounted at
-`/var/www/html/config`); there is no copy in Git or Doppler, and the
+`/var/www/html/config`); there is no copy in Git or OpenBao, and the
 Nextcloud image writes a brand-new one with a new random `secret` whenever
 it finds the PVC empty and installs.
 
@@ -556,8 +556,9 @@ occ() { oc exec -n nextcloud deploy/nextcloud-app -c nextcloud -- \
 3. **Logins and tokens.** Web login with password and TOTP code for both
    users. An existing app password still works (it is stored hashed and
    encrypted with `secret` in `oc_authtoken`): a `PROPFIND` with one of
-   them returns `207`, e.g. the Home Assistant CalDAV or contacts sync
-   password from Doppler, read into a netrc file as in the Secrets rules,
+   them returns `207`, e.g. the contacts sync account: OpenBao
+   `infra/contacts-sync/app`, fields `nextcloud_username` and
+   `nextcloud_app_password`, read into a netrc file as in the Secrets rules,
    never onto the command line.
 
 4. **WebDAV write test (MKCOL/PUT/DELETE).** With an app password of a real
@@ -631,7 +632,7 @@ fresh dump first.
 | `contacts/federations_cache` | `occ config:app:delete contacts federations_cache`; it is a cache. |
 | Other `$AppConfigEncryption$` rows | Find with the crypto check; delete if the app regenerates them, otherwise re-enter the value in the app's settings. |
 | TOTP secrets | `occ twofactorauth:disable <user> totp`, user re-enrolls (backup codes stay valid, they are hashes). |
-| App passwords / sessions (`oc_authtoken`) | Unusable: delete in Settings → Security (or `occ user:auth-tokens:delete`) and create new ones; update Doppler (`*_APP_PASSWORD`) and every client that used one (CalDAV/CardDAV, Home Assistant, desktop and mobile sync). |
+| App passwords / sessions (`oc_authtoken`) | Unusable: delete in Settings → Security (or `occ user:auth-tokens:delete`) and create new ones; update the OpenBao fields that hold them (`infra/contacts-sync/app` `nextcloud_app_password`; `infra/hogwarts/host` `files_nextcloud_app_password`, `mcgonagall_nextcloud_app_password`; `infra/knowhere/host` `happy_nextcloud_app_password`, `jarvis_nextcloud_app_password`; the Mac's CalDAV entry under `infra/`, field `app_password`) and every client that used one (CalDAV/CardDAV, Home Assistant, desktop and mobile sync). |
 | files_external credentials, OAuth2 clients | Re-enter the credentials / recreate the client. |
 
 Then rerun the post-restore checklist.
@@ -660,7 +661,7 @@ can turn it off early. Order:
 2026-08-09 both Backblaze B2 buckets (`volsync-nextcloud-database`,
 `volsync-nextcloud-data`) exist and all four `ReplicationSource`s covering
 the *original* two PVCs (`data-backup`/`data-backup-b2`/`database-backup`/
-`database-backup-b2`) are confirmed `Successful` — a Doppler-side hostname
+`database-backup-b2`) are confirmed `Successful` — a hostname
 bug that was silently crash-looping the local (non-B2) `data-backup` leg
 has since been found and fixed. This runbook's restore steps 1-4, 5, and
 6-10 are ready to dry-run for real. Step 5a (the newer user-file-data PVC)
