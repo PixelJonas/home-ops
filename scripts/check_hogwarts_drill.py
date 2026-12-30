@@ -23,7 +23,7 @@ What is asserted (components-infra/hogwarts/drill/README.md):
     no ReplicationSource, no Telegram or Tailscale reference, no host
     namespaces (hostNetwork/hostPID/hostIPC) and no privileged container;
   - ExternalSecrets: exactly secretStoreRef + target + data (no dataFrom, so
-    never a whole Doppler config), the store and target pinned, exactly the
+    never a whole OpenBao entry), the store and target pinned, exactly the
     expected keys;
   - the VM is hogwarts-restore, Halted, home disk = PVC home-test, pod network
     with exactly one masquerade interface;
