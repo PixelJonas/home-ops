@@ -137,9 +137,12 @@ oc patch replicationdestination <rd> -n <ns> --type merge -p '{"spec":{"paused":
 ```
 
 For a restore into a **scratch namespace** (a rehearsal or a side-by-side check),
-recreate the app's ExternalSecret *spec* there (same Doppler key references, new
-metadata), wait for it to be Ready, and restore into a scratch PVC. Never copy the
-generated Secret object.
+recreate the app's ExternalSecret *spec* there (same OpenBao `key` and `property`
+references, new metadata), wait for it to be Ready, and restore into a scratch PVC.
+Never copy the generated Secret object. The store `openbao` answers only a
+namespace that infra-ops `stacks/openbao/clusters.tf` maps to the app's folder
+(e.g. `hogwarts-restore`), and for `shared/...` entries one listed in `shared`;
+add the scratch namespace there and apply that stack first.
 
 ## 3. Verify without changing anything
 

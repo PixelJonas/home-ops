@@ -53,8 +53,9 @@ tea api -X POST repos/jonas/<repo>/push_mirrors-sync
   checks were dropped there, queued Renovate PRs merged at once and put
   GitHub's `main` ahead of Gitea's.
 - Authentication failed: the token is gone. It is a fine-grained GitHub token
-  for exactly these two repos (Contents and Workflows: write), kept in Doppler
-  infra-ops/prd as `GITHUB_OPS_MIRROR_PAT`. After replacing it there, delete the
+  for exactly these two repos (Contents and Workflows: write), kept in OpenBao
+  `kv-root/github/takeover`, field `ops_mirror_pat` (takeover level: no app or
+  agent policy names it). After replacing it there, delete the
   push mirror in Gitea and create it again with the new token.
 - Until it works again, `git push github origin/main:main` from a clone deploys
   what is merged.

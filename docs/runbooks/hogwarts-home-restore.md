@@ -10,7 +10,7 @@ infra-ops `docs/agents/hogwarts-spec-2026-11-06.md` section 10.
 
 | Disk | PVC | Backup | After loss |
 |---|---|---|---|
-| `/home` (both accounts, Hermes state of Julia's agents) | `hogwarts-home`, 60Gi Filesystem, holds one `disk.img` | ReplicationSource `home-backup`, daily 04:15, restic REST server (repo `HOGWARTS_HOME_REST_REPO_LOCAL`, Doppler `homelab/home`), copyMethod Snapshot | this runbook |
+| `/home` (both accounts, Hermes state of Julia's agents) | `hogwarts-home`, 60Gi Filesystem, holds one `disk.img` | ReplicationSource `home-backup`, daily 04:15, restic REST server (OpenBao `shared/backup/local`, field `HOGWARTS_HOME_REST_REPO_LOCAL`), copyMethod Snapshot | this runbook |
 | root disk (OS, packages) | `hogwarts-rootdisk`, Block | none, by design | rebuild, see the last section |
 
 restic stores the whole `disk.img` (the guest's ext4 image, chunk-deduplicated),
@@ -375,7 +375,8 @@ with Replace or Force to get past it.
 
 Run before the first Ansible run against the VM. From knowhere, SSH in over
 the pod network with the admin key (`ssh <admin>@hogwarts-ssh.hogwarts.svc`);
-`<admin>` and `<julia>` are the two account names from Doppler. Every line
+`<admin>` and `<julia>` are the two account names cloud-init got: fields
+`ssh_user` and `primary_user` of the OpenBao entry `apps/hogwarts/app`. Every line
 must show the expected result; on any mismatch stop the VM
 (`virtctl stop hogwarts -n hogwarts`) and run no Ansible.
 
