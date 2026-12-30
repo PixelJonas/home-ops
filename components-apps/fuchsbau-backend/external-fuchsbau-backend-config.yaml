@@ -40,3 +40,11 @@ spec:
       remoteRef:
         key: apps/fuchsbau-backend/app
         property: google_photos_albums
+    - secretKey: ALBUM_SYNC_IMMICH_KEYS
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: album_sync_immich_keys
+    - secretKey: ALBUM_SYNC_IMMICH_ALBUMS
+      remoteRef:
+        key: apps/fuchsbau-backend/app
+        property: album_sync_immich_albums

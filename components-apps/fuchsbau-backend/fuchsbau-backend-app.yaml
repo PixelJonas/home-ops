@@ -69,6 +69,12 @@ spec:
                   GOOGLE_PHOTOS_ALBUMS:
                     valueFrom:
                       secretKeyRef: {name: fuchsbau-backend-config, key: GOOGLE_PHOTOS_ALBUMS}
+                  ALBUM_SYNC_IMMICH_KEYS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: ALBUM_SYNC_IMMICH_KEYS}
+                  ALBUM_SYNC_IMMICH_ALBUMS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: ALBUM_SYNC_IMMICH_ALBUMS}
                 resources:
                   requests: {cpu: 20m, memory: 128Mi}
                   limits: {memory: 512Mi}
