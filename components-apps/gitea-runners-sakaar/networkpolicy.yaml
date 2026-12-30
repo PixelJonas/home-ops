@@ -4,10 +4,11 @@
 # this policy limits them too.
 #
 # In-cluster, the runner needs only the gitea-egress proxy pod in tailscale
-# (gitea-egress.yaml): its registered address and the artifact uploads go
-# there and over the tailnet to Gitea on altus. Checkout and API calls use
-# Gitea's public URL (Cloudflare). It pulls job images and actions from public
-# registries/GitHub, and talks to dind over a unix socket. The internet rule
+# (gitea-egress.yaml): its registered address resolves to the operator's
+# Service in front of that pod, so the runner protocol, artifacts, checkout
+# and API calls go there and over the tailnet to Gitea's HTTPS Ingress on
+# altus. It pulls job images and actions from public registries/GitHub, and
+# talks to dind over a unix socket. The internet rule
 # excludes RFC 1918, CGNAT (100.64.0.0/10) and link-local, which also covers
 # the cluster network (10.128.0.0/14), the Service network (172.30.0.0/16),
 # the node and the libvirt NAT, so a job can't reach the API server, other
@@ -41,8 +42,9 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # The operator picks the proxy's target port per egress Service
-    # (litellm-egress got 10078), so no port here. The selector matches the
+    # Policies see the pod after the operator Service's DNAT, and the
+    # operator picks the proxy's target port per egress Service (litellm-egress
+    # got 10078), so no port here. The selector matches the
     # gitea-egress ProxyGroup's pods only, not egress-proxies.
     - to:
         - namespaceSelector:

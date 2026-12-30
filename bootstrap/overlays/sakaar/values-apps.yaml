@@ -69,8 +69,8 @@ applications:
       - RespectIgnoreDifferences=true
     extraFields: |
       ignoreDifferences:
-        # The Tailscale operator writes the egress Services' externalName
-        # (gitea and gitea-https, components-apps/gitea-runners-sakaar/
+        # The Tailscale operator writes the egress Service's externalName
+        # (gitea-https, components-apps/gitea-runners-sakaar/
         # gitea-egress.yaml). No name: every Service in the namespace is an
         # egress Service. No `group:` key, as for litellm-egress in
         # values-infra.yaml.
