@@ -12,7 +12,7 @@
 #      (verified on altus 2026-11-06: all are ClusterIP Services on the pod
 #      network, none on the LAN/NAS; the knowhere agents already use the
 #      *.svc URLs for LiteLLM, Paperless, Qdrant and Nextcloud DAV). The
-#      HOGWARTS_*_URL values in Doppler must point at these Services:
+#      HOGWARTS_*_URL settings must point at these Services:
 #        LiteLLM   litellm-app.litellm.svc:4000         -> pod :4000
 #        Nextcloud nextcloud-app.nextcloud.svc:8080     -> pod :80
 #        Paperless paperless-ng.paperless.svc:8000      -> pod :8000
