@@ -1,0 +1,27 @@
+# The operator's nameserver for ts.net names of egress Services. For a
+# ProxyGroup egress it answers the tailnet-fqdn with the ClusterIP of the
+# operator's Service in tailscale, which forwards the port to the proxy pod.
+# Cluster DNS sends only gitea-actions-https.tailbcdef.ts.net here
+# (components-infra/cluster-dns/overlays/sakaar/dns.yaml), so the runners and
+# their dind job containers resolve that name and nothing else changes. Static
+# ClusterIP in the Service network's static band, because the DNS operator
+# forwards to an IP. Cluster-scoped; the operator deploys the nameserver into
+# tailscale (SA nameserver, covered by the namespace-wide SCC grant).
+# Bump the image tag together with the tailscale-operator chart
+# (components-infra/tailscale-operator/base/kustomization.yaml); Renovate
+# doesn't track `repo:`/`tag:` pairs.
+apiVersion: tailscale.com/v1alpha1
+kind: DNSConfig
+metadata:
+  name: ts-dns
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  nameserver:
+    image:
+      # Fully qualified, so CRI-O needs no short-name resolution.
+      repo: docker.io/tailscale/k8s-nameserver
+      tag: v1.106.6
+    service:
+      clusterIP: 172.30.0.53
