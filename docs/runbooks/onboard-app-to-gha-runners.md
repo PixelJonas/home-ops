@@ -18,10 +18,12 @@ for the history of why this replaced one-App-per-repo).
 - **One shared namespace** (`arc-runners`) hosts every runner scale-set's
   pods — do **not** create a new namespace.
 - **One shared credential Secret** (`gha-runners-github-secret`, in
-  `arc-runners`, sourced from Doppler `homelab/home` keys
-  `GHA_RUNNERS_{APP_ID,INSTALLATION_ID,PRIVATE_KEY}` via the
-  `doppler-cluster` ClusterSecretStore) — do **not** create new Doppler
-  keys or a new ExternalSecret for a new repo.
+  `arc-runners`). Its ExternalSecret,
+  `components-infra/gha-runners-shared/externalsecret.yaml`, reads the
+  OpenBao entry `apps/arc-runners/github-app`, fields `app_id`,
+  `installation_id` and `private_key`, through the ClusterSecretStore
+  `openbao`. Do **not** create a new OpenBao entry or a new ExternalSecret
+  for a new repo.
 - **One `RunnerScaleSet` Helm release per repo is still required** — this
   is an unavoidable GitHub constraint, not a gap in the design: a
   personal GitHub account (not an org) can only register self-hosted
@@ -47,9 +49,10 @@ pattern from whichever is closer to the new repo's needs.
    Jonas — GitHub App installation scope isn't something to change via
    API/Terraform in this setup). If it's already set to "All
    repositories," nothing to do here.
-2. **Sakaar kubeconfig** — fetch `SAKAAR_OCP_CLAUDE_KUBECONFIG` from
-   Doppler (`infra-ops/prd`) per this repo's CLAUDE.md safe-CLI pattern,
-   to verify things land correctly later.
+2. **Sakaar access**: run `oc-sa sakaar <oc arguments>` to
+   check later that things landed. It asks OpenBao for a cluster-admin
+   token that ends after 12 hours; see infra-ops `stacks/openbao/README.md`,
+   section "Cluster access for agents".
 3. Decide the repo's runner scaling profile: `minRunners` (0 if the repo
    is low-traffic and cold-start latency is acceptable; 1+ to keep a warm
    runner), `maxRunners` (upper bound on concurrent jobs).
@@ -177,10 +180,9 @@ pattern from whichever is closer to the new repo's needs.
 
 - [ ] **6. Verify live**
   ```bash
-  export KUBECONFIG=<sakaar-kubeconfig>
-  oc get application gha-runner-scale-set-<repo> -n openshift-gitops \
+  oc-sa sakaar get application gha-runner-scale-set-<repo> -n openshift-gitops \
     -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status
-  oc get autoscalingrunnerset -n arc-runners
+  oc-sa sakaar get autoscalingrunnerset -n arc-runners
   ```
   Trigger one real workflow run in the target repo and confirm a runner
   pod actually appears in `arc-runners` and the job completes — don't
