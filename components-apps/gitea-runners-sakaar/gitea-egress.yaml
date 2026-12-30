@@ -1,17 +1,18 @@
 # The runners' path to Gitea without Cloudflare: a dedicated egress
-# ProxyGroup on the tailnet to altus' Service gitea/gitea-actions-tailnet
-# (Gitea's plain-HTTP port, components-apps/gitea/
-# gitea-actions-tailnet-service.yaml). The runners register
-# http://gitea.gitea-runners.svc.cluster.local:3000 as their address, and Gitea
-# echoes that host back in the artifact upload URLs, so the runner protocol and
-# artifacts skip Cloudflare, which challenges sakaar's chunk uploads. Checkout
-# and API calls from jobs still use the public URL (Gitea's ROOT_URL).
-# Plan: infra-ops docs/agents/sakaar-gitea-direct-plan-2026-12-06.md.
+# ProxyGroup on the tailnet to altus' Ingress gitea/gitea-actions-https
+# (components-apps/gitea/gitea-actions-https-ingress.yaml), which terminates
+# TLS with a ts.net certificate. The runners register
+# https://gitea-actions-https.tailbcdef.ts.net as their address, and Gitea
+# echoes that host back in the artifact upload URLs, so the runner protocol,
+# artifacts, checkout and API calls skip Cloudflare, which challenges sakaar's
+# chunk uploads. taxbuddy's release job (ARC runners on sakaar) calls Gitea's
+# API the same way. Plan: infra-ops
+# docs/agents/sakaar-gitea-direct-plan-2026-12-06.md.
 #
 # Own ProxyGroup, not egress-proxies: the runner NetworkPolicy opens this proxy
 # pod, and egress-proxies also forwards litellm-egress to the NAS Caddy. The
 # infra-ops Tailscale ACL lets tag:sakaar-gitea-egress reach only
-# tag:gitea-actions on tcp:3000.
+# tag:gitea-actions on tcp:443.
 apiVersion: tailscale.com/v1alpha1
 kind: ProxyGroup
 metadata:
@@ -25,32 +26,12 @@ spec:
   tags:
     - tag:sakaar-gitea-egress
 ---
-# The operator points externalName at the ClusterIP Service it creates in
-# tailscale (ignoreDifferences in bootstrap/overlays/sakaar/values-apps.yaml).
-apiVersion: v1
-kind: Service
-metadata:
-  name: gitea
-  namespace: gitea-runners
-  annotations:
-    argocd.argoproj.io/sync-wave: "30"
-    tailscale.com/tailnet-fqdn: "gitea-actions.tailbcdef.ts.net"
-    tailscale.com/proxy-group: "gitea-egress"
-spec:
-  type: ExternalName
-  externalName: "placeholder"
-  ports:
-    - port: 3000
-      protocol: TCP
-      name: http
----
-# The same path over HTTPS: the egress to altus' Ingress gitea-actions-https
-# (components-apps/gitea/gitea-actions-https-ingress.yaml), which terminates
-# TLS with a ts.net certificate. Runners and job containers connect to
-# https://gitea-actions-https.tailbcdef.ts.net itself, not to this Service:
-# the operator's nameserver (tailnet-dns.yaml) answers that name with the
-# ClusterIP of the operator's Service behind this one. This Service only tells
-# the operator which tailnet name and port to forward.
+# Clients connect to https://gitea-actions-https.tailbcdef.ts.net itself, not
+# to this Service: the operator's nameserver (tailnet-dns.yaml) answers that
+# name with the ClusterIP of the operator's Service behind this one. This
+# Service only tells the operator which tailnet name and port to forward. The
+# operator points externalName at that ClusterIP Service in tailscale
+# (ignoreDifferences in bootstrap/overlays/sakaar/values-apps.yaml).
 apiVersion: v1
 kind: Service
 metadata:

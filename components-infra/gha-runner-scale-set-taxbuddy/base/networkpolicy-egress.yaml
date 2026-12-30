@@ -67,8 +67,9 @@ spec:
     # taxbuddy's release job opens its digest PRs on Gitea (jonas/home-ops).
     # Cloudflare challenges API calls from sakaar, so it takes the Gitea
     # runners' tailnet proxy (components-apps/gitea-runners-sakaar/
-    # gitea-egress.yaml), which reaches nothing but Gitea's HTTP port. The
-    # operator picks the proxy's target port, so no port here.
+    # gitea-egress.yaml) at https://gitea-actions-https.tailbcdef.ts.net,
+    # which reaches nothing but Gitea's HTTPS Ingress. The operator picks the
+    # proxy's target port, so no port here.
     - to:
         - namespaceSelector:
             matchLabels:

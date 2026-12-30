@@ -1,15 +1,18 @@
 # Gitea over HTTPS on the tailnet, for sakaar's Actions runners only: the
 # operator's Ingress proxy terminates TLS with a Let's Encrypt certificate for
 # gitea-actions-https.<tailnet>.ts.net and forwards to gitea-actions-tailnet
-# (port 3000). It replaces the plain-HTTP exposure of that Service, whose only
+# (port 3000). It replaced the plain-HTTP exposure of that Service, whose only
 # protection was WireGuard (classical crypto; post-quantum audit 2026-12-30).
 # Publicly trusted, so the runners' dind job containers need no custom CA.
 # Plan: infra-ops docs/agents/sakaar-gitea-direct-plan-2026-12-06.md.
 #
 # The proxy sets X-Forwarded-Proto: https and keeps the Host header, so Gitea
 # builds artifact upload URLs as https://gitea-actions-https.<tailnet>.ts.net.
-# Same tag as the plain-HTTP node: the infra-ops Tailscale ACL lets only
-# tag:sakaar-gitea-egress reach tag:gitea-actions, on tcp:443 and tcp:3000.
+# The infra-ops Tailscale ACL lets only tag:sakaar-gitea-egress reach
+# tag:gitea-actions, on tcp:443. The operator's ingress proxy
+# (ts-gitea-actions-https-<suffix> in tailscale) runs under its own SA, which
+# gets the privileged SCC through the namespace-wide grant in
+# components-infra/tailscale-operator/base/proxies-scc-fix.yaml.
 # Needs HTTPS certificates enabled in the tailnet (admin console, DNS page).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
