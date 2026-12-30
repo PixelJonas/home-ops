@@ -353,9 +353,9 @@ Examples in this repo: [n8n.yaml](../components-apps/n8n/n8n.yaml).
 
 App secrets live in OpenBao; both clusters read them through the store `openbao`.
 
-1. Create it: `sec set apps/<app>/<name> <field>` on knowhere (value on stdin,
-   or `--generate 40`). Change one later with `--replace`. A value several
-   apps need is kept once, under `shared/<purpose>/<name>`.
+1. Create it: `sec set apps/<app>/<name> <field>` on the agents' host (value
+   on stdin, or `--generate 40`). Change one later with `--replace`. A value
+   several apps need is kept once, under `shared/<purpose>/<name>`.
 2. A new namespace, or a new reader of a shared value: add it in infra-ops
    `stacks/openbao/clusters.tf` and apply that stack. A namespace reads
    `kv/apps/<app>/*` and the shared purposes it is listed for, nothing else.
