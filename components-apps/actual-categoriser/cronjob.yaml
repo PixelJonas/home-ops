@@ -4,8 +4,10 @@
 #
 # There is no image for the program: the init container copies the source
 # from the ConfigMap and runs npm ci against package-lock.json. better-sqlite3
-# 13.x carries its N-API binaries inside the npm package and has no install
-# script, so nothing is compiled and nothing but the npm registry is fetched.
+# 13.x carries its N-API binaries inside the npm package. It also ships a
+# binding.gyp, for which npm runs `node-gyp rebuild` by itself; that needs
+# nodejs.org, which the egress rules block. --ignore-scripts skips it, so only
+# the npm registry is fetched.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -42,7 +44,7 @@ spec:
               workingDir: /app
               command: ["sh", "-c"]
               args:
-                - cp /src/* /app/ && npm ci --omit=dev --no-audit --no-fund --loglevel=warn
+                - cp /src/* /app/ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
               env:
                 - name: HOME
                   value: /tmp

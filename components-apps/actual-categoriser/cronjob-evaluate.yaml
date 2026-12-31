@@ -46,7 +46,7 @@ spec:
               workingDir: /app
               command: ["sh", "-c"]
               args:
-                - cp /src/* /app/ && npm ci --omit=dev --no-audit --no-fund --loglevel=warn
+                - cp /src/* /app/ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
               env:
                 - name: HOME
                   value: /tmp
