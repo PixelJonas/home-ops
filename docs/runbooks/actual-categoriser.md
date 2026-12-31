@@ -99,6 +99,8 @@ both files.
   `apps/actual-categoriser/fastmail` (`api_token`). The namespace must be
   listed for the shared purpose `actual-budget` in infra-ops
   `stacks/openbao/clusters.tf`.
-- Init container `install` fails: npm could not reach `registry.npmjs.org` or
-  the better-sqlite3 build failed. See `egressfirewall.yaml` and the init
-  container's log.
+- Init container `install` fails: npm could not reach `registry.npmjs.org`.
+  See `egressfirewall.yaml` and the init container's log.
+- `actual-categoriser failed: TypeError` after a wait: a connection to Fastmail
+  was blocked. The JMAP session on `api.fastmail.com` names the host for all
+  further calls (`apiUrl`); it must be in `egressfirewall.yaml`.
