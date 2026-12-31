@@ -16,6 +16,7 @@ import { openActual } from './actual.mjs';
 import { loadConfig } from './config.mjs';
 import { SafeError } from './errors.mjs';
 import { createJmapClient } from './jmap.mjs';
+import { ledgerPathFor } from './ledger.mjs';
 import { createLogger } from './log.mjs';
 import { renderReport, writeReport } from './report.mjs';
 import { run } from './run.mjs';
@@ -56,7 +57,7 @@ async function main() {
     write: !dryRun,
   });
   try {
-    const result = await run({ actual, mail, config, dryRun, log });
+    const result = await run({ actual, mail, config, dryRun, ledgerPath: ledgerPathFor(reportPath), log });
     await writeReport(reportPath, renderReport(result));
     log.event('report-written');
   } finally {

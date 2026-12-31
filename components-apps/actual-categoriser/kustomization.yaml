@@ -25,6 +25,7 @@ configMapGenerator:
       - app/config.mjs
       - app/errors.mjs
       - app/jmap.mjs
+      - app/ledger.mjs
       - app/log.mjs
       - app/mailparse.mjs
       - app/main.mjs

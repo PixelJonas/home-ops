@@ -2,6 +2,7 @@ import { isAmazon } from './amazon.mjs';
 import { bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
 import { parseConfirmation } from './mailparse.mjs';
 import { matchTransaction } from './matcher.mjs';
+import { openLedger } from './ledger.mjs';
 import { mergeNotes } from './notes.mjs';
 import { selectUncategorised } from './select.mjs';
 
@@ -32,8 +33,10 @@ export function resolveTargets(targets, actualCategories) {
 }
 
 // One pass over Actual. `actual` and `mail` are adapters (see actual.mjs and
-// jmap.mjs); tests pass fakes. In a dry run nothing is written to Actual.
-export async function run({ actual, mail, config, dryRun, log, now = new Date() }) {
+// jmap.mjs); tests pass fakes. In a dry run nothing is written to Actual and
+// the ledger at `ledgerPath` is not touched. In write mode every changed
+// transaction is appended to the ledger right after its update.
+export async function run({ actual, mail, config, dryRun, ledgerPath, log, now = new Date() }) {
   log.event('start', { mode: dryRun ? 'dry-run' : 'write' });
 
   const mapping = resolveTargets(config.targets, await actual.getCategories());
@@ -96,12 +99,19 @@ export async function run({ actual, mail, config, dryRun, log, now = new Date() 
 
   let written = 0;
   if (!dryRun) {
-    for (const change of changes) {
-      const fields = {};
-      if (change.category) fields.category = change.category.categoryId;
-      if (change.notes !== null) fields.notes = change.notes;
-      await actual.updateTransaction(change.tx.id, fields);
-      written += 1;
+    if (!ledgerPath) throw new Error('write mode needs a ledger path');
+    const ledger = await openLedger(ledgerPath);
+    try {
+      for (const change of changes) {
+        const fields = {};
+        if (change.category) fields.category = change.category.categoryId;
+        if (change.notes !== null) fields.notes = change.notes;
+        await actual.updateTransaction(change.tx.id, fields);
+        await ledger.append(change.tx.id, Object.keys(fields), now);
+        written += 1;
+      }
+    } finally {
+      await ledger.close();
     }
   }
 

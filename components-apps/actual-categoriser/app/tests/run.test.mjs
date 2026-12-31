@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { chmod, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createLogger } from '../log.mjs';
 import { isWriteMode } from '../main.mjs';
@@ -59,10 +63,11 @@ function fakeActual() {
 const fakeMail = { fetchEmails: async () => [orderMailA, shipmentMailA1, shipmentMailA2, orderMailB] };
 const now = new Date('2026-11-20T00:00:00Z');
 
-async function runWith(dryRun) {
+async function runWith(dryRun, ledgerPath) {
+  ledgerPath ??= join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
   const actual = fakeActual();
   const lines = [];
-  const result = await run({ actual, mail: fakeMail, config, dryRun, log: createLogger((l) => lines.push(l)), now });
+  const result = await run({ actual, mail: fakeMail, config, dryRun, ledgerPath, log: createLogger((l) => lines.push(l)), now });
   return { actual, lines, result };
 }
 
@@ -84,14 +89,39 @@ test('write mode changes only uncategorised transactions', async () => {
   assert.ok(!actual.calls.some((c) => c[1] === 'off'), 'off-budget account is not read');
 });
 
-test('dry run is the default and writes nothing', async () => {
+test('dry run is the default and writes nothing; write mode records the changed IDs', async () => {
   assert.equal(isWriteMode(false, {}), false);
   assert.equal(isWriteMode(false, { CATEGORISER_WRITE: 'yes please' }), false);
   assert.equal(isWriteMode(true, {}), true);
   assert.equal(isWriteMode(false, { CATEGORISER_WRITE: 'true' }), true);
 
-  const { actual, result } = await runWith(true);
+  const dir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const ledgerPath = join(dir, 'written-ids.jsonl');
+  const { actual, result } = await runWith(true, ledgerPath);
   assert.equal(actual.calls.filter((c) => c[0] === 'updateTransaction').length, 0);
+  assert.ok(!existsSync(ledgerPath), 'a dry run creates no ledger');
+
+  // An existing ledger with wider permissions: write mode appends and sets 0600,
+  // a dry run leaves it as it is.
+  const earlier = '{"id":"earlier","changed":["category"],"run_at":"2026-11-01T00:00:00.000Z"}\n';
+  await writeFile(ledgerPath, earlier);
+  await chmod(ledgerPath, 0o644);
+  await runWith(true, ledgerPath);
+  assert.equal(await readFile(ledgerPath, 'utf8'), earlier);
+  assert.equal((await stat(ledgerPath)).mode & 0o777, 0o644);
+  await runWith(false, ledgerPath);
+  assert.equal((await stat(ledgerPath)).mode & 0o777, 0o600);
+  const ledger = await readFile(ledgerPath, 'utf8');
+  assert.ok(ledger.startsWith(earlier));
+  const records = ledger.slice(earlier.length).trimEnd().split('\n').map((l) => JSON.parse(l));
+  const runAt = now.toISOString();
+  assert.deepEqual(records, [
+    { id: uuid(1), changed: ['category', 'notes'], run_at: runAt },
+    { id: uuid(2), changed: ['category', 'notes'], run_at: runAt },
+    { id: uuid(4), changed: ['category'], run_at: runAt },
+    { id: uuid(11), changed: ['category'], run_at: runAt },
+  ]);
+
   assert.equal(result.changes.length, 4);
   assert.equal(result.counts.written, 0);
   const unclear = Object.fromEntries(result.unclear.map((u) => [u.tx.id, u.reason]));
