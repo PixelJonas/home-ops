@@ -60,7 +60,7 @@ export async function predictAll({ txs, actual, mail, config, since }) {
 
   const predictions = txs.map((tx) => {
     const text = texts.get(tx.id);
-    if (!amazonTx.has(tx)) return { tx, text, ...categoriseBooking(text, config.targets), notes: null, match: null };
+    if (!amazonTx.has(tx)) return { tx, text, ...categoriseBooking(text, config.targets, tx.amount), notes: null, match: null };
     const match = matchTransaction(tx, text, records, config);
     if (match.status !== 'matched') return { tx, text, key: null, reason: match.reason, notes: null, match };
     const categorise = match.chargeItemsKnown ? categoriseItems : categoriseWholeOrder;

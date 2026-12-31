@@ -21,6 +21,22 @@ test('categoriser: word boundaries in the shipped rules hold next to non-ASCII l
   }
   assert.equal(categoriseBooking('Cafeteria Nord', shipped).key, null);
   assert.equal(categoriseItems([{ name: 'Autoöl Reiniger' }], shipped).key, 'household');
+
+  // Short payees match as a whole word only.
+  for (const payee of ['DM', 'dm-drogerie markt sagt danke', 'DM FIL. 1234']) {
+    assert.equal(categoriseBooking(payee, shipped).key, 'household', payee);
+  }
+  assert.equal(categoriseBooking('Admiral Kadmium GmbH', shipped).key, null);
+
+  const newTargets = {
+    'Miete Wohnung Musterstrasse 1': 'housing',
+    'Musterstadt Versicherung AG Beitrag': 'insurance',
+    'VODAFONE GMBH Rechnung': 'subscriptions',
+  };
+  for (const [payee, key] of Object.entries(newTargets)) {
+    assert.equal(categoriseBooking(payee, shipped, -5000).key, key, payee);
+    assert.deepEqual(categoriseBooking(payee, shipped, 5000), { key: null, reason: 'incoming' }, payee);
+  }
 });
 
 test('categoriser: items take the category with the largest share of the amount', () => {
