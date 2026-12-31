@@ -2,8 +2,9 @@
 
 Gives uncategorised Actual Budget transactions a category and writes the
 products of matched Amazon orders into their notes. It runs as a dry run
-unless write mode is switched on. Not deployed yet: the CronJob, its secrets
-and NetworkPolicy come in a later change.
+unless write mode is switched on. It runs daily on altus as the CronJob in
+`../cronjob.yaml`; operating it is described in
+`docs/runbooks/actual-categoriser.md`.
 
 ## What it does
 
