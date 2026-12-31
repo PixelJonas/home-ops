@@ -99,6 +99,82 @@ spec:
                       timeoutSeconds: 10
                       failureThreshold: 3
 
+          # Album send (fuchsbau-backend#88): new Immich photos to the Google
+          # albums, once a day. Its Google credential opens the whole account,
+          # so only this job gets fuchsbau-backend-album-send; the deployment
+          # above, with the hourly sync, never does. Suspended until Jonas's
+          # first live run (README).
+          album-send:
+            type: cronjob
+            forceRename: fuchsbau-backend-album-send
+            cronjob:
+              schedule: "0 19 * * *"
+              timeZone: Europe/Berlin
+              suspend: true
+              concurrencyPolicy: Forbid
+              # A missed run is skipped, not caught up later in the day.
+              startingDeadlineSeconds: 3600
+              # No retry: a second pod would send again within the day.
+              backoffLimit: 0
+              successfulJobsHistory: 3
+              failedJobsHistory: 3
+            pod:
+              restartPolicy: Never
+            containers:
+              app:
+                image:
+                  repository: git.janz.digital/ci/fuchsbau-backend
+                  tag: latest
+                  pullPolicy: Always
+                # One run per album name paired in ALBUM_SEND_GOOGLE_ALBUMS, in
+                # its order (kinder first); the names stay out of this public
+                # repo. Every album runs; the job fails if any run failed.
+                # Only the names are printed, never the album keys.
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    rc=0
+                    names=""
+                    for pair in $(printf '%s' "$ALBUM_SEND_GOOGLE_ALBUMS" | tr ',' ' '); do
+                      names="$names ${pair%%=*}"
+                    done
+                    if [ -z "$names" ]; then
+                      echo "ALBUM_SEND_GOOGLE_ALBUMS has no pair" >&2
+                      exit 1
+                    fi
+                    for name in $names; do
+                      echo "album send: $name"
+                      python -m fuchsbau_backend.photo.album_send "$name" --apply || rc=1
+                    done
+                    exit "$rc"
+                env:
+                  TZ: Europe/Berlin
+                  DATABASE_URL:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-db-app-secret, key: uri}
+                  IMMICH_BASE_URL:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: IMMICH_BASE_URL}
+                  GOOGLE_PHOTOS_ALBUMS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: GOOGLE_PHOTOS_ALBUMS}
+                  ALBUM_SYNC_IMMICH_KEYS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: ALBUM_SYNC_IMMICH_KEYS}
+                  ALBUM_SYNC_IMMICH_ALBUMS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-config, key: ALBUM_SYNC_IMMICH_ALBUMS}
+                  ALBUM_SEND_GOOGLE_ALBUMS:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-album-send, key: ALBUM_SEND_GOOGLE_ALBUMS}
+                  ALBUM_SEND_GOOGLE_AUTH:
+                    valueFrom:
+                      secretKeyRef: {name: fuchsbau-backend-album-send, key: ALBUM_SEND_GOOGLE_AUTH}
+                resources:
+                  requests: {cpu: 20m, memory: 128Mi}
+                  limits: {memory: 512Mi}
+
         service:
           fuchsbau-backend:
             controller: fuchsbau-backend

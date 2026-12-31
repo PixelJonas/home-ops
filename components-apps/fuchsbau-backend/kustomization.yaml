@@ -8,6 +8,7 @@ resources:
   - generator-fuchsbau-backend-db-password.yaml
   - external-fuchsbau-backend-db.yaml
   - external-fuchsbau-backend-config.yaml
+  - external-fuchsbau-backend-album-send.yaml
   - postgresql-database.yaml
   - ci-rollout.yaml
   - fuchsbau-backend-app.yaml

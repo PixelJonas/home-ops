@@ -1,0 +1,25 @@
+# The album send's Google credential and album pairs (fuchsbau-backend#88).
+# It opens the whole Google account: only the album-send CronJob mounts this
+# Secret, never deployment/fuchsbau-backend.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: fuchsbau-backend-album-send
+  namespace: fuchsbau-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: fuchsbau-backend-album-send
+  data:
+    - secretKey: ALBUM_SEND_GOOGLE_AUTH
+      remoteRef:
+        key: apps/fuchsbau-backend/album-send
+        property: ALBUM_SEND_GOOGLE_AUTH
+    - secretKey: ALBUM_SEND_GOOGLE_ALBUMS
+      remoteRef:
+        key: apps/fuchsbau-backend/album-send
+        property: ALBUM_SEND_GOOGLE_ALBUMS
