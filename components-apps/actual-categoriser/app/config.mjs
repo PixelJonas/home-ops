@@ -69,6 +69,7 @@ export function parseConfig(raw) {
       throw new SafeError(`${where}.key must be a lower-case identifier`);
     }
     if (keys.has(c.key)) throw new SafeError(`${where}.key is a duplicate`);
+    if (c.key === 'out_of_scope') throw new SafeError(`${where}.key out_of_scope is reserved for the evaluation`);
     keys.add(c.key);
     if (typeof c.actualName !== 'string' || c.actualName.trim() === '') {
       throw new SafeError(`${where}.actualName must be a non-empty string`);
@@ -79,6 +80,14 @@ export function parseConfig(raw) {
       bookingRules: compileRules(c.bookingRules, `${where}.bookingRules`),
       itemRules: compileRules(c.itemRules, `${where}.itemRules`),
     };
+  });
+
+  // Write mode sets a category only for these target keys; the others stay
+  // suggestions in the report. Empty unless Jonas fills it.
+  const allowed = raw.allowedTargets ?? [];
+  if (!Array.isArray(allowed)) throw new SafeError('config.allowedTargets must be a list');
+  allowed.forEach((key, i) => {
+    if (!keys.has(key)) throw new SafeError(`config.allowedTargets[${i}] is not a target key`);
   });
 
   let amazonPattern;
@@ -98,6 +107,7 @@ export function parseConfig(raw) {
     daysAfter: positiveInt(raw.matching?.daysAfter, 3, 'config.matching.daysAfter'),
     amazonPattern,
     targets,
+    allowedTargets: new Set(allowed),
   };
 }
 

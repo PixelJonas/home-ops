@@ -6,11 +6,11 @@ import { openLedger } from './ledger.mjs';
 import { mergeNotes } from './notes.mjs';
 import { selectUncategorised } from './select.mjs';
 
-function isoDate(d) {
+export function isoDate(d) {
   return d.toISOString().slice(0, 10);
 }
 
-function daysAgo(now, days) {
+export function daysAgo(now, days) {
   const d = new Date(now);
   d.setUTCDate(d.getUTCDate() - days);
   return d;
@@ -32,83 +32,95 @@ export function resolveTargets(targets, actualCategories) {
   });
 }
 
+// The transactions of every open, on-budget account from `start` to `end`.
+export async function readTransactions(actual, start, end) {
+  const accounts = (await actual.getAccounts()).filter((a) => !a.offbudget && !a.closed);
+  const transactions = [];
+  for (const account of accounts) transactions.push(...(await actual.getTransactions(account.id, start, end)));
+  return { accounts, transactions };
+}
+
+// The rule path for each transaction: booking rules, or for Amazon the mail
+// match and the item rules. Returns the predicted target key (or null), the
+// reason, the notes after merging the order's products (null when unchanged)
+// and the mail match. Reads mail only when an Amazon transaction is among
+// `txs`, from `mailLookbackDays` before `since`.
+export async function predictAll({ txs, actual, mail, config, since }) {
+  const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
+  const texts = new Map(txs.map((tx) => [tx.id, bookingText(tx, payeeName.get(tx.payee))]));
+  const amazonTx = new Set(txs.filter((tx) => isAmazon(texts.get(tx.id), config.amazonPattern)));
+
+  let records = [];
+  let mailCount = 0;
+  if (amazonTx.size > 0) {
+    const emails = await mail.fetchEmails({ mailbox: config.mailbox, since: daysAgo(since, config.mailLookbackDays) });
+    mailCount = emails.length;
+    records = emails.map(parseConfirmation).filter(Boolean);
+  }
+
+  const predictions = txs.map((tx) => {
+    const text = texts.get(tx.id);
+    if (!amazonTx.has(tx)) return { tx, text, ...categoriseBooking(text, config.targets), notes: null, match: null };
+    const match = matchTransaction(tx, text, records, config);
+    if (match.status !== 'matched') return { tx, text, key: null, reason: match.reason, notes: null, match };
+    const categorise = match.chargeItemsKnown ? categoriseItems : categoriseWholeOrder;
+    const merged = mergeNotes(tx.notes, match.items.map((it) => it.name));
+    return { tx, text, ...categorise(match.items, config.targets), notes: merged !== (tx.notes ?? '') ? merged : null, match };
+  });
+  return { predictions, amazon: amazonTx.size, mails: mailCount, confirmations: records.length };
+}
+
 // One pass over Actual. `actual` and `mail` are adapters (see actual.mjs and
 // jmap.mjs); tests pass fakes. In a dry run nothing is written to Actual and
 // the ledger at `ledgerPath` is not touched. In write mode every changed
 // transaction is appended to the ledger right after its update.
+//
+// A category is set only for a target in `config.allowedTargets`; any other
+// target stays a suggestion in the report. Notes are written either way.
 export async function run({ actual, mail, config, dryRun, ledgerPath, log, now = new Date() }) {
   log.event('start', { mode: dryRun ? 'dry-run' : 'write' });
 
   const mapping = resolveTargets(config.targets, await actual.getCategories());
   const categoryOf = new Map(mapping.map((m) => [m.key, m]));
 
-  const start = isoDate(daysAgo(now, config.lookbackDays));
+  const startDate = daysAgo(now, config.lookbackDays);
+  const start = isoDate(startDate);
   const end = isoDate(now);
-  const accounts = (await actual.getAccounts()).filter((a) => !a.offbudget && !a.closed);
-  const transactions = [];
-  for (const account of accounts) transactions.push(...(await actual.getTransactions(account.id, start, end)));
+  const { accounts, transactions } = await readTransactions(actual, start, end);
   const { eligible, skipped } = selectUncategorised(transactions);
-
-  const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
-  const texts = new Map(eligible.map((tx) => [tx.id, bookingText(tx, payeeName.get(tx.payee))]));
-  const amazonTx = eligible.filter((tx) => isAmazon(texts.get(tx.id), config.amazonPattern));
-
-  let records = [];
-  let mailCount = 0;
-  if (amazonTx.length > 0) {
-    const since = daysAgo(now, config.lookbackDays + config.mailLookbackDays);
-    const emails = await mail.fetchEmails({ mailbox: config.mailbox, since });
-    mailCount = emails.length;
-    records = emails.map(parseConfirmation).filter(Boolean);
-  }
+  const found = await predictAll({ txs: eligible, actual, mail, config, since: startDate });
 
   const changes = [];
   const unclear = [];
-  for (const tx of eligible) {
-    const text = texts.get(tx.id);
-    let key = null;
-    let reason;
-    let notes = null;
-    let match = null;
-    if (amazonTx.includes(tx)) {
-      match = matchTransaction(tx, text, records, config);
-      if (match.status !== 'matched') {
-        unclear.push({ tx, text, reason: match.reason });
-        continue;
-      }
-      const categorise = match.chargeItemsKnown ? categoriseItems : categoriseWholeOrder;
-      ({ key, reason } = categorise(match.items, config.targets));
-      const merged = mergeNotes(tx.notes, match.items.map((it) => it.name));
-      if (merged !== (tx.notes ?? '')) notes = merged;
-    } else {
-      ({ key, reason } = categoriseBooking(text, config.targets));
-    }
-
-    let category = null;
+  for (const { tx, text, key, notes, match, reason: predicted } of found.predictions) {
+    let reason = predicted;
+    let suggestion = null;
     if (key) {
       const target = categoryOf.get(key);
-      if (target.categoryId) category = target;
+      if (target.categoryId) suggestion = target;
       else reason = `target-${target.status}`;
     }
-    if (!category && !notes) {
+    if (!suggestion && !notes) {
       unclear.push({ tx, text, reason, match });
       continue;
     }
-    changes.push({ tx, text, category, notes, reason, match });
+    const set = suggestion !== null && config.allowedTargets.has(suggestion.key);
+    changes.push({ tx, text, suggestion, set, notes, reason, match });
   }
 
-  let written = 0;
+  const writtenIds = [];
   if (!dryRun) {
     if (!ledgerPath) throw new Error('write mode needs a ledger path');
     const ledger = await openLedger(ledgerPath);
     try {
       for (const change of changes) {
         const fields = {};
-        if (change.category) fields.category = change.category.categoryId;
+        if (change.set) fields.category = change.suggestion.categoryId;
         if (change.notes !== null) fields.notes = change.notes;
+        if (Object.keys(fields).length === 0) continue;
         await actual.updateTransaction(change.tx.id, fields);
         await ledger.append(change.tx.id, Object.keys(fields), now);
-        written += 1;
+        writtenIds.push(change.tx.id);
       }
     } finally {
       await ledger.close();
@@ -119,19 +131,21 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
     accounts: accounts.length,
     transactions: eligible.length + Object.values(skipped).reduce((a, b) => a + b, 0),
     uncategorised: eligible.length,
-    amazon: amazonTx.length,
-    mails: mailCount,
-    confirmations: records.length,
+    amazon: found.amazon,
+    mails: found.mails,
+    confirmations: found.confirmations,
     proposed: changes.length,
-    proposed_category: changes.filter((c) => c.category).length,
+    proposed_category: changes.filter((c) => c.set).length,
+    suggested_only: changes.filter((c) => c.suggestion && !c.set).length,
     proposed_notes: changes.filter((c) => c.notes !== null).length,
     unclear: unclear.length,
-    written,
+    written: writtenIds.length,
     targets_missing: mapping.filter((m) => m.status !== 'found').length,
+    targets_allowed: config.allowedTargets.size,
     ...Object.fromEntries(Object.entries(skipped).map(([k, v]) => [`skipped_${k}`, v])),
   };
   log.event('summary', counts);
-  log.ids(dryRun ? 'proposed' : 'written', changes.map((c) => c.tx.id));
+  log.ids(dryRun ? 'proposed' : 'written', dryRun ? changes.map((c) => c.tx.id) : writtenIds);
   log.ids('unclear', unclear.map((u) => u.tx.id));
 
   return { dryRun, start, end, mapping, changes, unclear, counts };

@@ -15,6 +15,7 @@
     "daysAfter": 3
   },
   "amazonPattern": "amazon|amzn",
+  "allowedTargets": [],
   "categories": [
     {
       "key": "groceries",

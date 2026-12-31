@@ -37,9 +37,34 @@ oc -n actual-categoriser logs -f job/actual-categoriser-manual -c categoriser
 Logs show counts and transaction IDs only. Delete the job afterwards:
 `oc -n actual-categoriser delete job actual-categoriser-manual`.
 
+## Evaluate the rules
+
+The suspended CronJob `actual-categoriser-evaluate` runs
+`node main.mjs --evaluate`: it scores the rules against the categories set
+by hand in the last 365 days and writes nothing (see `app/README.md`). Start
+it while no daily run is active, the report volume is ReadWriteOnce:
+
+```sh
+oc -n actual-categoriser create job --from=cronjob/actual-categoriser-evaluate actual-categoriser-evaluate-manual
+oc -n actual-categoriser logs -f job/actual-categoriser-evaluate-manual -c categoriser
+oc -n actual-categoriser delete job actual-categoriser-evaluate-manual
+```
+
+The log holds counts only, so agents may read it. The last lines give
+`result=gate_pass` or `result=gate_fail` per target. Run it again after a
+change to the rules.
+
+## Allow targets
+
+Write mode sets a category only for the target keys in `allowedTargets` in
+`app/categories.json`, empty by default. Jonas fills it after he has seen the
+evaluation counts and a dry-run report; a target that fails the gate stays
+out. Change it in a PR; removing a key stops new categories for it.
+
 ## Switch on write mode (later)
 
 Only after Jonas has read a dry-run report and approved the category list.
+With an empty `allowedTargets` list, write mode writes notes only.
 In a PR, add to the `categoriser` container's `env` in
 `components-apps/actual-categoriser/cronjob.yaml`:
 

@@ -13,6 +13,9 @@ export const config = parseConfig({
   ],
 });
 
+// The same config with every target allowed, so write mode sets categories.
+export const allowAll = { ...config, allowedTargets: new Set(config.targets.map((t) => t.key)) };
+
 export function email({ id, subject, receivedAt, text, html }) {
   const bodyValues = {};
   const textBody = [];

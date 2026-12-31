@@ -2,9 +2,11 @@
 // actual-categoriser: categorises uncategorised Actual Budget transactions
 // and adds Amazon products from the Fastmail folder "Amazon" to their notes.
 //
-//   node main.mjs [--write] [--config <file>] [--report <file>]
+//   node main.mjs [--write | --evaluate] [--config <file>] [--report <file>]
 //
 // Dry run unless --write is given or CATEGORISER_WRITE is "true" or "1".
+// --evaluate measures the rules against categorised transactions, writes
+// nothing and logs counts only (see evaluate.mjs).
 // Environment: ACTUAL_PASSWORD, ACTUAL_SYNC_ID, ACTUAL_ENCRYPTION_PASSWORD
 // (optional), FASTMAIL_API_TOKEN, CATEGORISER_REPORT_PATH (overrides the
 // config), ACTUAL_DATA_DIR (local budget cache, default under the temp dir).
@@ -15,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { openActual } from './actual.mjs';
 import { loadConfig } from './config.mjs';
 import { SafeError } from './errors.mjs';
+import { evaluate } from './evaluate.mjs';
 import { createJmapClient } from './jmap.mjs';
 import { ledgerPathFor } from './ledger.mjs';
 import { createLogger } from './log.mjs';
@@ -36,12 +39,14 @@ async function main() {
   const { values } = parseArgs({
     options: {
       write: { type: 'boolean', default: false },
+      evaluate: { type: 'boolean', default: false },
       config: { type: 'string', default: fileURLToPath(new URL('./categories.json', import.meta.url)) },
       report: { type: 'string' },
     },
   });
   const env = process.env;
   const dryRun = !isWriteMode(values.write, env);
+  if (values.evaluate && !dryRun) throw new SafeError('--evaluate cannot run in write mode');
   const config = await loadConfig(values.config);
   const reportPath = values.report ?? env.CATEGORISER_REPORT_PATH ?? config.reportPath;
   if (!reportPath) throw new SafeError('no report path configured');
@@ -57,6 +62,10 @@ async function main() {
     write: !dryRun,
   });
   try {
+    if (values.evaluate) {
+      await evaluate({ actual, mail, config, ledgerPath: ledgerPathFor(reportPath), log });
+      return;
+    }
     const result = await run({ actual, mail, config, dryRun, ledgerPath: ledgerPathFor(reportPath), log });
     await writeReport(reportPath, renderReport(result));
     log.event('report-written');

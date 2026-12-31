@@ -26,12 +26,16 @@ export function renderReport(result, generatedAt = new Date()) {
   out.push('', '## Categories', '', '| Target | Actual category | Status |', '| --- | --- | --- |');
   for (const m of result.mapping) out.push(`| ${cell(m.key)} | ${cell(m.actualName)} | ${m.status} |`);
 
-  out.push('', result.dryRun ? '## Proposed changes' : '## Written changes', '');
-  out.push('| ID | Date | Amount | Booking text | Category | Notes after | Reason |');
-  out.push('| --- | --- | --- | --- | --- | --- | --- |');
+  // A suggested category is set only for an allowed target (allowedTargets
+  // in categories.json); the others stay suggestions.
+  const setLabel = result.dryRun ? 'would set' : 'set';
+  out.push('', result.dryRun ? '## Proposed changes' : '## Changes and suggestions', '');
+  out.push('| ID | Date | Amount | Booking text | Suggested category | Category | Notes after | Reason |');
+  out.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const c of result.changes) {
+    const set = !c.suggestion ? '' : c.set ? setLabel : 'suggestion only, target not allowed';
     out.push(
-      `| ${c.tx.id} | ${c.tx.date} | ${euros(c.tx.amount)} | ${cell(c.text)} | ${cell(c.category?.actualName ?? '(none)')} | ${cell(c.notes ?? '(unchanged)')} | ${cell(c.match ? `${c.match.via} ${c.match.orderNumber ?? ''}; ${c.reason}` : c.reason)} |`,
+      `| ${c.tx.id} | ${c.tx.date} | ${euros(c.tx.amount)} | ${cell(c.text)} | ${cell(c.suggestion?.actualName ?? '(none)')} | ${set} | ${cell(c.notes ?? '(unchanged)')} | ${cell(c.match ? `${c.match.via} ${c.match.orderNumber ?? ''}; ${c.reason}` : c.reason)} |`,
     );
   }
 
