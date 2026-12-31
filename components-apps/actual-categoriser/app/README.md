@@ -37,6 +37,15 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
 6. Writes the full report (category mapping, every proposed change, the
    unclear list) as Markdown to the report path, mode 0600. Logs on stdout
    hold counts and transaction IDs only.
+7. In write mode only: appends one line per changed transaction to
+   `written-ids.jsonl` in the report's directory (`/report/written-ids.jsonl`
+   on altus), mode 0600, right after the transaction's update. Each line holds
+   the transaction ID, the changed fields (`["category"]`, `["notes"]` or
+   both) and the run time, e.g.
+   `{"id":"…","changed":["category","notes"],"run_at":"2026-12-01T05:00:00.000Z"}`.
+   No payee, text, amount or category name. The file is never truncated; a
+   dry run neither creates nor changes it. It lets a later evaluation tell
+   categories the program set from categories set by hand.
 
 The program never creates a category. A target whose `actualName` does not
 exist in Actual is marked `missing` in the report and its transactions stay

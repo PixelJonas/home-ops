@@ -51,6 +51,11 @@ In a PR, add to the `categoriser` container's `env` in
 Remove the dry-run wording from the CronJob comment and this runbook in the
 same PR. To go back to a dry run, revert that PR.
 
+Write runs append the IDs of the transactions they changed to
+`/report/written-ids.jsonl` on the same PVC (IDs and changed fields only, see
+`app/README.md`). Keep that file: it is how categories the program set are
+told apart from categories set by hand.
+
 ## Keep the client on the server's version
 
 `@actual-app/api` in `app/package.json` and `app/package-lock.json` must equal
