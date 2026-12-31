@@ -35,9 +35,9 @@ of a missed run, so nothing is sent twice in a day. It is committed with
 - From the app's Secrets: `DATABASE_URL`, `IMMICH_BASE_URL`,
   `GOOGLE_PHOTOS_ALBUMS`, `ALBUM_SYNC_IMMICH_KEYS`,
   `ALBUM_SYNC_IMMICH_ALBUMS`. No API token, no LiteLLM key.
-- Each key in `ALBUM_SYNC_IMMICH_KEYS` needs `asset.read` and `user.read`,
-  and `asset.download` for a key whose user owns files to send. The first
-  key's user must own or be a member of each paired Immich album. The send
+- Each key in `ALBUM_SYNC_IMMICH_KEYS` needs `asset.read` and `user.read`.
+  The first key also needs `asset.download`: it downloads every original, so
+  its user must own or be a member of each paired Immich album. The send
   never writes to Immich.
 
 Switch on: create the OpenBao values, start one run by hand with
