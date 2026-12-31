@@ -1,0 +1,17 @@
+# Holds the latest run's report; each run overwrites it. Read it with the
+# command in docs/runbooks/actual-categoriser.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-categoriser-report
+  namespace: actual-categoriser
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: lvms-vg1
+  resources:
+    requests:
+      storage: 1Gi

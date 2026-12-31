@@ -1,6 +1,6 @@
 {
   "actual": {
-    "serverURL": "http://actual-budget-app.actual-budget.svc.cluster.local:5006"
+    "serverURL": "http://actual-budget-app.actual-budget.svc:5006"
   },
   "report": {
     "path": "/report/actual-categoriser-report.md"

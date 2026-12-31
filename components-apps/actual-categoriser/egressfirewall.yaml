@@ -1,0 +1,27 @@
+# Traffic leaving the cluster from this namespace: api.fastmail.com (JMAP,
+# read only) and registry.npmjs.org (npm ci in the init container, checked
+# against the integrity hashes in package-lock.json). Everything else is
+# dropped. OVN-Kubernetes allows one EgressFirewall per namespace, named
+# default. In-cluster traffic is not affected; networkpolicy.yaml covers it.
+apiVersion: k8s.ovn.org/v1
+kind: EgressFirewall
+metadata:
+  name: default
+  namespace: actual-categoriser
+spec:
+  egress:
+    - type: Allow
+      to:
+        dnsName: api.fastmail.com
+      ports:
+        - protocol: TCP
+          port: 443
+    - type: Allow
+      to:
+        dnsName: registry.npmjs.org
+      ports:
+        - protocol: TCP
+          port: 443
+    - type: Deny
+      to:
+        cidrSelector: 0.0.0.0/0

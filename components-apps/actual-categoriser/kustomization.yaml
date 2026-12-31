@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - external-actual-categoriser-credentials.yaml
+  - pvc-report.yaml
+  - networkpolicy.yaml
+  - egressfirewall.yaml
+  - cronjob.yaml
+
+# The program's source, mounted into the CronJob. An edit to any file changes
+# the ConfigMap's hash suffix and so the CronJob's pod template. tests/ stays
+# out: it is not needed at run time.
+configMapGenerator:
+  - name: actual-categoriser-app
+    namespace: actual-categoriser
+    files:
+      - app/package.json
+      - app/package-lock.json
+      - app/categories.json
+      - app/actual.mjs
+      - app/amazon.mjs
+      - app/categorise.mjs
+      - app/config.mjs
+      - app/errors.mjs
+      - app/jmap.mjs
+      - app/log.mjs
+      - app/mailparse.mjs
+      - app/main.mjs
+      - app/matcher.mjs
+      - app/notes.mjs
+      - app/report.mjs
+      - app/run.mjs
+      - app/select.mjs
