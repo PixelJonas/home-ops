@@ -3,7 +3,8 @@
 Gives uncategorised Actual Budget transactions a category and writes the
 products of matched Amazon orders into their notes. It runs as a dry run
 unless write mode is switched on. It runs daily on altus as the CronJob in
-`../cronjob.yaml`; operating it is described in
+`../cronjob.yaml`; the evaluation runs as the suspended CronJob in
+`../cronjob-evaluate.yaml`; operating it is described in
 `docs/runbooks/actual-categoriser.md`.
 
 ## What it does
@@ -16,8 +17,8 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    notes included.
 3. Non-Amazon transactions: the `bookingRules` in `categories.json` are
    matched against payee, the bank's raw payee and the notes. Exactly one
-   matching target gives the category; none or several leave the transaction
-   uncategorised and list it.
+   matching target gives the suggested category; none or several leave the
+   transaction uncategorised and list it.
 4. Amazon transactions (`amazonPattern`): the program reads the Fastmail
    mailbox named `mail.mailbox` ("Amazon") over JMAP, read only, and parses
    order and shipping confirmations. An order number like `302-1234567-1234567`
@@ -35,8 +36,10 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    the same one. Otherwise the report lists it as "order matched, items of
    this charge unknown".
 6. Writes the full report (category mapping, every proposed change, the
-   unclear list) as Markdown to the report path, mode 0600. Logs on stdout
-   hold counts and transaction IDs only.
+   unclear list) as Markdown to the report path, mode 0600. Each suggested
+   category is marked "would set" (dry run) or "set" (write mode) for an
+   allowed target, otherwise "suggestion only, target not allowed". Logs on
+   stdout hold counts and transaction IDs only.
 7. In write mode only: appends one line per changed transaction to
    `written-ids.jsonl` in the report's directory (`/report/written-ids.jsonl`
    on altus), mode 0600, right after the transaction's update. Each line holds
@@ -46,6 +49,14 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    No payee, text, amount or category name. The file is never truncated; a
    dry run neither creates nor changes it. It lets a later evaluation tell
    categories the program set from categories set by hand.
+
+## Allowed targets
+
+`allowedTargets` in `categories.json` lists the target keys whose category
+write mode may set. It is empty, so write mode sets no category: it writes
+notes only and the report lists every category as a suggestion. Jonas fills
+the list after he has seen the evaluation counts and a dry-run report. A key
+that is not a target stops the program.
 
 The program never creates a category. A target whose `actualName` does not
 exist in Actual is marked `missing` in the report and its transactions stay
@@ -63,6 +74,39 @@ groceries, dining, household, electronics, clothing, health, transport,
 leisure and kids. Each `actualName` must equal an existing Actual category;
 check the first dry-run report's category table and adjust the names there.
 
+## Evaluation
+
+`node main.mjs --evaluate` measures the rules against the categories already
+in Actual. It writes nothing: no change to Actual, no report, no ledger
+entry. It cannot be combined with write mode.
+
+1. Selects transactions **with** a category from the last 365 days of every
+   open, on-budget account. Transfers, split parents, starting balances,
+   deleted rows and every ID in `written-ids.jsonl` (categories the program
+   set itself) are left out. An unreadable ledger line stops the run.
+2. Maps each category to a target key through `actualName`. A category of no
+   target is out of scope; the right answer there is no prediction.
+3. Predicts with the same rule path as a normal run, Amazon mail match
+   included.
+4. Logs counts only, through the logger:
+   - `evaluate-summary`: selection counts, `out_of_scope`,
+     `out_of_scope_abstain`, `out_of_scope_assigned` and `out_of_scope_gate`.
+   - `evaluate-confusion`: `pred_<key>_true_<key>=n` for every predicted
+     target, with `out_of_scope` as the true key outside the targets.
+   - last, one `evaluate-target` line per target: `hit` (predicted and true
+     T), `wrong` (predicted T, true something else, out of scope included),
+     `abstain` (true T, no prediction), `predictions` (`hit + wrong`) and
+     `result=gate_pass` or `result=gate_fail`.
+
+The gate: a target passes with at least 30 predictions and a precision
+`hit / (hit + wrong)` of at least 95 %, and only while at most 2 % of the
+out-of-scope transactions got a target (`out_of_scope_gate=pass`). A target
+whose Actual category is missing has no true transactions, so every
+prediction of it counts as wrong.
+
+On altus the suspended CronJob `actual-categoriser-evaluate` runs it; see
+`docs/runbooks/actual-categoriser.md`.
+
 ## Running
 
 ```sh
@@ -70,6 +114,7 @@ npm ci
 ACTUAL_PASSWORD=... ACTUAL_SYNC_ID=... FASTMAIL_API_TOKEN=... \
   node main.mjs --report ./report.md            # dry run
 node main.mjs --write                           # or CATEGORISER_WRITE=true
+node main.mjs --evaluate                        # counts only, writes nothing
 ```
 
 | Variable | Purpose |

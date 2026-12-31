@@ -1,0 +1,136 @@
+# One-off evaluation of actual-categoriser's rules (node main.mjs --evaluate,
+# see app/README.md). Suspended: it never runs on its schedule. An operator
+# starts it with
+#   oc -n actual-categoriser create job --from=cronjob/actual-categoriser-evaluate <name>
+# It reads Actual and the Fastmail folder "Amazon", writes nothing to Actual
+# and logs counts only. The report PVC is mounted read-only, for the ledger.
+#
+# Pod spec equal to cronjob.yaml's apart from the command and the read-only
+# report mount: same secrets, security context, init container and network
+# rules. Change both together.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: actual-categoriser-evaluate
+  namespace: actual-categoriser
+  annotations:
+    argocd.argoproj.io/sync-wave: "200"
+spec:
+  suspend: true
+  # Never reached while suspended; a CronJob needs a schedule.
+  schedule: "0 5 1 1 *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: actual-categoriser
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: install
+              # Node 22, the version @actual-app/api 26.12.0 requires.
+              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              workingDir: /app
+              command: ["sh", "-c"]
+              args:
+                - cp /src/* /app/ && npm ci --omit=dev --no-audit --no-fund --loglevel=warn
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: npm_config_cache
+                  value: /tmp/npm-cache
+                - name: npm_config_update_notifier
+                  value: "false"
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: src
+                  mountPath: /src
+                  readOnly: true
+                - name: app
+                  mountPath: /app
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: categoriser
+              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              workingDir: /app
+              command: ["node", "main.mjs", "--evaluate"]
+              env:
+                - name: TZ
+                  value: Europe/Berlin
+                - name: HOME
+                  value: /tmp
+                - name: CATEGORISER_REPORT_PATH
+                  value: /report/actual-categoriser-report.md
+                - name: ACTUAL_DATA_DIR
+                  value: /tmp/actual-data
+                - name: ACTUAL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_PASSWORD
+                - name: ACTUAL_SYNC_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_SYNC_ID
+                - name: FASTMAIL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: FASTMAIL_API_TOKEN
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: app
+                  mountPath: /app
+                - name: tmp
+                  mountPath: /tmp
+                - name: report
+                  mountPath: /report
+                  readOnly: true
+          volumes:
+            - name: src
+              configMap:
+                name: actual-categoriser-app
+            - name: app
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: report
+              persistentVolumeClaim:
+                claimName: actual-categoriser-report

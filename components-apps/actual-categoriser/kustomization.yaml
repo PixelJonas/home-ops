@@ -8,6 +8,7 @@ resources:
   - networkpolicy.yaml
   - egressfirewall.yaml
   - cronjob.yaml
+  - cronjob-evaluate.yaml
 
 # The program's source, mounted into the CronJob. An edit to any file changes
 # the ConfigMap's hash suffix and so the CronJob's pod template. tests/ stays
@@ -24,6 +25,7 @@ configMapGenerator:
       - app/categorise.mjs
       - app/config.mjs
       - app/errors.mjs
+      - app/evaluate.mjs
       - app/jmap.mjs
       - app/ledger.mjs
       - app/log.mjs

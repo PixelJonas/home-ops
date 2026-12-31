@@ -1,5 +1,6 @@
-import { mkdir, open } from 'node:fs/promises';
+import { mkdir, open, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { SafeError } from './errors.mjs';
 
 // The ledger lists every transaction a write run changed, so a later
 // evaluation can tell categories the program set from categories set by hand.
@@ -29,4 +30,30 @@ export async function openLedger(path) {
     },
     close: () => file.close(),
   };
+}
+
+// The IDs of every transaction a write run changed. No ledger yet (no write
+// run so far) gives an empty set. An unreadable line stops the evaluation:
+// a lost ID would count the program's own write as set by hand.
+export async function readLedgerIds(path) {
+  let text;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') return new Set();
+    throw new SafeError('cannot read the ledger');
+  }
+  const ids = new Set();
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      throw new SafeError('the ledger has a line that is not valid JSON');
+    }
+    if (typeof record?.id !== 'string') throw new SafeError('the ledger has a line without an id');
+    ids.add(record.id);
+  }
+  return ids;
 }
