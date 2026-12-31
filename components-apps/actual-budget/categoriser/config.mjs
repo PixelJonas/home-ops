@@ -1,0 +1,89 @@
+import { readFile } from 'node:fs/promises';
+import { SafeError } from './errors.mjs';
+
+export const MAX_TARGETS = 12;
+
+function compileRules(list, where) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) throw new SafeError(`${where} must be a list`);
+  return list.map((source, i) => {
+    try {
+      return new RegExp(source, 'iu');
+    } catch {
+      throw new SafeError(`${where}[${i}] is not a valid regular expression`);
+    }
+  });
+}
+
+function positiveInt(value, fallback, where) {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || value < 0) throw new SafeError(`${where} must be a non-negative integer`);
+  return value;
+}
+
+// Validates the parsed config file and compiles its rules. The file names at
+// most MAX_TARGETS target categories, each mapped by name to an existing
+// Actual category.
+export function parseConfig(raw) {
+  if (!raw || typeof raw !== 'object') throw new SafeError('config must be an object');
+  const categories = raw.categories;
+  if (!Array.isArray(categories) || categories.length === 0) {
+    throw new SafeError('config.categories must be a non-empty list');
+  }
+  if (categories.length > MAX_TARGETS) {
+    throw new SafeError(`config.categories has ${categories.length} targets, at most ${MAX_TARGETS} allowed`);
+  }
+  const keys = new Set();
+  const targets = categories.map((c, i) => {
+    const where = `config.categories[${i}]`;
+    if (typeof c.key !== 'string' || !/^[a-z][a-z0-9_]*$/.test(c.key)) {
+      throw new SafeError(`${where}.key must be a lower-case identifier`);
+    }
+    if (keys.has(c.key)) throw new SafeError(`${where}.key is a duplicate`);
+    keys.add(c.key);
+    if (typeof c.actualName !== 'string' || c.actualName.trim() === '') {
+      throw new SafeError(`${where}.actualName must be a non-empty string`);
+    }
+    return {
+      key: c.key,
+      actualName: c.actualName,
+      bookingRules: compileRules(c.bookingRules, `${where}.bookingRules`),
+      itemRules: compileRules(c.itemRules, `${where}.itemRules`),
+    };
+  });
+
+  let amazonPattern;
+  try {
+    amazonPattern = new RegExp(raw.amazonPattern ?? 'amazon|amzn', 'iu');
+  } catch {
+    throw new SafeError('config.amazonPattern is not a valid regular expression');
+  }
+
+  return {
+    serverURL: raw.actual?.serverURL,
+    reportPath: raw.report?.path,
+    lookbackDays: positiveInt(raw.lookbackDays, 90, 'config.lookbackDays'),
+    mailbox: raw.mail?.mailbox ?? 'Amazon',
+    mailLookbackDays: positiveInt(raw.mail?.lookbackDays, 180, 'config.mail.lookbackDays'),
+    daysBefore: positiveInt(raw.matching?.daysBefore, 14, 'config.matching.daysBefore'),
+    daysAfter: positiveInt(raw.matching?.daysAfter, 3, 'config.matching.daysAfter'),
+    amazonPattern,
+    targets,
+  };
+}
+
+export async function loadConfig(path) {
+  let text;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch {
+    throw new SafeError('cannot read the config file');
+  }
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new SafeError('the config file is not valid JSON');
+  }
+  return parseConfig(raw);
+}
