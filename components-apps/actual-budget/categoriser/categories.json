@@ -1,0 +1,74 @@
+{
+  "actual": {
+    "serverURL": "http://actual-budget-app.actual-budget.svc.cluster.local:5006"
+  },
+  "report": {
+    "path": "/report/actual-categoriser-report.md"
+  },
+  "lookbackDays": 90,
+  "mail": {
+    "mailbox": "Amazon",
+    "lookbackDays": 180
+  },
+  "matching": {
+    "daysBefore": 14,
+    "daysAfter": 3
+  },
+  "amazonPattern": "amazon|amzn",
+  "categories": [
+    {
+      "key": "groceries",
+      "actualName": "Lebensmittel",
+      "bookingRules": ["\\brewe\\b", "\\bedeka\\b", "\\baldi\\b", "\\blidl\\b", "\\bkaufland\\b", "\\bnetto\\b", "\\bpenny\\b", "\\balnatura\\b", "\\bdenns\\b", "b[äa]ckerei"],
+      "itemRules": ["\\bkaffee", "\\btee\\b", "m[üu]sli", "\\bsnack", "schokolade", "lebensmittel", "\\bnudeln", "\\bgew[üu]rz"]
+    },
+    {
+      "key": "dining",
+      "actualName": "Restaurants",
+      "bookingRules": ["restaurant", "\\blieferando\\b", "\\bwolt\\b", "mcdonald", "burger king", "\\bcaf[eé]\\b", "pizzeria", "\\bimbiss"],
+      "itemRules": []
+    },
+    {
+      "key": "household",
+      "actualName": "Haushalt",
+      "bookingRules": ["\\bikea\\b", "\\bobi\\b", "\\bbauhaus\\b", "\\bhornbach\\b", "\\btoom\\b", "\\bdm[- ]drogerie", "\\brossmann\\b", "\\bm[üu]ller drogerie"],
+      "itemRules": ["reiniger", "sp[üu]lmittel", "waschmittel", "toilettenpapier", "k[üu]chenrolle", "m[üu]llbeutel", "gl[üu]hbirne", "aufbewahrung", "\\bkissen", "handtuch", "bettw[äa]sche", "\\bschwamm", "werkzeug", "schraube"]
+    },
+    {
+      "key": "electronics",
+      "actualName": "Elektronik",
+      "bookingRules": ["media ?markt", "\\bsaturn\\b", "cyberport", "notebooksbilliger", "\\bconrad\\b"],
+      "itemRules": ["\\bkabel", "\\busb", "\\bhdmi", "ladeger[äa]t", "\\bakku", "batterie", "kopfh[öo]rer", "\\bmaus\\b", "tastatur", "\\bssd\\b", "festplatte", "\\badapter", "powerbank", "monitor", "router"]
+    },
+    {
+      "key": "clothing",
+      "actualName": "Kleidung",
+      "bookingRules": ["\\bh&m\\b", "\\bzalando\\b", "\\bc&a\\b", "\\bprimark\\b", "\\bdeichmann\\b", "\\buniqlo\\b"],
+      "itemRules": ["t-shirt", "\\bhose\\b", "\\bjacke", "\\bsocken", "\\bschuhe?\\b", "sneaker", "pullover", "\\bkleid\\b", "unterw[äa]sche", "\\bm[üu]tze", "handschuh"]
+    },
+    {
+      "key": "health",
+      "actualName": "Gesundheit",
+      "bookingRules": ["apotheke", "\\barzt", "\\bpraxis\\b", "fielmann", "\\boptik"],
+      "itemRules": ["vitamin", "pflaster", "zahnb[üu]rste", "zahnpasta", "zahnseide", "fieberthermometer", "nahrungserg[äa]nzung", "kontaktlinse"]
+    },
+    {
+      "key": "transport",
+      "actualName": "Mobilität",
+      "bookingRules": ["db vertrieb", "deutsche bahn", "\\baral\\b", "\\bshell\\b", "\\besso\\b", "\\bjet tankstelle", "tankstelle", "\\bmvg\\b", "\\bbvg\\b", "\\bhvv\\b", "\\buber\\b", "parkhaus"],
+      "itemRules": ["fahrrad", "\\bauto\\b", "kfz", "motor[öo]l", "scheibenwischer", "fahrradschloss"]
+    },
+    {
+      "key": "leisure",
+      "actualName": "Freizeit",
+      "bookingRules": ["\\bkino", "\\bnetflix\\b", "\\bspotify\\b", "disney", "\\bthalia\\b", "hugendubel", "\\bdecathlon\\b", "\\bsteam\\b"],
+      "itemRules": ["\\bbuch\\b", "roman", "brettspiel", "\\bpuzzle", "\\bspiel\\b", "\\bsport", "yoga", "camping"]
+    },
+    {
+      "key": "kids",
+      "actualName": "Kinder",
+      "bookingRules": ["spielwaren", "\\bmytoys\\b", "\\bjako-o\\b"],
+      "itemRules": ["spielzeug", "\\blego\\b", "\\bwindeln", "\\bbaby", "\\bkinder", "schnuller", "\\bpl[üu]sch"]
+    }
+  ]
+}
