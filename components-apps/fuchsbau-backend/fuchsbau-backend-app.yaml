@@ -41,10 +41,6 @@ spec:
                   LITELLM_MODEL: kimi-k3.1
                   # Children's news from WDR's MausNachrichten (fuchsbau Aufmacher spec 5.6).
                   PROPHET_NEWS: maus
-                  # Page two of the Tagesprophet, the news desk (fuchsbau page-two spec).
-                  PROPHET_PAGE_TWO: "on"
-                  # Page two's pictures and full texts (fuchsbau page two articles spec 9.1).
-                  PROPHET_ARTICLES: "on"
                   # Shared Google albums into Immich once an hour (fuchsbau-backend#87).
                   ALBUM_SYNC_HOURLY: "true"
                   DATABASE_URL:
