@@ -102,15 +102,14 @@ spec:
           # Album send (fuchsbau-backend#88): new Immich photos to the Google
           # albums, once a day. Its Google credential opens the whole account,
           # so only this job gets fuchsbau-backend-album-send; the deployment
-          # above, with the hourly sync, never does. Suspended until Jonas's
-          # first live run (README).
+          # above, with the hourly sync, never does.
           album-send:
             type: cronjob
             forceRename: fuchsbau-backend-album-send
             cronjob:
               schedule: "0 19 * * *"
               timeZone: Europe/Berlin
-              suspend: true
+              suspend: false
               concurrencyPolicy: Forbid
               # A missed run is skipped, not caught up later in the day.
               startingDeadlineSeconds: 3600
