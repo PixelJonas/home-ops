@@ -24,8 +24,8 @@ Google albums once a day at 19:00 Europe/Berlin (fuchsbau-backend#88): one
 order of the pairs (`kinder` first). The names come from that Secret, not
 from this public repo. Every album runs when an earlier one failed; the job
 fails when any failed, and when the field has no pair. No retries and no catch-up
-of a missed run, so nothing is sent twice in a day. It is committed with
-`suspend: true`.
+of a missed run, so nothing is sent twice in a day. To
+pause it, set `suspend: true` here.
 
 - Own Secret `fuchsbau-backend-album-send`, from OpenBao
   `apps/fuchsbau-backend/album-send`, fields `ALBUM_SEND_GOOGLE_AUTH` (the
@@ -41,6 +41,6 @@ of a missed run, so nothing is sent twice in a day. It is committed with
   or be a member of each paired Immich album. The send never writes to
   Immich.
 
-Switch on: create the OpenBao values, start one run by hand with
-`--apply --limit 3` (a Job from the CronJob with that command), check its
-report and the Google album, then set `suspend: false` here.
+Before adding an album: pair it in OpenBao, start one run by hand (a Job from
+the CronJob with its own command), first dry, then with `--apply --limit 3`,
+and check the report and the Google album.
