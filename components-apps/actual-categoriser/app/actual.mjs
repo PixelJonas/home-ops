@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { SafeError } from './errors.mjs';
 
 // Actual Budget through its official Node API. The module is loaded only
@@ -8,6 +9,8 @@ export async function openActual({ serverURL, password, syncId, encryptionPasswo
   if (!password) throw new SafeError('ACTUAL_PASSWORD is not set');
   if (!syncId) throw new SafeError('ACTUAL_SYNC_ID is not set');
   const api = await import('@actual-app/api');
+  // The API scans dataDir on start and fails when it doesn't exist.
+  await mkdir(dataDir, { recursive: true });
   await api.init({ serverURL, password, dataDir });
   await api.downloadBudget(syncId, encryptionPassword ? { password: encryptionPassword } : undefined);
   return {

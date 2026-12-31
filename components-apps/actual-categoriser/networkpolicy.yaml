@@ -1,6 +1,6 @@
 # The job listens on nothing and talks to: cluster DNS, the Actual server, and
 # HTTPS outside the cluster. A NetworkPolicy cannot name a host, so
-# egressfirewall.yaml narrows the outside traffic to api.fastmail.com and the
+# egressfirewall.yaml narrows the outside traffic to Fastmail's API and the
 # npm registry.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
