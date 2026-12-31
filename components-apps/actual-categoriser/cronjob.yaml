@@ -4,15 +4,15 @@
 #
 # There is no image for the program: the init container copies the source
 # from the ConfigMap and runs npm ci against package-lock.json. better-sqlite3
-# is compiled from source with the image's own Node headers, so nothing but
-# the npm registry is fetched.
+# 13.x carries its N-API binaries inside the npm package and has no install
+# script, so nothing is compiled and nothing but the npm registry is fetched.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: actual-categoriser
   namespace: actual-categoriser
   annotations:
-    argocd.argoproj.io/sync-wave: "40"
+    argocd.argoproj.io/sync-wave: "200"
 spec:
   schedule: "0 5 * * *"
   timeZone: Europe/Berlin
@@ -50,12 +50,6 @@ spec:
                   value: /tmp/npm-cache
                 - name: npm_config_update_notifier
                   value: "false"
-                # Skip the prebuilt binary download from GitHub and build
-                # better-sqlite3 against the headers in /usr/local/include.
-                - name: npm_config_build_from_source
-                  value: "true"
-                - name: npm_config_nodedir
-                  value: /usr/local
               resources:
                 requests:
                   cpu: 250m
