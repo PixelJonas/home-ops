@@ -41,3 +41,18 @@ export function categoriseItems(items, targets) {
   if (ranked.length > 1 && ranked[0][1] === ranked[1][1]) return { key: null, reason: 'item-tie' };
   return { key: ranked[0][0], reason: 'items' };
 }
+
+// For a charge whose own items are unknown (part of an order): the category
+// only when every item of the order maps to the same single target.
+export const PARTIAL_UNKNOWN = 'order matched, items of this charge unknown';
+
+export function categoriseWholeOrder(items, targets) {
+  const keys = new Set();
+  for (const item of items) {
+    const hits = matchingTargets(item.name, targets, 'itemRules');
+    if (hits.size !== 1) return { key: null, reason: PARTIAL_UNKNOWN };
+    keys.add([...hits][0]);
+  }
+  if (keys.size !== 1) return { key: null, reason: PARTIAL_UNKNOWN };
+  return { key: [...keys][0], reason: 'order matched, all items one category' };
+}

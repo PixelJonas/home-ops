@@ -1,5 +1,5 @@
 import { isAmazon } from './amazon.mjs';
-import { bookingText, categoriseBooking, categoriseItems } from './categorise.mjs';
+import { bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
 import { parseConfirmation } from './mailparse.mjs';
 import { matchTransaction } from './matcher.mjs';
 import { mergeNotes } from './notes.mjs';
@@ -73,7 +73,8 @@ export async function run({ actual, mail, config, dryRun, log, now = new Date() 
         unclear.push({ tx, text, reason: match.reason });
         continue;
       }
-      ({ key, reason } = categoriseItems(match.items, config.targets));
+      const categorise = match.chargeItemsKnown ? categoriseItems : categoriseWholeOrder;
+      ({ key, reason } = categorise(match.items, config.targets));
       const merged = mergeNotes(tx.notes, match.items.map((it) => it.name));
       if (merged !== (tx.notes ?? '')) notes = merged;
     } else {

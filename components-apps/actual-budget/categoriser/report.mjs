@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, open } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 // The full report holds booking content, so it goes to a file only (mode
@@ -44,7 +44,15 @@ export function renderReport(result, generatedAt = new Date()) {
   return out.join('\n');
 }
 
+// The mode given to open applies only to a new file, so an existing report
+// is truncated and set to 0600 before the new text goes in.
 export async function writeReport(path, text) {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, text, { mode: 0o600 });
+  const file = await open(path, 'w', 0o600);
+  try {
+    await file.chmod(0o600);
+    await file.writeFile(text);
+  } finally {
+    await file.close();
+  }
 }

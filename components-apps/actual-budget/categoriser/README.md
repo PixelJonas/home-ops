@@ -27,7 +27,12 @@ and NetworkPolicy come in a later change.
 5. A matched order's products go into the notes, appended after the existing
    text and only when not already there. The category comes from the
    `itemRules`; mixed orders take the category with the largest share of the
-   amount, and no fitting item leaves the category empty.
+   amount, and no fitting item leaves the category empty. A charge with an
+   order number whose amount equals neither a shipment nor the order total is
+   part of the order with unknown items: its notes get all the order's
+   products, but it gets a category only when every item of the order maps to
+   the same one. Otherwise the report lists it as "order matched, items of
+   this charge unknown".
 6. Writes the full report (category mapping, every proposed change, the
    unclear list) as Markdown to the report path, mode 0600. Logs on stdout
    hold counts and transaction IDs only.
@@ -36,6 +41,10 @@ The program never creates a category. A target whose `actualName` does not
 exist in Actual is marked `missing` in the report and its transactions stay
 uncategorised. No mail or booking content goes anywhere other than Actual,
 Fastmail and the report file.
+
+In the rules, `\b` counts letters such as ä, ö, ü, ß and é as word
+characters (plain JavaScript counts only ASCII), so `\bcaf[eé]\b` matches
+"Café".
 
 ## Targets
 
