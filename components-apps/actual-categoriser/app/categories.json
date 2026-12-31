@@ -20,56 +20,121 @@
     {
       "key": "groceries",
       "actualName": "Lebensmittel",
-      "bookingRules": ["\\brewe\\b", "\\bedeka\\b", "\\baldi\\b", "\\blidl\\b", "\\bkaufland\\b", "\\bnetto\\b", "\\bpenny\\b", "\\balnatura\\b", "\\bdenns\\b", "b[äa]ckerei"],
+      "bookingRules": [
+        "\\brewe\\b", "\\bedeka\\b", "\\baldi\\b(?!\\W*talk)", "\\blidl\\b", "\\bkaufland\\b", "\\bnetto\\b", "\\bpenny\\b", "\\bnorma\\b", "\\btegut\\b", "\\bglobus\\b(?!\\W*baumarkt)", "\\bmarktkauf\\b", "\\bfamila\\b",
+        "\\balnatura\\b", "\\bdenns\\b", "\\bbio company\\b", "\\bmix markt\\b",
+        "\\bflink\\b", "\\bpicnic\\b", "\\bknuspr\\b", "\\bgorillas\\b",
+        "b[äa]ckerei", "\\bbackwerk\\b", "\\bkamps\\b", "\\bsteinecke\\b", "\\bmetzgerei", "\\bfleischerei", "\\bwochenmarkt"
+      ],
       "itemRules": ["\\bkaffee", "\\btee\\b", "m[üu]sli", "\\bsnack", "schokolade", "lebensmittel", "\\bnudeln", "\\bgew[üu]rz"]
     },
     {
       "key": "dining",
       "actualName": "Restaurants",
-      "bookingRules": ["restaurant", "\\blieferando\\b", "\\bwolt\\b", "mcdonald", "burger king", "\\bcaf[eé]\\b", "pizzeria", "\\bimbiss"],
+      "bookingRules": [
+        "restaurant", "\\bcaf[eé]\\b", "pizzeria", "\\bimbiss", "\\bd[öo]ner", "\\bsushi\\b", "\\bbistro\\b", "\\btrattoria\\b", "\\bosteria\\b", "\\bgasthaus\\b", "\\bgasthof\\b", "\\bgastst[äa]tte", "\\bbiergarten\\b", "\\beiscaf[eé]\\b", "\\beisdiele\\b", "\\bkantine\\b", "\\bmensa\\b",
+        "mcdonald", "burger king", "\\bkfc\\b", "\\bsubway\\b", "\\bstarbucks\\b", "\\bvapiano\\b", "\\bnordsee\\b", "\\bdean ?& ?david\\b", "\\bhans im gl[üu]ck\\b", "\\bblock house\\b", "\\bdomino'?s\\b",
+        "\\blieferando\\b", "\\bwolt\\b", "\\bfoodora\\b", "\\buber\\W*eats\\b"
+      ],
       "itemRules": []
     },
     {
       "key": "household",
       "actualName": "Haushalt",
-      "bookingRules": ["\\bikea\\b", "\\bobi\\b", "\\bbauhaus\\b", "\\bhornbach\\b", "\\btoom\\b", "\\bdm[- ]drogerie", "\\brossmann\\b", "\\bm[üu]ller drogerie"],
+      "bookingRules": [
+        "\\bdm\\b", "\\brossmann\\b", "\\bm[üu]ller drogerie", "\\bbudni\\b",
+        "\\bikea\\b", "\\bobi\\b", "\\bbauhaus\\b", "\\bhornbach\\b", "\\btoom\\b", "\\bhagebau", "\\bhellweg\\b", "\\bglobus baumarkt\\b",
+        "\\bjysk\\b", "\\bpoco\\b", "\\bxxxlutz\\b", "\\bh[öo]ffner\\b", "\\bhome24\\b", "\\bbutlers\\b", "\\btedi\\b", "\\bwoolworth\\b", "\\bnanu ?nana\\b", "\\bthomas philipps\\b",
+        "\\bdehner\\b", "\\bfressnapf\\b", "\\bzooplus\\b"
+      ],
       "itemRules": ["reiniger", "sp[üu]lmittel", "waschmittel", "toilettenpapier", "k[üu]chenrolle", "m[üu]llbeutel", "gl[üu]hbirne", "aufbewahrung", "\\bkissen", "handtuch", "bettw[äa]sche", "\\bschwamm", "werkzeug", "schraube"]
     },
     {
       "key": "electronics",
       "actualName": "Elektronik",
-      "bookingRules": ["media ?markt", "\\bsaturn\\b", "cyberport", "notebooksbilliger", "\\bconrad\\b"],
+      "bookingRules": ["media ?markt", "\\bsaturn\\b", "\\beuronics\\b", "\\bmedimax\\b", "cyberport", "notebooksbilliger", "\\bconrad\\b", "\\breichelt\\b", "\\bmindfactory\\b", "\\bcaseking\\b", "\\bcomputeruniverse\\b", "\\bgravis\\b", "\\bapple store\\b"],
       "itemRules": ["\\bkabel", "\\busb", "\\bhdmi", "ladeger[äa]t", "\\bakku", "batterie", "kopfh[öo]rer", "\\bmaus\\b", "tastatur", "\\bssd\\b", "festplatte", "\\badapter", "powerbank", "monitor", "router"]
     },
     {
       "key": "clothing",
       "actualName": "Kleidung",
-      "bookingRules": ["\\bh&m\\b", "\\bzalando\\b", "\\bc&a\\b", "\\bprimark\\b", "\\bdeichmann\\b", "\\buniqlo\\b"],
+      "bookingRules": [
+        "\\bh&m\\b", "\\bc&a\\b", "\\bprimark\\b", "\\bkik\\b", "\\btakko\\b", "\\btk ?maxx\\b", "\\bnew yorker\\b", "\\bzara\\b", "\\bs\\.oliver\\b", "\\besprit\\b", "\\buniqlo\\b", "\\bjack ?& ?jones\\b", "\\bpeek ?& ?cloppenburg\\b", "\\bp&c\\b", "\\bbreuninger\\b",
+        "\\bzalando\\b", "\\babout ?you\\b", "\\bbonprix\\b", "\\bvinted\\b",
+        "\\bdeichmann\\b", "\\bsnipes\\b", "\\bfoot ?locker\\b", "\\bsiemes\\b"
+      ],
       "itemRules": ["t-shirt", "\\bhose\\b", "\\bjacke", "\\bsocken", "\\bschuhe?\\b", "sneaker", "pullover", "\\bkleid\\b", "unterw[äa]sche", "\\bm[üu]tze", "handschuh"]
     },
     {
       "key": "health",
       "actualName": "Gesundheit",
-      "bookingRules": ["apotheke", "\\barzt", "\\bpraxis\\b", "fielmann", "\\boptik"],
+      "bookingRules": [
+        "apotheke", "\\bdocmorris\\b", "\\bmedpex\\b",
+        "\\b[äa]rzt", "(zahn|kinder|haus|frauen|augen|haut)[äa]rzt", "\\bpraxis\\b", "\\bklinik", "\\bkrankenhaus\\b", "\\bphysio", "\\bkrankengymnastik", "\\bheilpraktiker", "sanit[äa]tshaus",
+        "fielmann", "\\bapollo[- ]optik", "\\bmister ?spex\\b", "\\boptik", "h[öo]rger[äa]te?\\b", "h[öo]rakustik"
+      ],
       "itemRules": ["vitamin", "pflaster", "zahnb[üu]rste", "zahnpasta", "zahnseide", "fieberthermometer", "nahrungserg[äa]nzung", "kontaktlinse"]
     },
     {
       "key": "transport",
       "actualName": "Mobilität",
-      "bookingRules": ["db vertrieb", "deutsche bahn", "\\baral\\b", "\\bshell\\b", "\\besso\\b", "\\bjet tankstelle", "tankstelle", "\\bmvg\\b", "\\bbvg\\b", "\\bhvv\\b", "\\buber\\b", "parkhaus"],
+      "bookingRules": [
+        "db vertrieb", "db fernverkehr", "db regio", "deutsche bahn", "\\bbahn\\.de\\b", "\\bflix(bus|train)\\b", "deutschlandticket", "\\bd-ticket\\b",
+        "\\bmvg\\b", "\\bmvv\\b", "\\bbvg\\b", "\\bvbb\\b", "\\bhvv\\b", "\\bvrr\\b", "\\bkvb\\b", "\\brmv\\b", "\\bvvs\\b", "\\bvgn\\b", "\\b[üu]stra\\b",
+        "tankstelle", "\\baral\\b", "\\bshell\\b", "\\besso\\b", "\\bjet\\b", "totalenergies", "\\bagip\\b", "\\bavia\\b", "\\bhem\\b", "\\borlen\\b", "\\bomv\\b",
+        "\\buber\\b(?!\\W*eats)", "\\bfree ?now\\b", "\\bbolt\\b", "\\bsixt\\b", "\\bshare ?now\\b", "\\bstadtmobil\\b", "\\bcambio\\b", "\\bnextbike\\b", "carsharing",
+        "parkhaus", "\\bparken\\b", "\\bapcoa\\b", "\\bcontipark\\b", "\\beasypark\\b", "\\bpaybyphone\\b",
+        "\\badac\\b", "\\bt[üu]v\\b", "\\bdekra\\b", "\\ba\\.?t\\.?u\\b", "\\bverg[öo]lst\\b", "\\bpit ?stop\\b", "kfz[- ]steuer", "kraftfahrzeugsteuer"
+      ],
       "itemRules": ["fahrrad", "\\bauto\\b", "kfz", "motor[öo]l", "scheibenwischer", "fahrradschloss"]
     },
     {
       "key": "leisure",
       "actualName": "Freizeit",
-      "bookingRules": ["\\bkino", "\\bnetflix\\b", "\\bspotify\\b", "disney", "\\bthalia\\b", "hugendubel", "\\bdecathlon\\b", "\\bsteam\\b"],
+      "bookingRules": [
+        "\\bkino", "\\bcinemaxx\\b", "\\bcineplex\\b", "\\buci\\b", "\\beventim\\b", "\\bticketmaster\\b", "\\bmuseum", "\\bzoo\\b", "\\btierpark\\b", "freizeitpark", "schwimmbad", "hallenbad", "freibad", "\\btherme\\b",
+        "\\bthalia\\b", "hugendubel", "\\bweltbild\\b", "buchhandlung",
+        "\\bdecathlon\\b", "\\bintersport\\b", "sport ?scheck", "\\bglobetrotter\\b", "\\bmcfit\\b", "\\bfitx\\b", "\\bclever fit\\b", "\\burban sports\\b",
+        "\\bsteam\\b", "\\bnintendo\\b", "\\bplaystation\\b",
+        "\\bhotel\\b", "\\bairbnb\\b", "\\bbooking\\.com\\b"
+      ],
       "itemRules": ["\\bbuch\\b", "roman", "brettspiel", "\\bpuzzle", "\\bspiel\\b", "\\bsport", "yoga", "camping"]
     },
     {
       "key": "kids",
       "actualName": "Kinder",
-      "bookingRules": ["spielwaren", "\\bmytoys\\b", "\\bjako-o\\b"],
+      "bookingRules": ["spielwaren", "\\bmytoys\\b", "\\bjako-o\\b", "\\bsmyths\\b", "\\btoys ?r ?us\\b", "\\bbabyone\\b", "\\bbaby ?walz\\b", "\\bkita\\b", "kindergarten", "kinderbetreuung", "musikschule"],
       "itemRules": ["spielzeug", "\\blego\\b", "\\bwindeln", "\\bbaby", "\\bkinder", "schnuller", "\\bpl[üu]sch"]
+    },
+    {
+      "key": "housing",
+      "actualName": "Wohnen",
+      "bookingRules": [
+        "\\bmiete\\b", "mietzahlung", "\\b(kalt|warm)miete\\b", "\\bhausgeld\\b", "nebenkosten", "heizkosten", "hausverwaltung", "\\bvonovia\\b", "grundsteuer", "m[üu]llgeb[üu]hr", "abfallgeb[üu]hr", "schornsteinfeger",
+        "\\bstrom(abschlag|rechnung|kosten)?\\b", "\\bgas(abschlag|rechnung|kosten)?\\b", "fernw[äa]rme", "\\bheiz[öo]l\\b", "wasserversorgung", "wasserwerk", "abwasser", "\\bstadtwerke\\b",
+        "\\bvattenfall\\b", "\\be\\.?on\\b", "\\benbw\\b", "\\brwe\\b", "\\bewe\\b", "\\bgasag\\b", "\\bswm\\b", "\\bnaturstrom\\b", "\\blichtblick\\b", "\\btibber\\b", "\\byello\\b", "\\bostrom\\b", "\\bpolarstern\\b",
+        "rundfunk", "beitragsservice", "\\bard zdf\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "insurance",
+      "actualName": "Versicherungen",
+      "bookingRules": [
+        "versicherung", "\\ballianz\\b", "\\bhuk\\b", "\\bergo\\b", "\\baxa\\b", "\\bgenerali\\b", "\\bdevk\\b", "\\bhdi\\b", "signal iduna", "\\bdebeka\\b", "\\blvm\\b", "\\bprovinzial\\b", "\\bwgv\\b", "\\bvhv\\b", "\\barag\\b", "\\bgothaer\\b", "\\bzurich\\b", "w[üu]rttembergische", "\\bverti\\b", "\\bcosmos ?direkt\\b", "\\bhanse ?merkur\\b", "\\bbarmenia\\b", "\\bconcordia\\b", "n[üu]rnberger", "\\bwwk\\b", "\\bcanada life\\b",
+        "krankenkasse", "\\baok\\b", "\\bbarmer\\b", "\\bdak\\b", "\\bikk\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "subscriptions",
+      "actualName": "Abos & Telefon",
+      "bookingRules": [
+        "\\btelekom\\b", "\\bvodafone\\b", "\\bo2\\b", "telef[oó]nica", "\\b1&1\\b", "\\bcongstar\\b", "\\bfreenet\\b", "\\bklarmobil\\b", "\\baldi\\W*talk\\b", "\\bfraenk\\b", "\\bwinsim\\b", "\\bsimyo\\b", "\\bblau\\.de\\b", "deutsche glasfaser", "\\bpyur\\b", "\\bm-?net\\b", "\\bnetcologne\\b",
+        "\\bnetflix\\b", "\\bspotify\\b", "disney ?(\\+|plus)", "\\bdazn\\b", "\\bsky\\b", "\\bjoyn\\b", "\\brtl ?(\\+|plus)", "\\bdeezer\\b", "\\baudible\\b", "youtube ?(premium|music)", "\\bapple\\.com/bill\\b", "\\bitunes\\b", "\\bicloud\\b", "google (play|one)\\b",
+        "\\bmicrosoft\\b", "\\badobe\\b", "\\bdropbox\\b", "\\b1password\\b", "\\bopenai\\b", "\\bchatgpt\\b", "\\bgithub\\b", "\\bnordvpn\\b"
+      ],
+      "itemRules": []
     }
   ]
 }

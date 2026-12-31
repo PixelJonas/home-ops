@@ -69,10 +69,19 @@ characters (plain JavaScript counts only ASCII), so `\bcaf[eé]\b` matches
 
 ## Targets
 
-`categories.json` names at most 12 targets (the program refuses more):
-groceries, dining, household, electronics, clothing, health, transport,
-leisure and kids. Each `actualName` must equal an existing Actual category;
-check the first dry-run report's category table and adjust the names there.
+`categories.json` names at most 12 targets (the program refuses more).
+It holds twelve, all in the Actual group "Ausgaben": groceries
+(Lebensmittel), dining (Restaurants), household (Haushalt), electronics
+(Elektronik), clothing (Kleidung), health (Gesundheit), transport
+(Mobilität), leisure (Freizeit), kids (Kinder), housing (Wohnen), insurance
+(Versicherungen) and subscriptions (Abos & Telefon). Each `actualName` must
+equal an existing Actual category; check the first dry-run report's
+category table and adjust the names there.
+
+Booking rules never categorise incoming money: a transaction with a
+positive amount stays uncategorised with the reason `incoming`. Short
+payees such as `\bdm\b` are written as whole words, so "dm" matches the
+drugstore but not "Admiral".
 
 ## Evaluation
 

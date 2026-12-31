@@ -16,8 +16,10 @@ export function bookingText(tx, payeeName) {
 }
 
 // Booking → target key, or null when no rule or rules of more than one
-// category match.
-export function categoriseBooking(text, targets) {
+// category match. Incoming money (a positive amount) never gets a category
+// from these rules.
+export function categoriseBooking(text, targets, amount) {
+  if (amount > 0) return { key: null, reason: 'incoming' };
   const hits = matchingTargets(text, targets, 'bookingRules');
   if (hits.size === 1) return { key: [...hits][0], reason: 'rule' };
   return { key: null, reason: hits.size === 0 ? 'no-rule' : 'several-rules' };
