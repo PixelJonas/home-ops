@@ -3,12 +3,41 @@ import { SafeError } from './errors.mjs';
 
 export const MAX_TARGETS = 12;
 
+// JS `\b` knows only ASCII word characters, even with the `u` flag: it finds
+// no boundary after the "é" of "Café" and a false one inside "Autoöl". Rules
+// are written for German text, so `\b` outside a character class becomes a
+// boundary that counts every letter and digit as a word character.
+const WORD = '[\\p{L}\\p{N}_]';
+const UNICODE_BOUNDARY = `(?:(?<=${WORD})(?!${WORD})|(?<!${WORD})(?=${WORD}))`;
+
+export function unicodeBoundaries(source) {
+  let out = '';
+  let inClass = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === '\\') {
+      const next = source[i + 1] ?? '';
+      out += !inClass && next === 'b' ? UNICODE_BOUNDARY : ch + next;
+      i += 1;
+    } else {
+      if (ch === '[') inClass = true;
+      else if (ch === ']') inClass = false;
+      out += ch;
+    }
+  }
+  return out;
+}
+
+export function compileRule(source) {
+  return new RegExp(unicodeBoundaries(source), 'iu');
+}
+
 function compileRules(list, where) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) throw new SafeError(`${where} must be a list`);
   return list.map((source, i) => {
     try {
-      return new RegExp(source, 'iu');
+      return compileRule(source);
     } catch {
       throw new SafeError(`${where}[${i}] is not a valid regular expression`);
     }
@@ -54,7 +83,7 @@ export function parseConfig(raw) {
 
   let amazonPattern;
   try {
-    amazonPattern = new RegExp(raw.amazonPattern ?? 'amazon|amzn', 'iu');
+    amazonPattern = compileRule(raw.amazonPattern ?? 'amazon|amzn');
   } catch {
     throw new SafeError('config.amazonPattern is not a valid regular expression');
   }

@@ -29,14 +29,17 @@ function uniqueItems(records) {
 }
 
 // Which records describe what was charged for this order: a shipment with the
-// charged amount, else the order confirmation, else all its shipments.
+// charged amount, else an order confirmation with the charged amount (the whole
+// order). Any other amount is a partial charge whose items are unknown: the
+// result then carries every item of the order and chargeItemsKnown false.
 function itemsForOrder(records, amount) {
   const shipments = records.filter((r) => r.kind === 'shipment');
   const sameAmount = shipments.filter((r) => r.total === amount && r.items.length > 0);
-  if (sameAmount.length === 1) return sameAmount[0].items;
+  if (sameAmount.length === 1) return { items: sameAmount[0].items, chargeItemsKnown: true };
   const orders = records.filter((r) => r.kind === 'order' && r.items.length > 0);
-  if (orders.length > 0) return uniqueItems(orders);
-  return uniqueItems(shipments);
+  const wholeOrder = orders.filter((r) => r.total === amount);
+  if (wholeOrder.length > 0) return { items: uniqueItems(wholeOrder), chargeItemsKnown: true };
+  return { items: uniqueItems(orders.length > 0 ? orders : shipments), chargeItemsKnown: false };
 }
 
 function orderKey(record) {
@@ -44,7 +47,7 @@ function orderKey(record) {
 }
 
 // tx: { amount (cents, negative for a charge), date: 'YYYY-MM-DD' }, text: booking text
-// → { status: 'matched', via, orderNumber, items } | { status: 'unclear', reason }
+// → { status: 'matched', via, orderNumber, items, chargeItemsKnown } | { status: 'unclear', reason }
 export function matchTransaction(tx, text, records, { daysBefore = 14, daysAfter = 3 } = {}) {
   const amount = Math.abs(tx.amount);
   const numbers = extractOrderNumbers(text);
@@ -54,7 +57,7 @@ export function matchTransaction(tx, text, records, { daysBefore = 14, daysAfter
     const [orderNumber] = numbers;
     const ofOrder = records.filter((r) => r.orderNumbers.includes(orderNumber));
     if (ofOrder.length === 0) return { status: 'unclear', reason: 'order-not-in-mail' };
-    return { status: 'matched', via: 'order-number', orderNumber, items: itemsForOrder(ofOrder, amount) };
+    return { status: 'matched', via: 'order-number', orderNumber, ...itemsForOrder(ofOrder, amount) };
   }
 
   if (tx.amount >= 0) return { status: 'unclear', reason: 'no-order-number' };
@@ -79,5 +82,6 @@ export function matchTransaction(tx, text, records, { daysBefore = 14, daysAfter
     via: 'amount',
     orderNumber: key.startsWith('mail:') ? null : key,
     items: uniqueItems(source),
+    chargeItemsKnown: true,
   };
 }

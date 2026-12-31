@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { extractOrderNumbers } from '../amazon.mjs';
-import { categoriseBooking, categoriseItems } from '../categorise.mjs';
+import { fileURLToPath } from 'node:url';
+import { categoriseBooking, categoriseItems, categoriseWholeOrder } from '../categorise.mjs';
+import { loadConfig } from '../config.mjs';
 import { config } from './fixtures.mjs';
 
 const { targets } = config;
@@ -10,6 +12,15 @@ test('categoriser: one matching rule gives its category, none or two give none',
   assert.equal(categoriseBooking('FRESHMART BRANCH 12 card payment', targets).key, 'groceries');
   assert.deepEqual(categoriseBooking('Unknown Vendor Ltd', targets), { key: null, reason: 'no-rule' });
   assert.deepEqual(categoriseBooking('VOLTSHOP inside HOMEBASE', targets), { key: null, reason: 'several-rules' });
+});
+
+test('categoriser: word boundaries in the shipped rules hold next to non-ASCII letters', async () => {
+  const shipped = (await loadConfig(fileURLToPath(new URL('../categories.json', import.meta.url)))).targets;
+  for (const payee of ['Café Sonnenschein', 'CAFE SONNENSCHEIN 12', 'café am Eck']) {
+    assert.equal(categoriseBooking(payee, shipped).key, 'dining', payee);
+  }
+  assert.equal(categoriseBooking('Cafeteria Nord', shipped).key, null);
+  assert.equal(categoriseItems([{ name: 'Autoöl Reiniger' }], shipped).key, 'household');
 });
 
 test('categoriser: items take the category with the largest share of the amount', () => {
@@ -24,6 +35,9 @@ test('categoriser: items take the category with the largest share of the amount'
     categoriseItems([{ name: 'USB cable', amount: 500 }, { name: 'Coffee pods', amount: 500 }], targets).key,
     null,
   );
+  // Part of an order, own items unknown: a category only when every item shares it.
+  assert.equal(categoriseWholeOrder([{ name: 'USB cable' }, { name: 'Wall charger' }], targets).key, 'electronics');
+  assert.equal(categoriseWholeOrder([{ name: 'USB cable' }, { name: 'Mystery gizmo' }], targets).key, null);
 });
 
 test('order number extraction finds dashed Amazon order numbers only', () => {

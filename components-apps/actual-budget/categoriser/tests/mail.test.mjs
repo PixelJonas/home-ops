@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseConfirmation } from '../mailparse.mjs';
+import { categoriseWholeOrder, PARTIAL_UNKNOWN } from '../categorise.mjs';
 import { matchTransaction } from '../matcher.mjs';
-import { ORDER_A, ORDER_B, orderMailA, orderMailB, shipmentMailA1, shipmentMailA2 } from './fixtures.mjs';
+import { ORDER_A, ORDER_B, config, orderMailA, orderMailB, shipmentMailA1, shipmentMailA2 } from './fixtures.mjs';
 
 const records = [orderMailA, shipmentMailA1, shipmentMailA2, orderMailB].map(parseConfirmation);
 
@@ -40,6 +41,7 @@ test('matcher: an order number in the booking text matches that order', () => {
   assert.equal(m.via, 'order-number');
   assert.equal(m.orderNumber, ORDER_A);
   assert.equal(m.items.length, 3);
+  assert.equal(m.chargeItemsKnown, true);
   assert.deepEqual(matchTransaction({ amount: -100, date: '2026-11-06' }, 'AMZN 999-0000009-0000009', records), {
     status: 'unclear',
     reason: 'order-not-in-mail',
@@ -55,6 +57,14 @@ test('matcher: a split charge matches its shipment, not the order total', () => 
 
   const withNumber = matchTransaction({ amount: -2000, date: '2026-11-06' }, `AMZN ${ORDER_A}`, records);
   assert.deepEqual(withNumber.items.map((i) => i.name), ['Bubbly kitchen sponge 10-pack']);
+
+  // 12,00 with the order number equals no shipment and not the order total:
+  // the order's products, but its mixed items give no category.
+  const partial = matchTransaction({ amount: -1200, date: '2026-11-06' }, `AMZN ${ORDER_A}`, records);
+  assert.equal(partial.status, 'matched');
+  assert.equal(partial.chargeItemsKnown, false);
+  assert.equal(partial.items.length, 3);
+  assert.deepEqual(categoriseWholeOrder(partial.items, config.targets), { key: null, reason: PARTIAL_UNKNOWN });
 });
 
 test('matcher: no or several candidates are unclear', () => {
