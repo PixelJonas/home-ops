@@ -42,7 +42,7 @@
       "key": "household",
       "actualName": "Haushalt",
       "bookingRules": [
-        "\\bdm\\b", "\\brossmann\\b", "\\bm[üu]ller drogerie", "\\bbudni\\b",
+        "\\bdm\\b", "\\brossmann\\b", "\\bm[üu]ller drogerie", "\\bbudni",
         "\\bikea\\b", "\\bobi\\b", "\\bbauhaus\\b", "\\bhornbach\\b", "\\btoom\\b", "\\bhagebau", "\\bhellweg\\b", "\\bglobus baumarkt\\b",
         "\\bjysk\\b", "\\bpoco\\b", "\\bxxxlutz\\b", "\\bh[öo]ffner\\b", "\\bhome24\\b", "\\bbutlers\\b", "\\btedi\\b", "\\bwoolworth\\b", "\\bnanu ?nana\\b", "\\bthomas philipps\\b",
         "\\bdehner\\b", "\\bfressnapf\\b", "\\bzooplus\\b"
@@ -121,7 +121,7 @@
       "key": "insurance",
       "actualName": "Versicherungen",
       "bookingRules": [
-        "versicherung", "\\ballianz\\b", "\\bhuk\\b", "\\bergo\\b", "\\baxa\\b", "\\bgenerali\\b", "\\bdevk\\b", "\\bhdi\\b", "signal iduna", "\\bdebeka\\b", "\\blvm\\b", "\\bprovinzial\\b", "\\bwgv\\b", "\\bvhv\\b", "\\barag\\b", "\\bgothaer\\b", "\\bzurich\\b", "w[üu]rttembergische", "\\bverti\\b", "\\bcosmos ?direkt\\b", "\\bhanse ?merkur\\b", "\\bbarmenia\\b", "\\bconcordia\\b", "n[üu]rnberger", "\\bwwk\\b", "\\bcanada life\\b",
+        "versicherung", "\\ballianz\\b", "\\bhuk\\b", "\\bergo\\b", "\\baxa\\b", "\\bgenerali\\b", "\\bdevk\\b", "\\bhdi\\b", "signal iduna", "\\bdebeka\\b", "\\blvm\\b", "\\bprovinzial\\b", "\\bwgv\\b", "\\bvhv\\b", "\\barag\\b", "\\bgothaer\\b", "\\bzurich (versicherung|insurance)\\b", "w[üu]rttembergische", "\\bverti\\b", "\\bcosmos ?direkt\\b", "\\bhanse ?merkur\\b", "\\bbarmenia\\b", "\\bconcordia\\b", "n[üu]rnberger", "\\bwwk\\b", "\\bcanada life\\b",
         "krankenkasse", "\\baok\\b", "\\bbarmer\\b", "\\bdak\\b", "\\bikk\\b"
       ],
       "itemRules": []

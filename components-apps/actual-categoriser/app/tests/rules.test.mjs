@@ -27,6 +27,10 @@ test('categoriser: word boundaries in the shipped rules hold next to non-ASCII l
     assert.equal(categoriseBooking(payee, shipped).key, 'household', payee);
   }
   assert.equal(categoriseBooking('Admiral Kadmium GmbH', shipped).key, null);
+  // A chain's long name still matches its short rule; a city that shares an
+  // insurer's name does not.
+  assert.equal(categoriseBooking('BUDNIKOWSKY FIL 12', shipped).key, 'household');
+  assert.deepEqual(categoriseBooking('MIGROS ZURICH CH', shipped), { key: null, reason: 'no-rule' });
 
   const newTargets = {
     'Miete Wohnung Musterstrasse 1': 'housing',

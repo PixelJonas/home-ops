@@ -4,15 +4,17 @@ import { selectCategorised } from './select.mjs';
 
 // Measures the rules against the categories already in Actual. Nothing is
 // written to Actual, the ledger or the report; the result goes to the log
-// as counts only.
+// as counts only. It releases no category: only Jonas does, after reading a
+// dry-run report, and a PR adds the target key to allowedTargets.
 
 export const EVALUATION_DAYS = 365;
 export const OUT_OF_SCOPE = 'out_of_scope';
 
-// The gate, per target: at least 30 predictions and a precision
-// hit / (hit + wrong) of at least 95 %. Across all targets, at most 2 % of
-// the out-of-scope transactions may get a target. Integer arithmetic, so 19
-// of 20 is exactly 95 %.
+// A reference threshold for reading the counts, per target: at least 30
+// predictions and a precision hit / (hit + wrong) of at least 95 %. Across
+// all targets, at most 2 % of the out-of-scope transactions may get a
+// target. Integer arithmetic, so 19 of 20 is exactly 95 %. Meeting it
+// changes nothing in a run.
 export const MIN_PREDICTIONS = 30;
 export const MIN_PRECISION_PCT = 95;
 export const MAX_OUT_OF_SCOPE_ASSIGNED_PCT = 2;
@@ -43,11 +45,11 @@ export function scoreEvaluation(pairs, keys) {
     confusion[cell] = (confusion[cell] ?? 0) + 1;
   }
 
-  outOfScope.pass = outOfScope.assigned * 100 <= MAX_OUT_OF_SCOPE_ASSIGNED_PCT * outOfScope.total;
+  outOfScope.met = outOfScope.assigned * 100 <= MAX_OUT_OF_SCOPE_ASSIGNED_PCT * outOfScope.total;
   for (const t of Object.values(targets)) {
     t.predictions = t.hit + t.wrong;
-    t.pass =
-      outOfScope.pass &&
+    t.met =
+      outOfScope.met &&
       t.predictions >= MIN_PREDICTIONS &&
       t.hit * 100 >= MIN_PRECISION_PCT * t.predictions;
   }
@@ -82,7 +84,7 @@ export async function evaluate({ actual, mail, config, ledgerPath, log, now = ne
     out_of_scope: score.outOfScope.total,
     out_of_scope_abstain: score.outOfScope.abstain,
     out_of_scope_assigned: score.outOfScope.assigned,
-    out_of_scope_gate: score.outOfScope.pass ? 'pass' : 'fail',
+    out_of_scope_threshold: score.outOfScope.met ? 'met' : 'not_met',
   });
   log.event('evaluate-confusion', score.confusion);
   for (const [key, t] of Object.entries(score.targets)) {
@@ -92,7 +94,7 @@ export async function evaluate({ actual, mail, config, ledgerPath, log, now = ne
       wrong: t.wrong,
       abstain: t.abstain,
       predictions: t.predictions,
-      result: t.pass ? 'gate_pass' : 'gate_fail',
+      threshold: t.met ? 'met' : 'not_met',
     });
   }
   return score;

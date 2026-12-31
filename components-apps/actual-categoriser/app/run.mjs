@@ -148,5 +148,5 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
   log.ids(dryRun ? 'proposed' : 'written', dryRun ? changes.map((c) => c.tx.id) : writtenIds);
   log.ids('unclear', unclear.map((u) => u.tx.id));
 
-  return { dryRun, start, end, mapping, changes, unclear, counts };
+  return { dryRun, start, end, mapping, released: [...config.allowedTargets], changes, unclear, counts };
 }
