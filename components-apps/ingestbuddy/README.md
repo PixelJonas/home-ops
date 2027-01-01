@@ -110,6 +110,7 @@ out.
 | `INGESTBUDDY_DOCLING_SERVE_API_KEY` | docling-serve auth. **Same value as `TAXBUDDY_DOCLING_SERVE_API_KEY`** — docling-serve's own `DOCLING_SERVE_API_KEY` env is a single shared value the server checks against (upstream docling-serve has no multi-key support), so this must stay byte-for-byte identical to whatever `docling-serve-credentials`/`DOCLING_SERVE_API_KEY` actually holds. |
 | `INGESTBUDDY_LITELLM_KEY` | ingestbuddy's own LiteLLM virtual key |
 | `INGESTBUDDY_API_TOKEN` | Bearer token of pipeline_api's `api` scope (`ingestbuddy-credentials`/`API_TOKEN`, api only; ingestbuddy ADR-0008): `POST /v1/documents`, `GET /v1/search` and every plugin route. At least 32 characters and distinct from `REOCR_SHARED_SECRET`/`OCR_QUEUE_ADMIN_SECRET`, or the api refuses to boot. No in-cluster caller; unset, those routes answer 503. |
+| `shared/ingestbuddy-queue/api#token` | Bearer token of pipeline_api's `external_queue` scope (`ingestbuddy-credentials`/`EXTERNAL_QUEUE_TOKEN`, api only): `PUT /v1/external-queues/actual-categoriser`. actual-categoriser reads the same entry. Unset, that route answers 503. |
 | `INGESTBUDDY_DATABASE_REST_REPO_LOCAL` | restic REST repo for the Postgres backup |
 | `INGESTBUDDY_VALKEY_REST_REPO_LOCAL` | restic REST repo for the Valkey queue PVC backup |
 | `INGESTBUDDY_PAPERLESS_PUBLIC_URL` | External Paperless route, used only to build human-clickable doc links (`TaxbuddySink.doc_url`) — copy of `TAXBUDDY_PAPERLESS_URL`'s value |
