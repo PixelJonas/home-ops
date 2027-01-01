@@ -143,9 +143,11 @@ On altus the suspended CronJob `actual-categoriser-evaluate` runs it; see
 
 ## Model evaluation
 
-`node main.mjs --evaluate --model` runs the same evaluation with the local
-model on Midgard as predictor in place of the rules. It writes nothing to
-Actual and never sets a category. `--model` without `--evaluate` is the
+`node main.mjs --evaluate --model` measures how often the local model on
+Midgard agrees with the rules. Jonas set no categories by hand, so the
+rules are the only thing to compare with, and the rules can be wrong too.
+The result is an indication and releases nothing. It writes nothing to
+Actual, the ledgers or the report. `--model` without `--evaluate` is the
 model run below.
 
 1. Asks Midgard's health endpoint first (`midgard.mjs`), by the rules of
@@ -156,18 +158,37 @@ model run below.
    not ready yet, and no answer or an answer not understood is
    `unavailable`. Unless Midgard is available the run logs
    `midgard-unavailable state=<state> reason=<reason>` and ends with an
-   error, before it reads the ledger or Actual and before any model request.
-2. Same selection, mapping and count lines as the rule evaluation. One
-   request per transaction, one after the other. Incoming money gets no
-   request and abstains, as with the rules. No mail is read, so `mails` and
-   `confirmations` are 0.
-3. The model answers with one target key or `none`. `none` is an abstain.
-   Any other answer, an HTTP error, a timeout, a network error, a body that
-   is not the expected JSON or a response naming another model is a model
-   error: it is neither hit, wrong nor abstain, and it is not counted in
-   `out_of_scope`. `evaluate-summary` adds `model_error` and one
-   `model_error_<kind>` count per kind (`http_error`, `timeout`, `network`,
-   `unparsable`, `model_mismatch`, `invalid_answer`).
+   error, before it reads Actual or mail and before any model request.
+2. Selects the transactions of the last 365 days that the rules give a
+   category, Amazon mail match included, whether or not the transaction has
+   a category in Actual. Transfers, split parents, starting balances,
+   deleted rows and incoming money are left out. Per rules category it
+   takes the newest 50, so that a run fits into the time Midgard is on.
+3. Asks the model about each of them, one after the other, category by
+   category in the order of the targets. Before each request it asks
+   Midgard's health endpoint again. Once Midgard is unavailable it sends no
+   further request, logs `midgard-lost state=<state> reason=<reason>
+   asked=<n>` and goes on to log the counts collected so far.
+4. Compares each answer with the rules' category: `agree` (the same key),
+   `other` (another key), `none`, or `model_error` (any other answer, an
+   HTTP error, a timeout, a network error, a body that is not the expected
+   JSON or a response naming another model).
+
+The log holds counts only:
+
+- `evaluate-model-summary`: the selection counts (`transactions`,
+  `skipped_<reason>`, `amazon`, `mails`, `confirmations`,
+  `rules_categorised`), `selected`, `asked`, one `model_error_<kind>` count
+  per kind (`http_error`, `timeout`, `network`, `unparsable`,
+  `model_mismatch`, `invalid_answer`) and `midgard=available` or
+  `midgard=lost`;
+- one `evaluate-model-target` line per rules category: `selected`, `agree`,
+  `other`, `none`, `model_error`, `not_asked` (left after Midgard went
+  away) and `chose_<key>=n` for each category the model chose instead.
+
+There is no threshold. Jonas releases the model per category after reading
+its suggestions in the model report (see "Model run"); until then
+`modelAllowedTargets` stays empty.
 
 The model client (`model.mjs`) talks to LiteLLM in the cluster
 (OpenAI-compatible `/v1/chat/completions`, key from `LITELLM_API_KEY`). No
@@ -179,8 +200,11 @@ transaction content may reach a cloud model, so the client:
 - treats a response whose `model` field is not the requested name as an
   error.
 
-The prompt holds the payee, the bank's raw payee, the notes, the amount and
-the twelve target keys with their Actual names, nothing else. Prompts and
+The prompt holds the payee, the bank's raw payee and the notes, and the
+twelve target keys with their Actual names, nothing else. No amount and no
+account goes to the model, and every IBAN in payee, bank payee and notes is
+removed first, written together or in groups of four. The model run and
+the model evaluation use the same prompt. Prompts and
 answers are never logged. The settings are `model` in `categories.json`:
 `name` (default `midgard-qwen3.6-27b`), `litellmURL`, `healthURL` and
 `timeoutSeconds` per request (default 60).
@@ -215,7 +239,7 @@ it.
    - a target key listed in both `allowedTargets` and `modelAllowedTargets`
      (`categories.json`) whose Actual category exists: write mode syncs the
      budget, checks that the transaction still has no category, sets it and
-     appends a ledger line with `"source":"model"` (the evaluation leaves
+     appends a ledger line with `"source":"model"` (the rule evaluation leaves
      every ledger ID out). A transaction that got a category by hand in the
      meantime keeps it (`kept_by_hand`);
    - any other answer, `none` included, is a suggestion. Write mode appends
@@ -237,9 +261,10 @@ A dry run (`CATEGORISER_WRITE` unset) asks the model but writes nothing to
 Actual or either ledger; it still appends to the model report.
 
 `modelAllowedTargets` is empty: the model sets no category, every answer is
-a suggestion. A PR adds a key once the model evaluation measured it at
-`threshold=met` (95 % precision over at least 30 predictions). A key that is
-not a target stops the program. Notes are never changed by the model run.
+a suggestion. Jonas releases the model per category after reading its
+suggestions in the model report; only then does a PR add that key. The
+model evaluation's agreement with the rules is an indication for him, not
+a release. A key that is not a target stops the program. Notes are never changed by the model run.
 
 ## Running
 
@@ -249,7 +274,7 @@ ACTUAL_PASSWORD=... ACTUAL_SYNC_ID=... FASTMAIL_API_TOKEN=... \
   node main.mjs --report ./report.md            # dry run
 node main.mjs --write                           # or CATEGORISER_WRITE=true
 node main.mjs --evaluate                        # counts only, writes nothing
-LITELLM_API_KEY=... node main.mjs --evaluate --model  # the same with the model
+LITELLM_API_KEY=... node main.mjs --evaluate --model  # the model against the rules
 LITELLM_API_KEY=... node main.mjs --model --write     # model run
 node main.mjs --midgard-check                   # health only: exit 0 or 75
 ```

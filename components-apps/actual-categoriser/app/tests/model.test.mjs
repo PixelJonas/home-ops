@@ -42,9 +42,27 @@ test('every request carries disable_fallbacks and the configured model', async (
     }
     // The prompt holds the booking fields and the targets with their names.
     const prompt = calls[0].body.messages.map((m) => m.content).join('\n');
-    for (const piece of ['Freshmart', 'FRESHMART 0815', 'card 4711', '-12.34', 'groceries: Food', 'clothing: Not In Actual']) {
+    for (const piece of ['Freshmart', 'FRESHMART 0815', 'card 4711', 'groceries: Food', 'clothing: Not In Actual']) {
       assert.ok(prompt.includes(piece), piece);
     }
+  }
+
+  // No amount and no IBAN leave the cluster, in the model run and the model
+  // evaluation alike: both build their requests here. Made-up IBANs with a
+  // valid format, written together and in groups of four.
+  const { calls, fetch } = fakeFetch(answer('none'));
+  await client(fetch).predict({
+    payee: 'Landlord GmbH DE75512108001245126199',
+    importedPayee: 'SEPA GB33 BUKB 2020 1555 5555 55 Miete',
+    notes: 'rent november, iban nl02abna0123456789 thanks',
+    amount: -98765,
+  });
+  const [system, user] = calls[0].body.messages;
+  const sent = JSON.parse(user.content);
+  assert.deepEqual(sent, { payee: 'Landlord GmbH', bank_payee: 'SEPA Miete', notes: 'rent november, iban thanks' });
+  const prompt = `${system.content}\n${user.content}`;
+  for (const trace of ['amount', '987', '98765', '-98765', 'DE75', 'GB33', 'BUKB', '5555', 'nl02', 'abna']) {
+    assert.ok(!prompt.toLowerCase().includes(trace.toLowerCase()), trace);
   }
 });
 

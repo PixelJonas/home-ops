@@ -77,9 +77,12 @@ yet.
 ## Evaluate the model on Midgard
 
 The suspended CronJob `actual-categoriser-evaluate-model` runs
-`node main.mjs --evaluate --model`: the local model on Midgard predicts the
-categories set by hand in the last 365 days, in place of the rules. It
-writes nothing and sets no category (see `app/README.md`). It needs:
+`node main.mjs --evaluate --model`: it asks the local model on Midgard about
+the transactions of the last 365 days that the rules categorise, at most
+the newest 50 per rules category, incoming money left out, and counts how
+often the model agrees with the rules. It writes nothing and sets no
+category (see `app/README.md`). The model sees payee, bank payee and notes
+with IBANs removed, never an amount. It needs:
 
 - the Secret `actual-categoriser-litellm`, from OpenBao
   `apps/actual-categoriser/litellm` (`litellm_api_key`) through the
@@ -88,7 +91,7 @@ writes nothing and sets no category (see `app/README.md`). It needs:
 - Midgard switched on and no game running. The run asks
   `http://10.42.0.5:18080/healthz` first and, unless Midgard answers `idle`
   or `ready`, logs `midgard-unavailable state=<state> reason=<reason>` and
-  ends with an error before it reads Actual. `reason=unreachable` or
+  ends with an error before it reads Actual or mail. `reason=unreachable` or
   `timeout` means switched off; `state=busy_gaming` means a game holds the
   GPU; `state=loading` means try again in a minute.
 
@@ -100,12 +103,21 @@ oc -n actual-categoriser logs -f job/actual-categoriser-evaluate-model-manual -c
 oc -n actual-categoriser delete job actual-categoriser-evaluate-model-manual
 ```
 
-It sends one request per transaction and may take hours; the job stops
-after 4 hours. The log holds counts only, in the format of the rule
-evaluation plus `model_error` and `model_error_<kind>`. Many
-`model_error_model_mismatch` mean LiteLLM names another model in its
-answers than the one requested; many `model_error_http_error` or `timeout`
-mean Midgard went away during the run. `threshold=met` releases nothing.
+It sends one request per selected transaction, at most 50 per rules
+category; the job stops after 4 hours. It asks Midgard's health endpoint
+before every request. When Midgard goes away during the run it sends no
+further request, logs `midgard-lost state=<state> reason=<reason>
+asked=<n>` and still logs the counts so far.
+
+The log holds counts only, so agents may read it: an
+`evaluate-model-summary` line, then one `evaluate-model-target` line per
+rules category with `agree`, `other`, `none`, `model_error`, `not_asked`
+and `chose_<key>=n` for each category the model chose instead. Many
+`model_error_model_mismatch` in the summary mean LiteLLM names another
+model in its answers than the one requested. There is no threshold, and
+the counts release nothing: the rules can be wrong too. Jonas releases the
+model per category after reading its suggestions in the model report;
+`modelAllowedTargets` stays empty until then.
 
 ## Model run on Midgard
 
@@ -127,8 +139,8 @@ switching it on by hand is enough, the next run within 15 minutes finds it.
   `modelAllowedTargets` (`app/categories.json`), and never on a transaction
   that has one, also when it was set by hand during the run
   (`kept_by_hand`). `modelAllowedTargets` is empty, so today it only
-  suggests. A PR adds a key only after the model evaluation measured it at
-  `threshold=met`.
+  suggests. A PR adds a key only after Jonas released the model for that
+  category, having read its suggestions in the model report.
 - Suggestions, `none` included, go to
   `/report/actual-categoriser-report-model.md` (read it like the report,
   with that file name in the reader's command; agents never read it) and

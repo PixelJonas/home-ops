@@ -12,8 +12,8 @@
 // LITELLM_API_KEY and ends successfully, having contacted nothing but
 // Midgard's health endpoint, while Midgard is unavailable.
 // --evaluate measures the rules against categorised transactions, writes
-// nothing and logs counts only (see evaluate.mjs). With --model the local
-// model on Midgard predicts in place of the rules.
+// nothing and logs counts only (see evaluate.mjs). With --model it measures
+// the local model on Midgard against the rules instead.
 // --midgard-check asks Midgard's health endpoint only and exits 0 when it
 // is available, MIDGARD_UNAVAILABLE_EXIT otherwise. It needs no npm
 // package, so the model CronJob runs it before npm ci.
@@ -80,9 +80,9 @@ async function main() {
   const reportPath = values.report ?? env.CATEGORISER_REPORT_PATH ?? config.reportPath;
   if (!reportPath) throw new SafeError('no report path configured');
 
-  // The model evaluation reads no mail; the model run reads it for the rule
-  // path, and only once Midgard is available.
-  const mail = values.model && values.evaluate ? null : createJmapClient({ token: env.FASTMAIL_API_TOKEN });
+  // Every mode reads mail for the rules' Amazon match. The model run and the
+  // model evaluation read it only once Midgard is available.
+  const mail = createJmapClient({ token: env.FASTMAIL_API_TOKEN });
   const open = () =>
     openActual({
       serverURL: config.serverURL,

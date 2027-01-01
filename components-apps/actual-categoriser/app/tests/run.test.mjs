@@ -11,7 +11,7 @@ import { checkMidgard } from '../midgard.mjs';
 import { createModelClient } from '../model.mjs';
 import { modelRun } from '../modelrun.mjs';
 import { renderReport } from '../report.mjs';
-import { run } from '../run.mjs';
+import { isoDate, run } from '../run.mjs';
 import { selectUncategorised } from '../select.mjs';
 import { ORDER_A, allowAll, config, orderMailA, orderMailB, shipmentMailA1, shipmentMailA2 } from './fixtures.mjs';
 
@@ -88,55 +88,87 @@ async function evaluateWith(ledgerPath) {
   return { actual, lines, score };
 }
 
-// The model as predictor. `health` answers Midgard's /healthz; the model's
-// answer is picked by the booking's amount, the only field that tells the
-// fixtures apart. The mail adapter must not be used.
+// The model evaluation. Besides fakeActual's bookings: uuid(16) incoming
+// money, uuid(17) older than 365 days, and 55 Voltshop bookings (electronics
+// by the rules) of which only the newest 50 may be asked about. Of
+// fakeActual's bookings the rules categorise 2, 4, 11, 12 and 14 as
+// groceries (12 holds another category in Actual, 4 none), 1, 7 and 10 as
+// household and 5 as clothing. The model's answer is picked by payee and
+// notes in the prompt, where the made-up IBAN in the Voltshop notes is gone. `health` answers each call to Midgard's /healthz.
+const ready = async () => Response.json({ state: 'ready', model: 'qwen' });
 const modelAnswers = {
-  '-50.00': 'household', // uuid(7), true household: hit
-  '-4.00': 'none', // uuid(10), true household: abstain
-  '-42.00': 'electronics', // uuid(12), true electronics: hit
-  '-3.00': 500, // uuid(13), out of scope: HTTP error
-  '-8.00': 'groceries', // uuid(14), out of scope: assigned, wrong
-  '-6.50': 'bananas', // uuid(15), true groceries: invalid answer
+  'Freshmart|card 4711': 'groceries', // uuid(4)
+  'Freshmart|': 'groceries', // uuid(11), uuid(12), uuid(14)
+  'Amazon|': 'household', // uuid(2), groceries by the mail match
+  'Amazon|Birthday present': 'none', // uuid(1), household by the mail match
+  'Amazon|set by hand': 500, // uuid(7), household by the mail match
+  'Megastore|': 'household', // uuid(10)
+  'Threadly|': 'bananas', // uuid(5), clothing: invalid answer
+  'Voltshop|ref V54': 'groceries',
+  'Voltshop|ref V53': 'none',
 };
 
-async function evaluateModelWith(ledgerPath, health = async () => Response.json({ state: 'ready', model: 'qwen' })) {
+async function evaluateModelWith(health = ready) {
   const actual = fakeActual();
+  actual.transactions.push(
+    { id: uuid(16), account: 'acc', date: '2026-11-09', amount: 2500, payee: 'p-fresh', notes: 'refund' },
+    { id: uuid(17), account: 'acc', date: '2025-11-19', amount: -900, payee: 'p-volt', notes: 'too old' },
+    ...Array.from({ length: 55 }, (_, i) => ({
+      id: uuid(100 + i),
+      account: 'acc',
+      date: isoDate(new Date(Date.UTC(2026, 5, 1 + i))),
+      amount: -1000 - i,
+      payee: 'p-volt',
+      notes: `ref V${i} DE75512108001245126199`,
+    })),
+  );
+  const payees = actual.getPayees;
+  actual.getPayees = async () => [...(await payees()), { id: 'p-volt', name: 'Voltshop' }];
   const lines = [];
   const requests = [];
+  const asked = [];
   let opened = 0;
+  let mailRead = 0;
   const client = createModelClient({
     apiKey: 'test-key',
     targets: config.targets,
     fetch: async (url, init) => {
       const body = JSON.parse(init.body);
       requests.push(body);
-      const answer = modelAnswers[JSON.parse(body.messages[1].content).amount_eur];
+      const { payee, notes } = JSON.parse(body.messages[1].content);
+      const label = `${payee}|${notes}`;
+      asked.push(label);
+      const answer = modelAnswers[label] ?? (payee === 'Voltshop' ? 'electronics' : assert.fail(`asked about ${label}`));
       if (typeof answer === 'number') return new Response('{}', { status: answer });
       return Response.json({ model: body.model, choices: [{ message: { content: answer } }] });
     },
   });
-  const noMail = { fetchEmails: async () => assert.fail('the model evaluation reads no mail') };
   const run = evaluate({
     openActual: async () => {
       opened += 1;
       return actual;
     },
-    mail: noMail,
+    mail: {
+      fetchEmails: async (...args) => {
+        mailRead += 1;
+        return fakeMail.fetchEmails(...args);
+      },
+    },
     config,
-    ledgerPath,
+    ledgerPath: '/nonexistent/written-ids.jsonl',
     log: createLogger((l) => lines.push(l)),
     model: { checkHealth: () => checkMidgard({ fetch: health }), client },
     now,
   });
   const score = await run.catch((err) => err);
-  return { actual, lines, requests, score, opened: () => opened };
+  return { actual, lines, requests, asked, score, opened: () => opened, mailRead: () => mailRead };
 }
 
 // The model run. Of the fixtures only uuid(3) (several Amazon candidates,
-// -20.00) and uuid(6) (no rule, -7.77) wait for the model; `answers` is
-// keyed by amount like modelAnswers. uuid(16) is incoming money. `onAsk`
-// runs inside each model request, i.e. after the transaction was selected.
+// payee Amazon) and uuid(6) (no rule, payee Corner Kiosk) wait for the
+// model; `answers` and `asked` are keyed by the payee in the prompt.
+// uuid(16) is incoming money. `onAsk` runs inside each model request, i.e.
+// after the transaction was selected.
 async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {}, health, onAsk = () => {} }) {
   const actual = fakeActual();
   actual.transactions.push({ id: uuid(16), account: 'acc', date: '2026-11-09', amount: 2500, payee: 'p-other' });
@@ -151,10 +183,10 @@ async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {},
     targets: cfg.targets,
     fetch: async (url, init) => {
       const body = JSON.parse(init.body);
-      const amount = JSON.parse(body.messages[1].content).amount_eur;
-      asked.push(amount);
-      onAsk(amount, actual);
-      const answer = answers[amount];
+      const { payee } = JSON.parse(body.messages[1].content);
+      asked.push(payee);
+      onAsk(payee, actual);
+      const answer = answers[payee];
       if (typeof answer === 'number') return new Response('{}', { status: answer });
       return Response.json({ model: body.model, choices: [{ message: { content: answer ?? 'none' } }] });
     },
@@ -237,10 +269,10 @@ test('write mode changes only uncategorised transactions', async () => {
   // default): incoming money and the transactions the rules settle are not
   // sent; every answer is a suggestion, listed in the model report and
   // recorded in the suggestion ledger; no category is set.
-  const answers = { '-20.00': 'electronics', '-7.77': 'none' };
+  const answers = { 'Amazon': 'electronics', 'Corner Kiosk': 'none' };
   const dir = await mkdtemp(join(tmpdir(), 'categoriser-'));
   const suggestOnly = await modelRunWith({ dir, answers });
-  assert.deepEqual(suggestOnly.asked, ['-20.00', '-7.77']);
+  assert.deepEqual(suggestOnly.asked, ['Amazon', 'Corner Kiosk']);
   assert.deepEqual(suggestOnly.updates, []);
   assert.equal(await readFile(join(dir, 'written-ids.jsonl'), 'utf8'), '');
   assert.deepEqual(await readJsonl(join(dir, 'model-suggested-ids.jsonl')), [
@@ -271,8 +303,8 @@ test('write mode changes only uncategorised transactions', async () => {
     dir: await mkdtemp(join(tmpdir(), 'categoriser-')),
     cfg: modelAllowed,
     answers,
-    onAsk: (amount, actual) => {
-      if (amount === '-20.00') actual.transactions.find((t) => t.id === uuid(3)).category = 'cat-misc';
+    onAsk: (payee, actual) => {
+      if (payee === 'Amazon') actual.transactions.find((t) => t.id === uuid(3)).category = 'cat-misc';
     },
   });
   assert.deepEqual(byHand.updates, []);
@@ -339,43 +371,22 @@ test('dry run is the default and writes nothing; write mode records the changed 
     'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
   ]);
 
-  // The model evaluation: same selection and count lines, plus model_error.
-  // A model error is neither hit, wrong nor abstain; none is an abstain.
-  const byModel = await evaluateModelWith(join(dir, 'no-ledger.jsonl'));
-  assert.equal(byModel.actual.calls.filter((c) => c[0] === 'updateTransaction').length, 0);
-  assert.equal(byModel.requests.length, 6);
-  assert.deepEqual(byModel.lines.slice(0, 2), [
-    'actual-categoriser start mode=evaluate predictor=model',
-    'actual-categoriser midgard-available state=ready',
-  ]);
-  assert.deepEqual(byModel.lines.slice(2), [
-    'actual-categoriser evaluate-summary accounts=1 transactions=15 evaluated=6 amazon=1 mails=0 confirmations=0 ' +
-      'ledger_ids=0 targets_missing=1 skipped_uncategorised=7 skipped_ledger=0 skipped_transfer=1 skipped_split_parent=1 ' +
-      'skipped_starting_balance=0 skipped_deleted=0 out_of_scope=1 out_of_scope_abstain=0 out_of_scope_assigned=1 out_of_scope_threshold=not_met ' +
-      'model_error=2 model_error_http_error=1 model_error_invalid_answer=1',
-    'actual-categoriser evaluate-confusion pred_household_true_household=1 pred_electronics_true_electronics=1 pred_groceries_true_out_of_scope=1',
-    'actual-categoriser evaluate-target target=groceries hit=0 wrong=1 abstain=0 predictions=1 threshold=not_met',
-    'actual-categoriser evaluate-target target=electronics hit=1 wrong=0 abstain=0 predictions=1 threshold=not_met',
-    'actual-categoriser evaluate-target target=household hit=1 wrong=0 abstain=1 predictions=1 threshold=not_met',
-    'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
-  ]);
-
   // The model run: a model error records nothing, so the transaction keeps
   // waiting and the next run asks again; a suggested transaction is not
   // asked again. A dry run writes neither ledger.
   const modelDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
   const modelAllowed = { ...allowAll, modelAllowedTargets: new Set(['electronics']) };
-  const dryModel = await modelRunWith({ dir: modelDir, cfg: modelAllowed, dryRun: true, answers: { '-20.00': 'electronics' } });
+  const dryModel = await modelRunWith({ dir: modelDir, cfg: modelAllowed, dryRun: true, answers: { 'Amazon': 'electronics' } });
   assert.deepEqual(dryModel.updates, []);
   assert.ok(!existsSync(join(modelDir, 'written-ids.jsonl')) && !existsSync(join(modelDir, 'model-suggested-ids.jsonl')));
   assert.equal(dryModel.result.waiting, 2);
-  const errored = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { '-20.00': 500, '-7.77': 'none' } });
-  assert.deepEqual(errored.asked, ['-20.00', '-7.77']);
+  const errored = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { 'Amazon': 500, 'Corner Kiosk': 'none' } });
+  assert.deepEqual(errored.asked, ['Amazon', 'Corner Kiosk']);
   assert.deepEqual(errored.updates, []);
   assert.equal(errored.result.waiting, 1);
   assert.equal(errored.lines.at(-1).split(' ').at(-1), 'waiting=1');
-  const again = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { '-20.00': 'electronics' } });
-  assert.deepEqual(again.asked, ['-20.00']);
+  const again = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { 'Amazon': 'electronics' } });
+  assert.deepEqual(again.asked, ['Amazon']);
   assert.deepEqual(again.updates, [['updateTransaction', uuid(3), { category: 'cat-gadgets' }]]);
   assert.equal(again.lines.at(-1).split(' ').at(-1), 'waiting=0');
   assert.deepEqual(await readJsonl(join(modelDir, 'written-ids.jsonl')), [
@@ -424,7 +435,7 @@ test('dry run is the default and writes nothing; write mode records the changed 
   );
 });
 
-test('evaluation threshold: 30 predictions, 95 % precision, out of scope assigned at most 2 %', () => {
+test('evaluation threshold: 30 predictions, 95 % precision, out of scope assigned at most 2 %; the model evaluation counts agreement with the rules', async () => {
   const pairs = (n, truth, pred) => Array.from({ length: n }, () => ({ truth, pred }));
   const meets = (list) => {
     const { targets, outOfScope } = scoreEvaluation(list, ['a', 'b']);
@@ -443,10 +454,37 @@ test('evaluation threshold: 30 predictions, 95 % precision, out of scope assigne
   const good = [...pairs(30, 'a', 'a'), ...pairs(57, 'b', 'b'), ...pairs(2, null, 'b')];
   assert.deepEqual(meets([...good, ...pairs(98, null, null)]), { a: true, b: true, outOfScope: true });
   assert.deepEqual(meets([...good, ...pairs(97, null, null)]), { a: false, b: false, outOfScope: false });
+
+  // The threshold is for the rules only. The model evaluation asks about the
+  // bookings of the last 365 days that the rules categorise, with or without
+  // a category in Actual, at most the newest 50 per rules category, and
+  // never about incoming money, an older booking or one without a rules
+  // category. It counts the model's answers per rules category and writes
+  // nothing.
+  const byModel = await evaluateModelWith();
+  assert.equal(byModel.actual.calls.filter((c) => c[0] === 'updateTransaction').length, 0);
+  const newestVoltshop = Array.from({ length: 50 }, (_, i) => `Voltshop|ref V${54 - i}`);
+  assert.deepEqual(byModel.asked, [
+    'Freshmart|', 'Freshmart|card 4711', 'Amazon|', 'Freshmart|', 'Freshmart|', // uuid 11, 4, 2, 14, 12
+    ...newestVoltshop,
+    'Amazon|set by hand', 'Megastore|', 'Amazon|Birthday present', // uuid 7, 10, 1
+    'Threadly|', // uuid 5
+  ]);
+  assert.deepEqual(byModel.lines, [
+    'actual-categoriser start mode=evaluate predictor=model',
+    'actual-categoriser midgard-available state=ready',
+    'actual-categoriser evaluate-model-summary accounts=1 transactions=72 skipped_older=1 skipped_incoming=1 skipped_transfer=1 ' +
+      'skipped_split_parent=1 skipped_starting_balance=0 skipped_deleted=0 amazon=4 mails=4 confirmations=4 rules_categorised=64 ' +
+      'selected=59 asked=59 model_error_http_error=1 model_error_invalid_answer=1 midgard=available',
+    'actual-categoriser evaluate-model-target target=groceries selected=5 agree=4 other=1 none=0 model_error=0 not_asked=0 chose_household=1',
+    'actual-categoriser evaluate-model-target target=electronics selected=50 agree=48 other=1 none=1 model_error=0 not_asked=0 chose_groceries=1',
+    'actual-categoriser evaluate-model-target target=household selected=3 agree=1 other=0 none=1 model_error=1 not_asked=0',
+    'actual-categoriser evaluate-model-target target=clothing selected=1 agree=0 other=0 none=0 model_error=1 not_asked=0',
+  ]);
+  assert.ok(!byModel.lines.join('\n').includes('threshold'), 'the model evaluation logs no threshold');
 });
 
 test('the model evaluation sends no model request and reads nothing while Midgard is unavailable', async () => {
-  const ledgerPath = join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
   const cases = [
     // Switched off: no answer at all.
     [async () => { throw new TypeError('fetch failed'); }, 'state=unavailable reason=unreachable'],
@@ -457,9 +495,10 @@ test('the model evaluation sends no model request and reads nothing while Midgar
     [async () => Response.json({ state: 'loading', model: null }), 'state=loading reason=loading'],
   ];
   for (const [health, cause] of cases) {
-    const { requests, lines, score, opened } = await evaluateModelWith(ledgerPath, health);
+    const { requests, lines, score, opened, mailRead } = await evaluateModelWith(health);
     assert.equal(requests.length, 0, cause);
     assert.equal(opened(), 0, `${cause}: Actual is not opened`);
+    assert.equal(mailRead(), 0, `${cause}: no mail is read`);
     assert.match(score.message, /^Midgard is not available/);
     assert.deepEqual(lines, ['actual-categoriser start mode=evaluate predictor=model', `actual-categoriser midgard-unavailable ${cause}`]);
 
@@ -472,19 +511,39 @@ test('the model evaluation sends no model request and reads nothing while Midgar
     assert.equal(offline.result.available, false);
     assert.deepEqual(offline.lines, ['actual-categoriser start mode=write predictor=model', `actual-categoriser midgard-unavailable ${cause}`]);
   }
+
+  // Midgard goes away during the model evaluation: healthy for the check at
+  // the start and before the first three requests, then a game takes the
+  // GPU. No request follows, one line names the cause, and the counts so far
+  // are logged with the rest as not_asked.
+  let healthCalls = 0;
+  const lost = await evaluateModelWith(async () => (++healthCalls <= 4 ? ready() : Response.json({ state: 'busy', model: null })));
+  assert.deepEqual(lost.asked, ['Freshmart|', 'Freshmart|card 4711', 'Amazon|']);
+  assert.equal(healthCalls, 5, 'no health check after the loss either');
+  assert.deepEqual(lost.lines.slice(1), [
+    'actual-categoriser midgard-available state=ready',
+    'actual-categoriser midgard-lost state=busy_gaming reason=gate_closed asked=3',
+    'actual-categoriser evaluate-model-summary accounts=1 transactions=72 skipped_older=1 skipped_incoming=1 skipped_transfer=1 ' +
+      'skipped_split_parent=1 skipped_starting_balance=0 skipped_deleted=0 amazon=4 mails=4 confirmations=4 rules_categorised=64 ' +
+      'selected=59 asked=3 midgard=lost',
+    'actual-categoriser evaluate-model-target target=groceries selected=5 agree=2 other=1 none=0 model_error=0 not_asked=2 chose_household=1',
+    'actual-categoriser evaluate-model-target target=electronics selected=50 agree=0 other=0 none=0 model_error=0 not_asked=50',
+    'actual-categoriser evaluate-model-target target=household selected=3 agree=0 other=0 none=0 model_error=0 not_asked=3',
+    'actual-categoriser evaluate-model-target target=clothing selected=1 agree=0 other=0 none=0 model_error=0 not_asked=1',
+  ]);
 });
 
 test('log output holds counts and transaction IDs only, no booking content', async () => {
   const ledger = join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
   const evaluation = await evaluateWith(ledger);
-  const byModel = await evaluateModelWith(ledger);
-  assert.equal(byModel.requests.length, 6, 'the model saw the bookings');
-  const offline = await evaluateModelWith(ledger, async () => Response.json({ state: 'busy' }));
+  const byModel = await evaluateModelWith();
+  assert.equal(byModel.requests.length, 59, 'the model saw the bookings');
+  const offline = await evaluateModelWith(async () => Response.json({ state: 'busy' }));
   const modelDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
   const modelRunLines = [
-    ...(await modelRunWith({ dir: modelDir, cfg: { ...allowAll, modelAllowedTargets: new Set(['electronics']) }, answers: { '-20.00': 'electronics', '-7.77': 503 } })).lines,
+    ...(await modelRunWith({ dir: modelDir, cfg: { ...allowAll, modelAllowedTargets: new Set(['electronics']) }, answers: { 'Amazon': 'electronics', 'Corner Kiosk': 503 } })).lines,
     // The fakes don't keep the first run's write, so uuid(3) is asked again.
-    ...(await modelRunWith({ dir: modelDir, answers: { '-20.00': 'none', '-7.77': 'bananas' } })).lines,
+    ...(await modelRunWith({ dir: modelDir, answers: { 'Amazon': 'none', 'Corner Kiosk': 'bananas' } })).lines,
   ];
   // Counts only, and the last line ends with the number still waiting.
   assert.equal(
@@ -501,7 +560,7 @@ test('log output holds counts and transaction IDs only, no booking content', asy
     const content = [
       'Amazon', 'AMZN', 'Freshmart', 'Threadly', 'Corner Kiosk', 'Birthday present', 'card 4711', 'set by hand', 'Misc', 'cat-',
       ORDER_A, 'Zephyr', 'Moonbean', 'Bubbly', 'Glowfin', 'Your order', 'Shipped', '50.00', '5000', '12.34', '1234',
-      'bananas', 'Kiosk', 'midgard-qwen', 'test-key',
+      'bananas', 'Kiosk', 'midgard-qwen', 'test-key', 'Voltshop', 'ref V', 'refund', 'too old', 'DE75', '10.54', '1054',
     ];
     for (const piece of content) {
       assert.ok(!logged.includes(piece), `log holds ${piece}`);
