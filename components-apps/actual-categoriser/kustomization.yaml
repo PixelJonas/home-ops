@@ -4,7 +4,11 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - external-actual-categoriser-credentials.yaml
-  - external-actual-categoriser-litellm.yaml
+  # Add back once OpenBao holds apps/actual-categoriser/litellm
+  # (jonas/infra-ops#1340). Until then the ExternalSecret fails in wave 30 and
+  # the sync never reaches the CronJobs in wave 200, while the ConfigMap they
+  # still name is already pruned.
+  # - external-actual-categoriser-litellm.yaml
   - pvc-report.yaml
   - networkpolicy.yaml
   - networkpolicy-model.yaml
