@@ -6,9 +6,22 @@ altus as the CronJob `actual-categoriser` in namespace `actual-categoriser`,
 daily at 05:00 Europe/Berlin. Manifests and source:
 `components-apps/actual-categoriser/` (program in `app/`, see its README).
 
-It runs as a dry run: it reads Actual and the Fastmail folder "Amazon" and
-writes only a report. Agents never read the report, because it holds booking
-and mail content.
+It runs in write mode. The daily run at 05:00 Europe/Berlin reads Actual and
+the Fastmail folder "Amazon" and:
+
+- sets the category on uncategorised transactions for the released keys in
+  `allowedTargets` (`app/categories.json`), also on new transactions;
+- adds the products to the notes of matched Amazon transactions, whatever
+  the category;
+- never changes a transaction that already has a category;
+- leaves unclear transactions uncategorised and lists them in the report.
+
+Jonas released all twelve keys: `groceries`, `dining`, `household`,
+`electronics`, `clothing`, `health`, `transport`, `leisure`, `kids`,
+`housing`, `insurance`, `subscriptions`. A new category, or a change to one
+of these promises, needs a new release from Jonas.
+
+Agents never read the report, because it holds booking and mail content.
 
 ## Read the report
 
@@ -56,36 +69,30 @@ oc -n actual-categoriser delete job actual-categoriser-evaluate-manual
 The log holds counts only, so agents may read it. The last lines give
 `threshold=met` or `threshold=not_met` per target. The evaluation releases
 nothing. It compares with categories set by hand, and the budget has none
-yet, so it stays for later.
+yet.
 
 ## Release categories
 
-Jonas releases categories. He reads a dry-run report and names the
-categories he releases. A PR adds exactly those target keys (the `Target`
-column of the report's summary) to `allowedTargets` in
-`app/categories.json`. Write mode sets a category only for keys in that
-list, which is empty by default. Removing a key in a later PR stops new
-categories for it.
+Jonas releases categories. He reads a report and names the categories he
+releases. A PR adds exactly those target keys (the `Target` column of the
+report's summary) to `allowedTargets` in `app/categories.json`. The program
+sets a category only for keys in that list. Removing a key in a later PR
+stops new categories for it.
 
-## Switch on write mode (later)
+## Written transactions
 
-Only after Jonas has read a dry-run report and released categories.
-With an empty `allowedTargets` list, write mode writes notes only.
-In a PR, add to the `categoriser` container's `env` in
-`components-apps/actual-categoriser/cronjob.yaml`:
-
-```yaml
-- name: CATEGORISER_WRITE
-  value: "true"
-```
-
-Remove the dry-run wording from the CronJob comment and this runbook in the
-same PR. To go back to a dry run, revert that PR.
-
-Write runs append the IDs of the transactions they changed to
+Each run appends the IDs of the transactions it changed to
 `/report/written-ids.jsonl` on the same PVC (IDs and changed fields only, see
 `app/README.md`). Keep that file: it is how categories the program set are
-told apart from categories set by hand.
+told apart from categories set by hand, and it is the list a rollback works
+from.
+
+## Way back
+
+Revert the PR that released the twelve categories and set
+`CATEGORISER_WRITE`. Runs after the revert change nothing in Actual. Categories
+and notes already set stay in Actual and need their own rollback, from the
+transactions listed in `/report/written-ids.jsonl`. Keep that file.
 
 ## Keep the client on the server's version
 

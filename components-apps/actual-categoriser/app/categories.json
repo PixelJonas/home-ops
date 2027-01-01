@@ -15,7 +15,10 @@
     "daysAfter": 3
   },
   "amazonPattern": "amazon|amzn",
-  "allowedTargets": [],
+  "allowedTargets": [
+    "groceries", "dining", "household", "electronics", "clothing", "health",
+    "transport", "leisure", "kids", "housing", "insurance", "subscriptions"
+  ],
   "categories": [
     {
       "key": "groceries",

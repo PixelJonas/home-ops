@@ -1,6 +1,7 @@
-# Daily dry run of actual-categoriser (source in app/, see app/README.md).
-# Write mode is off: CATEGORISER_WRITE is not set and --write is not passed.
-# Switching it on is described in docs/runbooks/actual-categoriser.md.
+# Daily run of actual-categoriser in write mode (source in app/, see
+# app/README.md). CATEGORISER_WRITE on the categoriser container switches it
+# on; the released categories are allowedTargets in app/categories.json.
+# Operating it and the way back: docs/runbooks/actual-categoriser.md.
 #
 # There is no image for the program: the init container copies the source
 # from the ConfigMap and runs npm ci against package-lock.json. better-sqlite3
@@ -81,6 +82,8 @@ spec:
                   value: Europe/Berlin
                 - name: HOME
                   value: /tmp
+                - name: CATEGORISER_WRITE
+                  value: "true"
                 - name: CATEGORISER_REPORT_PATH
                   value: /report/actual-categoriser-report.md
                 - name: ACTUAL_DATA_DIR
