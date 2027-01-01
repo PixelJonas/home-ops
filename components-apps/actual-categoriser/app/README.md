@@ -73,7 +73,7 @@ names the categories he releases. A PR then adds their target keys to
 `allowedTargets` in `categories.json`; only keys in that list get a category
 in write mode. Removing a key in a later PR stops new categories for it.
 
-`allowedTargets` is empty, so write mode sets no category: it writes notes
+With an empty `allowedTargets`, write mode sets no category: it writes notes
 only and the report lists every category as not released. A key that is not
 a target stops the program. The evaluation below releases nothing.
 
