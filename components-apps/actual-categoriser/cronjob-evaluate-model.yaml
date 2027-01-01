@@ -1,16 +1,22 @@
-# One-off evaluation of the local model on Midgard as predictor
+# One-off measurement of the local model on Midgard against the rules
 # (node main.mjs --evaluate --model, see app/README.md). Suspended: it never
 # runs on its schedule. An operator starts it with
 #   oc -n actual-categoriser create job --from=cronjob/actual-categoriser-evaluate-model <name>
 # It asks Midgard's health endpoint first and stops while Midgard is
-# unavailable. It reads Actual, sends payee, bank payee, notes and amount to
-# LiteLLM (only the two Midgard models), writes nothing to Actual and logs
-# counts only.
+# unavailable. It reads Actual and the Amazon mails, takes the transactions
+# of the last 365 days the rules categorise (newest 50 per rules category,
+# no incoming money) and sends their payee, bank payee and notes, IBANs
+# removed and no amount, to LiteLLM (only the two Midgard models). It stops
+# asking once Midgard goes away. It writes nothing to Actual and logs counts
+# per rules category only: agree, other, none, model_error. The counts
+# release nothing: Jonas releases the model per category after reading its
+# suggestions in the model report, and modelAllowedTargets stays empty
+# until then.
 #
 # Pod spec equal to cronjob-evaluate.yaml's apart from the command, the
 # LiteLLM key, the component label (networkpolicy-model.yaml opens LiteLLM
-# and Midgard for it) and the longer deadline: one request per transaction
-# of the last 365 days. Only the model CronJobs (this one and
+# and Midgard for it) and the longer deadline: one request per selected
+# transaction. Only the model CronJobs (this one and
 # cronjob-model.yaml) read the Secret actual-categoriser-litellm, so the
 # daily run works while the key is missing.
 apiVersion: batch/v1

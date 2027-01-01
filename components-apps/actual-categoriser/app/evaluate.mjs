@@ -1,20 +1,25 @@
-import { isAmazon } from './amazon.mjs';
-import { bookingText } from './categorise.mjs';
 import { SafeError } from './errors.mjs';
 import { readLedgerIds } from './ledger.mjs';
 import { daysAgo, isoDate, predictAll, readTransactions, resolveTargets } from './run.mjs';
-import { selectCategorised } from './select.mjs';
+import { selectCategorised, selectForModelEvaluation } from './select.mjs';
 
-// Measures the rules against the categories already in Actual. Nothing is
-// written to Actual, the ledger or the report; the result goes to the log
-// as counts only. It releases no category: only Jonas does, after reading a
-// dry-run report, and a PR adds the target key to allowedTargets.
+// Two measurements, neither of which writes to Actual, the ledger or the
+// report; the result goes to the log as counts only.
+// - `--evaluate`: the rules against the categories already in Actual.
+// - `--evaluate --model`: the local model on Midgard against the rules.
+// Neither releases a category. Jonas releases the rules per category after
+// reading a dry-run report, and the model per category after reading its
+// suggestions in the model report; a PR then adds the key to allowedTargets
+// or modelAllowedTargets.
 
 export const EVALUATION_DAYS = 365;
+// The model evaluation asks about at most this many transactions per rules
+// category, newest first, so that a run fits into the time Midgard is on.
+export const MODEL_PER_CATEGORY = 50;
 export const OUT_OF_SCOPE = 'out_of_scope';
 
-// A reference threshold for reading the counts, per target: at least 30
-// predictions and a precision hit / (hit + wrong) of at least 95 %. Across
+// A reference threshold for reading the rules evaluation, per target: at
+// least 30 predictions and a precision hit / (hit + wrong) of at least 95 %. Across
 // all targets, at most 2 % of the out-of-scope transactions may get a
 // target. Integer arithmetic, so 19 of 20 is exactly 95 %. Meeting it
 // changes nothing in a run.
@@ -23,9 +28,7 @@ export const MIN_PRECISION_PCT = 95;
 export const MAX_OUT_OF_SCOPE_ASSIGNED_PCT = 2;
 
 // `pairs` holds one { truth, pred } per transaction: target keys, or null
-// for a category outside the targets (truth) or no prediction (pred). A pair
-// with `error` (the model failed on it) counts only in `modelError`: it is
-// neither hit, wrong nor abstain, and not part of the out-of-scope counts.
+// for a category outside the targets (truth) or no prediction (pred).
 //
 // Per target T: hit = predicted T and true T; wrong = predicted T but true
 // something else, out of scope included; abstain = true T, no prediction.
@@ -35,12 +38,7 @@ export function scoreEvaluation(pairs, keys) {
   const targets = Object.fromEntries(keys.map((k) => [k, { hit: 0, wrong: 0, abstain: 0 }]));
   const outOfScope = { total: 0, abstain: 0, assigned: 0 };
   const confusion = {};
-  let modelError = 0;
-  for (const { truth, pred, error } of pairs) {
-    if (error) {
-      modelError += 1;
-      continue;
-    }
+  for (const { truth, pred } of pairs) {
     if (truth === null) {
       outOfScope.total += 1;
       if (pred === null) outOfScope.abstain += 1;
@@ -63,30 +61,7 @@ export function scoreEvaluation(pairs, keys) {
       t.predictions >= MIN_PREDICTIONS &&
       t.hit * 100 >= MIN_PRECISION_PCT * t.predictions;
   }
-  return { targets, outOfScope, confusion, modelError };
-}
-
-// The model as predictor: one request per transaction, in order. `none` is
-// an abstain. Incoming money gets no request and abstains, as with the
-// rules. An error is kept with its kind and counted apart. No mail is read.
-export async function predictWithModel({ txs, actual, config, client }) {
-  const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
-  const predictions = [];
-  for (const tx of txs) {
-    if (tx.amount > 0) {
-      predictions.push({ tx, key: null });
-      continue;
-    }
-    const result = await client.predict({
-      payee: payeeName.get(tx.payee),
-      importedPayee: tx.imported_payee,
-      notes: tx.notes,
-      amount: tx.amount,
-    });
-    predictions.push({ tx, key: result.key ?? null, error: result.error });
-  }
-  const amazon = txs.filter((tx) => isAmazon(bookingText(tx, payeeName.get(tx.payee)), config.amazonPattern)).length;
-  return { predictions, amazon, mails: 0, confirmations: 0 };
+  return { targets, outOfScope, confusion };
 }
 
 // Stops unless Midgard is usable (idle or ready, see midgard.mjs). The log
@@ -100,40 +75,124 @@ export async function requireMidgard({ checkHealth, log }) {
   log.event('midgard-available', { state: health.state });
 }
 
-// Measures against the categories already in Actual. Nothing is written to
-// Actual, the ledger or the report; the result goes to the log as counts
-// only. With `model` ({ checkHealth, client }) the local model predicts in
-// place of the rules: Midgard is asked first, and when it is unavailable the
-// run stops before the ledger or Actual is read and before any model
-// request. `openActual` opens the adapter, which is closed at the end.
+// Runs one evaluation. Without `model` it measures the rules against the
+// categories in Actual. With `model` ({ checkHealth, client }) it measures
+// the model against the rules (compareModelWithRules): Midgard is asked
+// first, and when it is unavailable the run stops before Actual is read and
+// before any model request. `openActual` opens the adapter, which is closed
+// at the end.
 export async function evaluate({ openActual, mail, config, ledgerPath, log, model, now = new Date() }) {
   log.event('start', model ? { mode: 'evaluate', predictor: 'model' } : { mode: 'evaluate' });
   if (model) await requireMidgard({ checkHealth: model.checkHealth, log });
-  const writtenIds = await readLedgerIds(ledgerPath);
+  const writtenIds = model ? null : await readLedgerIds(ledgerPath);
   const actual = await openActual();
   try {
-    return await scoreAgainstActual({ actual, mail, config, writtenIds, log, model, now });
+    if (model) return await compareModelWithRules({ actual, mail, config, log, model, now });
+    return await scoreAgainstActual({ actual, mail, config, writtenIds, log, now });
   } finally {
     await actual.close?.();
   }
 }
 
-async function scoreAgainstActual({ actual, mail, config, writtenIds, log, model, now }) {
+// The rules' answer for every booking of the last EVALUATION_DAYS days, with
+// or without a category in Actual, incoming money left out. The bookings the
+// rules give a category, Amazon mail match included, are grouped by that
+// category, newest first, at most MODEL_PER_CATEGORY each.
+export async function selectByRules({ actual, mail, config, now }) {
+  const startDate = daysAgo(now, EVALUATION_DAYS);
+  const { accounts, transactions } = await readTransactions(actual, isoDate(startDate), isoDate(now));
+  const { candidates, skipped } = selectForModelEvaluation(transactions, isoDate(startDate));
+  const found = await predictAll({ txs: candidates, actual, mail, config, since: startDate });
+  const byKey = new Map(config.targets.map((t) => [t.key, []]));
+  for (const p of found.predictions) if (p.key) byKey.get(p.key).push(p.tx);
+  let categorised = 0;
+  for (const [key, txs] of byKey) {
+    categorised += txs.length;
+    byKey.set(key, txs.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, MODEL_PER_CATEGORY));
+  }
+  const counts = {
+    accounts: accounts.length,
+    transactions: candidates.length + Object.values(skipped).reduce((a, b) => a + b, 0),
+    ...Object.fromEntries(Object.entries(skipped).map(([k, v]) => [`skipped_${k}`, v])),
+    amazon: found.amazon,
+    mails: found.mails,
+    confirmations: found.confirmations,
+    rules_categorised: categorised,
+  };
+  return { byKey, counts };
+}
+
+// Asks the model about each selected booking, category by category in the
+// order of the targets, and compares its answer with the rules' category:
+// agree, other (another category, counted per chosen category as
+// chose_<key>), none, or model_error. Midgard's health is asked before every
+// request; once it is unavailable no further request is sent, one
+// midgard-lost line names the cause, and the rest counts as not_asked. The
+// counts so far are logged either way.
+async function compareModelWithRules({ actual, mail, config, log, model, now }) {
+  const { byKey, counts } = await selectByRules({ actual, mail, config, now });
+  const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
+  const targets = {};
+  const errorKinds = {};
+  let asked = 0;
+  let lost = null;
+  for (const [key, txs] of byKey) {
+    const t = { selected: txs.length, agree: 0, other: 0, none: 0, model_error: 0, not_asked: 0, chose: {} };
+    targets[key] = t;
+    for (const tx of txs) {
+      if (!lost) {
+        const health = await model.checkHealth();
+        if (!health.usable) {
+          lost = health;
+          log.event('midgard-lost', { state: health.state, reason: health.reason, asked });
+        }
+      }
+      if (lost) {
+        t.not_asked += 1;
+        continue;
+      }
+      asked += 1;
+      const result = await model.client.predict({
+        payee: payeeName.get(tx.payee),
+        importedPayee: tx.imported_payee,
+        notes: tx.notes,
+      });
+      if (result.error) {
+        t.model_error += 1;
+        errorKinds[`model_error_${result.error}`] = (errorKinds[`model_error_${result.error}`] ?? 0) + 1;
+      } else if (result.key === null) t.none += 1;
+      else if (result.key === key) t.agree += 1;
+      else {
+        t.other += 1;
+        t.chose[result.key] = (t.chose[result.key] ?? 0) + 1;
+      }
+    }
+  }
+
+  log.event('evaluate-model-summary', {
+    ...counts,
+    selected: Object.values(targets).reduce((n, t) => n + t.selected, 0),
+    asked,
+    ...errorKinds,
+    midgard: lost ? 'lost' : 'available',
+  });
+  for (const [key, { chose, ...t }] of Object.entries(targets)) {
+    const instead = Object.fromEntries(Object.entries(chose).map(([k, v]) => [`chose_${k}`, v]));
+    log.event('evaluate-model-target', { target: key, ...t, ...instead });
+  }
+  return { targets, asked, lost };
+}
+
+async function scoreAgainstActual({ actual, mail, config, writtenIds, log, now }) {
   const mapping = resolveTargets(config.targets, await actual.getCategories());
   const keyOfCategory = new Map(mapping.filter((m) => m.categoryId).map((m) => [m.categoryId, m.key]));
 
   const startDate = daysAgo(now, EVALUATION_DAYS);
   const { accounts, transactions } = await readTransactions(actual, isoDate(startDate), isoDate(now));
   const { evaluated, skipped } = selectCategorised(transactions, writtenIds);
-  const found = model
-    ? await predictWithModel({ txs: evaluated, actual, config, client: model.client })
-    : await predictAll({ txs: evaluated, actual, mail, config, since: startDate });
+  const found = await predictAll({ txs: evaluated, actual, mail, config, since: startDate });
 
-  const pairs = found.predictions.map((p) => ({
-    truth: keyOfCategory.get(p.tx.category) ?? null,
-    pred: p.key,
-    error: p.error,
-  }));
+  const pairs = found.predictions.map((p) => ({ truth: keyOfCategory.get(p.tx.category) ?? null, pred: p.key }));
   const result = scoreEvaluation(pairs, config.targets.map((t) => t.key));
 
   log.event('evaluate-summary', {
@@ -150,7 +209,6 @@ async function scoreAgainstActual({ actual, mail, config, writtenIds, log, model
     out_of_scope_abstain: result.outOfScope.abstain,
     out_of_scope_assigned: result.outOfScope.assigned,
     out_of_scope_threshold: result.outOfScope.met ? 'met' : 'not_met',
-    ...(model ? { model_error: result.modelError, ...modelErrorKinds(found.predictions) } : {}),
   });
   log.event('evaluate-confusion', result.confusion);
   for (const [key, t] of Object.entries(result.targets)) {
@@ -164,12 +222,4 @@ async function scoreAgainstActual({ actual, mail, config, writtenIds, log, model
     });
   }
   return result;
-}
-
-// model_error_<kind>=n per error kind (see model.mjs), so an operator can
-// tell a timeout from a wrong answer without seeing either.
-function modelErrorKinds(predictions) {
-  const kinds = {};
-  for (const { error } of predictions) if (error) kinds[`model_error_${error}`] = (kinds[`model_error_${error}`] ?? 0) + 1;
-  return kinds;
 }

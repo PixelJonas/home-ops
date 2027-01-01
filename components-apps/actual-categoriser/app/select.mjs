@@ -42,3 +42,15 @@ export function selectCategorised(transactions, writtenIds) {
   });
   return { evaluated: picked, skipped: { uncategorised: 0, ledger: 0, ...skipped } };
 }
+
+// The transactions the model evaluation may ask about: those dated `since`
+// (an ISO date) or later, with or without a category, except incoming money.
+// The rules decide afterwards which of them count (evaluate.mjs).
+export function selectForModelEvaluation(transactions, since) {
+  const { picked, skipped } = classify(transactions, (tx) => {
+    if (tx.date < since) return 'older';
+    if (tx.amount > 0) return 'incoming';
+    return null;
+  });
+  return { candidates: picked, skipped: { older: 0, incoming: 0, ...skipped } };
+}

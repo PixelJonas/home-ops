@@ -21,15 +21,24 @@ export function assertAllowedModel(model) {
   if (!ALLOWED_MODELS.includes(model)) throw new SafeError('model is not one of the allowed Midgard models');
 }
 
-// Actual stores amounts as integer cents.
-export function formatAmount(cents) {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+// IBANs: two letters, two check digits and 11 to 30 letters or digits,
+// written together or in groups of four separated by spaces. Matched
+// case-insensitively, so an IBAN typed in lower case in the notes goes too.
+const IBAN_TOGETHER = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/giu;
+const IBAN_GROUPED = /\b[A-Z]{2}\d{2}(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,3})?\b/giu;
+
+// Removes every IBAN from a booking field and closes the gap it leaves.
+export function stripIbans(text) {
+  return String(text ?? '')
+    .replace(IBAN_GROUPED, '')
+    .replace(IBAN_TOGETHER, '')
+    .replace(/[ \t]{2,}/gu, ' ')
+    .trim();
 }
 
-// The prompt: payee, the bank's raw payee, notes and amount, and the target
-// keys with their Actual names. Nothing else.
+// The prompt: payee, the bank's raw payee and notes with IBANs removed, and
+// the target keys with their Actual names. No amount, no account. The model
+// run and the model evaluation both use it.
 export function buildMessages(booking, targets) {
   const list = targets.map((t) => `${t.key}: ${t.actualName}`).join('\n');
   return [
@@ -44,10 +53,9 @@ export function buildMessages(booking, targets) {
     {
       role: 'user',
       content: JSON.stringify({
-        payee: booking.payee ?? '',
-        bank_payee: booking.importedPayee ?? '',
-        notes: booking.notes ?? '',
-        amount_eur: formatAmount(booking.amount),
+        payee: stripIbans(booking.payee),
+        bank_payee: stripIbans(booking.importedPayee),
+        notes: stripIbans(booking.notes),
       }),
     },
   ];

@@ -127,7 +127,6 @@ async function askModel({ actual, client, mail, config, dryRun, ledgerPath, sugg
         payee: payeeName.get(tx.payee),
         importedPayee: tx.imported_payee,
         notes: tx.notes,
-        amount: tx.amount,
       });
       if (result.error) {
         counts.model_error += 1;
