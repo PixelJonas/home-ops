@@ -143,6 +143,14 @@ jobs:
         run: python3 -I components-apps/gitea/tests/test_workflow_lock.py
       - name: Starknet infra authorization checker unit tests
         run: python3 -I scripts/test_check_starknet_infra_authorization.py
+      # Node 22 like the CronJob's image. The tests use synthetic fixtures and
+      # need no npm install.
+      - name: Set up Node for the actual-categoriser tests
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - name: actual-categoriser unit tests
+        run: node --test components-apps/actual-categoriser/app/tests/*.test.mjs
       # yamllint runs in the lint job. PRs build the top-level
       # kustomizations only (included ones are rendered through them);
       # nightly and manual runs build every directory.

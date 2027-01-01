@@ -80,6 +80,11 @@
       groupName: "nextcloud-image",
     },
     {
+      description: "Actual Budget: the server image (components-apps/actual-budget) and the API client of actual-categoriser (components-apps/actual-categoriser/app/package.json) must run the same version, so one PR bumps both. On a skew the categoriser stops with out-of-sync-migrations and writes nothing.",
+      matchPackageNames: ["actualbudget/actual-server", "docker.io/actualbudget/actual-server", "@actual-app/api"],
+      groupName: "actual-budget",
+    },
+    {
       matchUpdateTypes: ["minor", "patch"],
       automerge: true,
     },
