@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { evaluate, scoreEvaluation } from '../evaluate.mjs';
 import { createLogger } from '../log.mjs';
 import { isWriteMode } from '../main.mjs';
+import { checkMidgard } from '../midgard.mjs';
+import { createModelClient } from '../model.mjs';
 import { renderReport } from '../report.mjs';
 import { run } from '../run.mjs';
 import { selectUncategorised } from '../select.mjs';
@@ -81,8 +83,53 @@ async function runWith(dryRun, ledgerPath, cfg = allowAll) {
 async function evaluateWith(ledgerPath) {
   const actual = fakeActual();
   const lines = [];
-  const score = await evaluate({ actual, mail: fakeMail, config, ledgerPath, log: createLogger((l) => lines.push(l)), now });
+  const score = await evaluate({ openActual: async () => actual, mail: fakeMail, config, ledgerPath, log: createLogger((l) => lines.push(l)), now });
   return { actual, lines, score };
+}
+
+// The model as predictor. `health` answers Midgard's /healthz; the model's
+// answer is picked by the booking's amount, the only field that tells the
+// fixtures apart. The mail adapter must not be used.
+const modelAnswers = {
+  '-50.00': 'household', // uuid(7), true household: hit
+  '-4.00': 'none', // uuid(10), true household: abstain
+  '-42.00': 'electronics', // uuid(12), true electronics: hit
+  '-3.00': 500, // uuid(13), out of scope: HTTP error
+  '-8.00': 'groceries', // uuid(14), out of scope: assigned, wrong
+  '-6.50': 'bananas', // uuid(15), true groceries: invalid answer
+};
+
+async function evaluateModelWith(ledgerPath, health = async () => Response.json({ state: 'ready', model: 'qwen' })) {
+  const actual = fakeActual();
+  const lines = [];
+  const requests = [];
+  let opened = 0;
+  const client = createModelClient({
+    apiKey: 'test-key',
+    targets: config.targets,
+    fetch: async (url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      const answer = modelAnswers[JSON.parse(body.messages[1].content).amount_eur];
+      if (typeof answer === 'number') return new Response('{}', { status: answer });
+      return Response.json({ model: body.model, choices: [{ message: { content: answer } }] });
+    },
+  });
+  const noMail = { fetchEmails: async () => assert.fail('the model evaluation reads no mail') };
+  const run = evaluate({
+    openActual: async () => {
+      opened += 1;
+      return actual;
+    },
+    mail: noMail,
+    config,
+    ledgerPath,
+    log: createLogger((l) => lines.push(l)),
+    model: { checkHealth: () => checkMidgard({ fetch: health }), client },
+    now,
+  });
+  const score = await run.catch((err) => err);
+  return { actual, lines, requests, score, opened: () => opened };
 }
 
 test('filter skips categorised transactions, transfers and split parents', () => {
@@ -186,6 +233,27 @@ test('dry run is the default and writes nothing; write mode records the changed 
     'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
   ]);
 
+  // The model evaluation: same selection and count lines, plus model_error.
+  // A model error is neither hit, wrong nor abstain; none is an abstain.
+  const byModel = await evaluateModelWith(join(dir, 'no-ledger.jsonl'));
+  assert.equal(byModel.actual.calls.filter((c) => c[0] === 'updateTransaction').length, 0);
+  assert.equal(byModel.requests.length, 6);
+  assert.deepEqual(byModel.lines.slice(0, 2), [
+    'actual-categoriser start mode=evaluate predictor=model',
+    'actual-categoriser midgard-available state=ready',
+  ]);
+  assert.deepEqual(byModel.lines.slice(2), [
+    'actual-categoriser evaluate-summary accounts=1 transactions=15 evaluated=6 amazon=1 mails=0 confirmations=0 ' +
+      'ledger_ids=0 targets_missing=1 skipped_uncategorised=7 skipped_ledger=0 skipped_transfer=1 skipped_split_parent=1 ' +
+      'skipped_starting_balance=0 skipped_deleted=0 out_of_scope=1 out_of_scope_abstain=0 out_of_scope_assigned=1 out_of_scope_threshold=not_met ' +
+      'model_error=2 model_error_http_error=1 model_error_invalid_answer=1',
+    'actual-categoriser evaluate-confusion pred_household_true_household=1 pred_electronics_true_electronics=1 pred_groceries_true_out_of_scope=1',
+    'actual-categoriser evaluate-target target=groceries hit=0 wrong=1 abstain=0 predictions=1 threshold=not_met',
+    'actual-categoriser evaluate-target target=electronics hit=1 wrong=0 abstain=0 predictions=1 threshold=not_met',
+    'actual-categoriser evaluate-target target=household hit=1 wrong=0 abstain=1 predictions=1 threshold=not_met',
+    'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
+  ]);
+
   assert.equal(result.changes.length, 4);
   assert.equal(result.counts.written, 0);
 
@@ -249,17 +317,42 @@ test('evaluation threshold: 30 predictions, 95 % precision, out of scope assigne
   assert.deepEqual(meets([...good, ...pairs(97, null, null)]), { a: false, b: false, outOfScope: false });
 });
 
+test('the model evaluation sends no model request and reads nothing while Midgard is unavailable', async () => {
+  const ledgerPath = join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
+  const cases = [
+    // Switched off: no answer at all.
+    [async () => { throw new TypeError('fetch failed'); }, 'state=unavailable reason=unreachable'],
+    // On, but a game holds the GPU: ADR-0005's busy_gaming, by state or by 503.
+    [async () => Response.json({ state: 'busy', model: null }), 'state=busy_gaming reason=gate_closed'],
+    [async () => new Response('', { status: 503 }), 'state=busy_gaming reason=gate_closed'],
+    // Loading a model is not usable yet either.
+    [async () => Response.json({ state: 'loading', model: null }), 'state=loading reason=loading'],
+  ];
+  for (const [health, cause] of cases) {
+    const { requests, lines, score, opened } = await evaluateModelWith(ledgerPath, health);
+    assert.equal(requests.length, 0, cause);
+    assert.equal(opened(), 0, `${cause}: Actual is not opened`);
+    assert.match(score.message, /^Midgard is not available/);
+    assert.deepEqual(lines, ['actual-categoriser start mode=evaluate predictor=model', `actual-categoriser midgard-unavailable ${cause}`]);
+  }
+});
+
 test('log output holds counts and transaction IDs only, no booking content', async () => {
-  const evaluation = await evaluateWith(join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl'));
+  const ledger = join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
+  const evaluation = await evaluateWith(ledger);
+  const byModel = await evaluateModelWith(ledger);
+  assert.equal(byModel.requests.length, 6, 'the model saw the bookings');
+  const offline = await evaluateModelWith(ledger, async () => Response.json({ state: 'busy' }));
   for (const dryRun of [true, false]) {
     const { lines: runLines, result } = await runWith(dryRun);
-    const lines = [...runLines, ...evaluation.lines];
+    const lines = [...runLines, ...evaluation.lines, ...byModel.lines, ...offline.lines];
     const logged = lines.join('\n');
     const report = renderReport(result);
     // Every piece of booking or mail content the report holds stays out of the logs.
     const content = [
       'Amazon', 'AMZN', 'Freshmart', 'Threadly', 'Corner Kiosk', 'Birthday present', 'card 4711', 'set by hand', 'Misc', 'cat-',
       ORDER_A, 'Zephyr', 'Moonbean', 'Bubbly', 'Glowfin', 'Your order', 'Shipped', '50.00', '5000', '12.34', '1234',
+      'bananas', 'Kiosk', 'midgard-qwen', 'test-key',
     ];
     for (const piece of content) {
       assert.ok(!logged.includes(piece), `log holds ${piece}`);

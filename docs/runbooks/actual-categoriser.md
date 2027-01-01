@@ -71,6 +71,39 @@ The log holds counts only, so agents may read it. The last lines give
 nothing. It compares with categories set by hand, and the budget has none
 yet.
 
+## Evaluate the model on Midgard
+
+The suspended CronJob `actual-categoriser-evaluate-model` runs
+`node main.mjs --evaluate --model`: the local model on Midgard predicts the
+categories set by hand in the last 365 days, in place of the rules. It
+writes nothing and sets no category (see `app/README.md`). It needs:
+
+- the Secret `actual-categoriser-litellm`, from OpenBao
+  `apps/actual-categoriser/litellm` (`litellm_api_key`) through the
+  ExternalSecret `external-actual-categoriser-litellm`. Without it the pod
+  waits with `CreateContainerConfigError`; the daily run does not read it;
+- Midgard switched on and no game running. The run asks
+  `http://10.42.0.5:18080/healthz` first and, unless Midgard answers `idle`
+  or `ready`, logs `midgard-unavailable state=<state> reason=<reason>` and
+  ends with an error before it reads Actual. `reason=unreachable` or
+  `timeout` means switched off; `state=busy_gaming` means a game holds the
+  GPU; `state=loading` means try again in a minute.
+
+Start it while no daily run is active, the report volume is ReadWriteOnce:
+
+```sh
+oc -n actual-categoriser create job --from=cronjob/actual-categoriser-evaluate-model actual-categoriser-evaluate-model-manual
+oc -n actual-categoriser logs -f job/actual-categoriser-evaluate-model-manual -c categoriser
+oc -n actual-categoriser delete job actual-categoriser-evaluate-model-manual
+```
+
+It sends one request per transaction and may take hours; the job stops
+after 4 hours. The log holds counts only, in the format of the rule
+evaluation plus `model_error` and `model_error_<kind>`. Many
+`model_error_model_mismatch` mean LiteLLM names another model in its
+answers than the one requested; many `model_error_http_error` or `timeout`
+mean Midgard went away during the run. `threshold=met` releases nothing.
+
 ## Release categories
 
 Jonas releases categories. He reads a report and names the categories he
@@ -113,6 +146,9 @@ both files.
   `apps/actual-categoriser/fastmail` (`api_token`). The namespace must be
   listed for the shared purpose `actual-budget` in infra-ops
   `stacks/openbao/clusters.tf`.
+- `midgard-unavailable` or the model requests fail with `network`: check
+  `networkpolicy-model.yaml` (LiteLLM on 4000, Midgard on 18080) and the
+  Midgard entry in `egressfirewall.yaml`.
 - Init container `install` fails: npm could not reach `registry.npmjs.org`.
   See `egressfirewall.yaml` and the init container's log.
 - `actual-categoriser failed: TypeError` after a wait: a connection to Fastmail

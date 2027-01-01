@@ -15,6 +15,12 @@
     "daysAfter": 3
   },
   "amazonPattern": "amazon|amzn",
+  "model": {
+    "name": "midgard-qwen3.6-27b",
+    "litellmURL": "http://litellm-app.litellm.svc.cluster.local:4000",
+    "healthURL": "http://10.42.0.5:18080/healthz",
+    "timeoutSeconds": 60
+  },
   "allowedTargets": [
     "groceries", "dining", "household", "electronics", "clothing", "health",
     "transport", "leisure", "kids", "housing", "insurance", "subscriptions"

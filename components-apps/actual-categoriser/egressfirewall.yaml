@@ -1,7 +1,8 @@
 # Traffic leaving the cluster from this namespace: api.fastmail.com (JMAP
 # session, read only), ams.api.fastmail.com (the apiUrl that session returns;
 # all further JMAP calls go there) and registry.npmjs.org (npm ci in the init
-# container, checked against the integrity hashes in package-lock.json).
+# container, checked against the integrity hashes in package-lock.json) and
+# Midgard's health endpoint on 18080 (model CronJob, networkpolicy-model.yaml).
 # Everything else is dropped. OVN-Kubernetes allows one EgressFirewall per namespace, named
 # default. In-cluster traffic is not affected; networkpolicy.yaml covers it.
 apiVersion: k8s.ovn.org/v1
@@ -29,6 +30,12 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    - type: Allow
+      to:
+        cidrSelector: 10.42.0.5/32
+      ports:
+        - protocol: TCP
+          port: 18080
     - type: Deny
       to:
         cidrSelector: 0.0.0.0/0
