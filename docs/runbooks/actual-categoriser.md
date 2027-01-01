@@ -5,6 +5,9 @@ and writes the products of matched Amazon orders into their notes. It runs on
 altus as the CronJob `actual-categoriser` in namespace `actual-categoriser`,
 daily at 05:00 Europe/Berlin. Manifests and source:
 `components-apps/actual-categoriser/` (program in `app/`, see its README).
+The CronJob `actual-categoriser-model` lets the local model on Midgard
+categorise what the rules can't settle, every 15 minutes during the day
+(see "Model run on Midgard").
 
 It runs in write mode. The daily run at 05:00 Europe/Berlin reads Actual and
 the Fastmail folder "Amazon" and:
@@ -103,6 +106,52 @@ evaluation plus `model_error` and `model_error_<kind>`. Many
 `model_error_model_mismatch` mean LiteLLM names another model in its
 answers than the one requested; many `model_error_http_error` or `timeout`
 mean Midgard went away during the run. `threshold=met` releases nothing.
+
+## Model run on Midgard
+
+The CronJob `actual-categoriser-model` runs `node main.mjs --model` in
+write mode every 15 minutes from 06:00 to 23:45 Europe/Berlin
+(`cronjob-model.yaml`, details in `app/README.md`). Nothing wakes Midgard:
+switching it on by hand is enough, the next run within 15 minutes finds it.
+
+- Midgard unavailable: the pod logs
+  `midgard-unavailable state=<state> reason=<reason>` and ends successfully
+  within seconds, without `npm ci`, Actual or Fastmail. Most runs look like
+  this; the causes read as in "Evaluate the model on Midgard".
+- Midgard available: it installs the packages, asks Midgard again and then
+  asks the model for each waiting transaction: uncategorised, not incoming
+  money, not settled by the rules and not answered before. The log ends
+  with `model-summary ... waiting=<n>`, the number still waiting (model
+  errors; they are asked again at the next run).
+- It sets a category only for keys in both `allowedTargets` and
+  `modelAllowedTargets` (`app/categories.json`), and never on a transaction
+  that has one, also when it was set by hand during the run
+  (`kept_by_hand`). `modelAllowedTargets` is empty, so today it only
+  suggests. A PR adds a key only after the model evaluation measured it at
+  `threshold=met`.
+- Suggestions, `none` included, go to
+  `/report/actual-categoriser-report-model.md` (read it like the report,
+  with that file name in the reader's command; agents never read it) and
+  their IDs to `/report/model-suggested-ids.jsonl`, so they are not asked
+  again. The model report keeps every run's suggestions; Jonas may delete
+  it after reading. Delete a line from the suggestion ledger to have the
+  model asked again for that transaction.
+- Without the Secret `actual-categoriser-litellm` the pod still starts (the
+  key is optional there): runs with Midgard unavailable end successfully,
+  a run with Midgard available fails with `LITELLM_API_KEY is not set`.
+
+Run it now, for example right after switching Midgard on:
+
+```sh
+oc -n actual-categoriser create job --from=cronjob/actual-categoriser-model actual-categoriser-model-manual
+oc -n actual-categoriser logs -f job/actual-categoriser-model-manual
+oc -n actual-categoriser delete job actual-categoriser-model-manual
+```
+
+Stop it: `oc -n actual-categoriser patch cronjob actual-categoriser-model
+-p '{"spec":{"suspend":true}}'` holds it until the next ArgoCD sync; to stop
+it for good, revert the PR that added `cronjob-model.yaml`. Categories the
+model set are the ledger lines with `"source":"model"`.
 
 ## Release categories
 

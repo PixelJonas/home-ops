@@ -1,0 +1,134 @@
+# The model run (node main.mjs --model, see app/README.md) every 15 minutes
+# from 06:00 to 23:45, in write mode. The local model on Midgard categorises
+# the transactions the rules can't settle; it sets a category only for keys
+# in both allowedTargets and modelAllowedTargets (app/categories.json),
+# every other answer goes to the model report.
+#
+# Midgard is switched on by hand, so most runs find it unavailable. Those
+# runs must stay cheap: a single container first runs
+# `node main.mjs --midgard-check`, which needs no npm package and contacts
+# only Midgard's health endpoint. Unavailable (exit 75): the container ends
+# successfully at once, without npm ci, Actual or Fastmail. Available: npm ci
+# as in cronjob.yaml's init container, then the model run, which asks Midgard
+# again before it reads anything.
+#
+# Security context, volumes and Secrets as in cronjob.yaml, plus the LiteLLM
+# key; the component label opens LiteLLM and Midgard (networkpolicy-model.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: actual-categoriser-model
+  namespace: actual-categoriser
+  annotations:
+    argocd.argoproj.io/sync-wave: "200"
+spec:
+  schedule: "*/15 6-23 * * *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      # Each answer is recorded right away, so a run stopped here loses at
+      # most the answer in flight; the next run asks for the rest.
+      activeDeadlineSeconds: 3600
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: actual-categoriser
+            app.kubernetes.io/component: model
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: categoriser
+              # Node 22, the version @actual-app/api 26.12.0 requires.
+              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              workingDir: /app
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  cp /src/* /app/
+                  node main.mjs --midgard-check || { rc=$?; [ "$rc" -eq 75 ] && exit 0; exit "$rc"; }
+                  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
+                  exec node main.mjs --model
+              env:
+                - name: TZ
+                  value: Europe/Berlin
+                - name: HOME
+                  value: /tmp
+                - name: npm_config_cache
+                  value: /tmp/npm-cache
+                - name: npm_config_update_notifier
+                  value: "false"
+                - name: CATEGORISER_WRITE
+                  value: "true"
+                - name: CATEGORISER_REPORT_PATH
+                  value: /report/actual-categoriser-report.md
+                - name: ACTUAL_DATA_DIR
+                  value: /tmp/actual-data
+                - name: ACTUAL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_PASSWORD
+                - name: ACTUAL_SYNC_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_SYNC_ID
+                - name: FASTMAIL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: FASTMAIL_API_TOKEN
+                # Optional, so the pod starts while the key is missing: runs
+                # with Midgard unavailable still end successfully, a run with
+                # Midgard available stops with "LITELLM_API_KEY is not set".
+                - name: LITELLM_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-litellm
+                      key: LITELLM_API_KEY
+                      optional: true
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: src
+                  mountPath: /src
+                  readOnly: true
+                - name: app
+                  mountPath: /app
+                - name: tmp
+                  mountPath: /tmp
+                - name: report
+                  mountPath: /report
+          volumes:
+            - name: src
+              configMap:
+                name: actual-categoriser-app
+            - name: app
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: report
+              persistentVolumeClaim:
+                claimName: actual-categoriser-report

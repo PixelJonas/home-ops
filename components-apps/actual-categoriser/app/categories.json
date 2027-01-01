@@ -25,6 +25,7 @@
     "groceries", "dining", "household", "electronics", "clothing", "health",
     "transport", "leisure", "kids", "housing", "insurance", "subscriptions"
   ],
+  "modelAllowedTargets": [],
   "categories": [
     {
       "key": "groceries",

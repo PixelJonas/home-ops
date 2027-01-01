@@ -1,6 +1,7 @@
 # LiteLLM key for the two Midgard models only (infra-ops
-# stacks/litellm/keys.tf). Its own Secret, read only by the model CronJob,
-# so the daily run keeps working while this entry does not exist yet.
+# stacks/litellm/keys.tf). Its own Secret, read only by the model CronJobs
+# (cronjob-evaluate-model.yaml, cronjob-model.yaml), so the daily run keeps
+# working while this entry does not exist yet.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

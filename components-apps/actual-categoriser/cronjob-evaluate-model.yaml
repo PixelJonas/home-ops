@@ -10,8 +10,9 @@
 # Pod spec equal to cronjob-evaluate.yaml's apart from the command, the
 # LiteLLM key, the component label (networkpolicy-model.yaml opens LiteLLM
 # and Midgard for it) and the longer deadline: one request per transaction
-# of the last 365 days. Only this CronJob reads the Secret
-# actual-categoriser-litellm, so the daily run works while the key is missing.
+# of the last 365 days. Only the model CronJobs (this one and
+# cronjob-model.yaml) read the Secret actual-categoriser-litellm, so the
+# daily run works while the key is missing.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
