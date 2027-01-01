@@ -9,6 +9,7 @@ import { createLogger } from '../log.mjs';
 import { isWriteMode } from '../main.mjs';
 import { checkMidgard } from '../midgard.mjs';
 import { createModelClient } from '../model.mjs';
+import { modelRun } from '../modelrun.mjs';
 import { renderReport } from '../report.mjs';
 import { run } from '../run.mjs';
 import { selectUncategorised } from '../select.mjs';
@@ -132,6 +133,65 @@ async function evaluateModelWith(ledgerPath, health = async () => Response.json(
   return { actual, lines, requests, score, opened: () => opened };
 }
 
+// The model run. Of the fixtures only uuid(3) (several Amazon candidates,
+// -20.00) and uuid(6) (no rule, -7.77) wait for the model; `answers` is
+// keyed by amount like modelAnswers. uuid(16) is incoming money. `onAsk`
+// runs inside each model request, i.e. after the transaction was selected.
+async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {}, health, onAsk = () => {} }) {
+  const actual = fakeActual();
+  actual.transactions.push({ id: uuid(16), account: 'acc', date: '2026-11-09', amount: 2500, payee: 'p-other' });
+  actual.sync = async () => actual.calls.push(['sync']);
+  const lines = [];
+  const asked = [];
+  const healthCalls = [];
+  let opened = 0;
+  let mailRead = 0;
+  const client = createModelClient({
+    apiKey: 'test-key',
+    targets: cfg.targets,
+    fetch: async (url, init) => {
+      const body = JSON.parse(init.body);
+      const amount = JSON.parse(body.messages[1].content).amount_eur;
+      asked.push(amount);
+      onAsk(amount, actual);
+      const answer = answers[amount];
+      if (typeof answer === 'number') return new Response('{}', { status: answer });
+      return Response.json({ model: body.model, choices: [{ message: { content: answer ?? 'none' } }] });
+    },
+  });
+  const result = await modelRun({
+    checkHealth: () =>
+      checkMidgard({
+        fetch: async (url) => {
+          healthCalls.push(url);
+          return (health ?? (async () => Response.json({ state: 'idle', model: null })))();
+        },
+      }),
+    client,
+    openActual: async () => {
+      opened += 1;
+      return actual;
+    },
+    mail: {
+      fetchEmails: async (...args) => {
+        mailRead += 1;
+        return fakeMail.fetchEmails(...args);
+      },
+    },
+    config: cfg,
+    dryRun,
+    ledgerPath: join(dir, 'written-ids.jsonl'),
+    suggestionLedgerPath: join(dir, 'model-suggested-ids.jsonl'),
+    modelReportPath: join(dir, 'report-model.md'),
+    log: createLogger((l) => lines.push(l)),
+    now,
+  });
+  const updates = actual.calls.filter((c) => c[0] === 'updateTransaction');
+  return { actual, lines, asked, healthCalls, updates, result, opened: () => opened, mailRead: () => mailRead };
+}
+
+const readJsonl = async (path) => (await readFile(path, 'utf8')).trimEnd().split('\n').map((l) => JSON.parse(l));
+
 test('filter skips categorised transactions, transfers and split parents', () => {
   const { eligible, skipped } = selectUncategorised(fakeActual().transactions);
   assert.deepEqual(eligible.map((t) => t.id), [1, 2, 3, 4, 5, 6, 11].map(uuid));
@@ -172,6 +232,52 @@ test('write mode changes only uncategorised transactions', async () => {
   const dryReport = renderReport(dry);
   assert.ok(dryReport.includes('## Food (groceries): 3 proposals, released, would set'));
   assert.ok(dryReport.includes('## Home (household): 1 proposal, not released, suggestion only'));
+
+  // The model run in write mode with modelAllowedTargets empty (the shipped
+  // default): incoming money and the transactions the rules settle are not
+  // sent; every answer is a suggestion, listed in the model report and
+  // recorded in the suggestion ledger; no category is set.
+  const answers = { '-20.00': 'electronics', '-7.77': 'none' };
+  const dir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const suggestOnly = await modelRunWith({ dir, answers });
+  assert.deepEqual(suggestOnly.asked, ['-20.00', '-7.77']);
+  assert.deepEqual(suggestOnly.updates, []);
+  assert.equal(await readFile(join(dir, 'written-ids.jsonl'), 'utf8'), '');
+  assert.deepEqual(await readJsonl(join(dir, 'model-suggested-ids.jsonl')), [
+    { id: uuid(3), run_at: now.toISOString() },
+    { id: uuid(6), run_at: now.toISOString() },
+  ]);
+  const modelReport = await readFile(join(dir, 'report-model.md'), 'utf8');
+  assert.equal((await stat(join(dir, 'report-model.md'))).mode & 0o777, 0o600);
+  assert.ok(modelReport.indexOf('### Gadgets (electronics): 1 suggestion') < modelReport.indexOf('### none: 1'));
+  assert.ok(modelReport.indexOf(uuid(3)) < modelReport.indexOf('### none') && modelReport.indexOf(uuid(6)) > modelReport.indexOf('### none'));
+
+  // A key in allowedTargets and modelAllowedTargets is set; the ledger line
+  // marks the model as source. The other answer stays a suggestion.
+  const modelAllowed = { ...allowAll, modelAllowedTargets: new Set(['electronics']) };
+  const setDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const set = await modelRunWith({ dir: setDir, cfg: modelAllowed, answers });
+  assert.deepEqual(set.updates, [['updateTransaction', uuid(3), { category: 'cat-gadgets' }]]);
+  assert.deepEqual(await readJsonl(join(setDir, 'written-ids.jsonl')), [
+    { id: uuid(3), changed: ['category'], run_at: now.toISOString(), source: 'model' },
+  ]);
+  assert.deepEqual(await readJsonl(join(setDir, 'model-suggested-ids.jsonl')), [{ id: uuid(6), run_at: now.toISOString() }]);
+  // In modelAllowedTargets but not in allowedTargets: a suggestion only.
+  const notReleased = await modelRunWith({ dir: await mkdtemp(join(tmpdir(), 'categoriser-')), cfg: { ...config, modelAllowedTargets: new Set(['electronics']) }, answers });
+  assert.deepEqual(notReleased.updates, []);
+
+  // A category set by hand between selection and write is kept.
+  const byHand = await modelRunWith({
+    dir: await mkdtemp(join(tmpdir(), 'categoriser-')),
+    cfg: modelAllowed,
+    answers,
+    onAsk: (amount, actual) => {
+      if (amount === '-20.00') actual.transactions.find((t) => t.id === uuid(3)).category = 'cat-misc';
+    },
+  });
+  assert.deepEqual(byHand.updates, []);
+  assert.ok(byHand.actual.calls.some((c) => c[0] === 'sync'), 'the budget is synced before the write');
+  assert.equal(byHand.result.counts.kept_by_hand, 1);
 });
 
 test('dry run is the default and writes nothing; write mode records the changed IDs', async () => {
@@ -254,6 +360,28 @@ test('dry run is the default and writes nothing; write mode records the changed 
     'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
   ]);
 
+  // The model run: a model error records nothing, so the transaction keeps
+  // waiting and the next run asks again; a suggested transaction is not
+  // asked again. A dry run writes neither ledger.
+  const modelDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const modelAllowed = { ...allowAll, modelAllowedTargets: new Set(['electronics']) };
+  const dryModel = await modelRunWith({ dir: modelDir, cfg: modelAllowed, dryRun: true, answers: { '-20.00': 'electronics' } });
+  assert.deepEqual(dryModel.updates, []);
+  assert.ok(!existsSync(join(modelDir, 'written-ids.jsonl')) && !existsSync(join(modelDir, 'model-suggested-ids.jsonl')));
+  assert.equal(dryModel.result.waiting, 2);
+  const errored = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { '-20.00': 500, '-7.77': 'none' } });
+  assert.deepEqual(errored.asked, ['-20.00', '-7.77']);
+  assert.deepEqual(errored.updates, []);
+  assert.equal(errored.result.waiting, 1);
+  assert.equal(errored.lines.at(-1).split(' ').at(-1), 'waiting=1');
+  const again = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { '-20.00': 'electronics' } });
+  assert.deepEqual(again.asked, ['-20.00']);
+  assert.deepEqual(again.updates, [['updateTransaction', uuid(3), { category: 'cat-gadgets' }]]);
+  assert.equal(again.lines.at(-1).split(' ').at(-1), 'waiting=0');
+  assert.deepEqual(await readJsonl(join(modelDir, 'written-ids.jsonl')), [
+    { id: uuid(3), changed: ['category'], run_at: now.toISOString(), source: 'model' },
+  ]);
+
   assert.equal(result.changes.length, 4);
   assert.equal(result.counts.written, 0);
 
@@ -334,6 +462,15 @@ test('the model evaluation sends no model request and reads nothing while Midgar
     assert.equal(opened(), 0, `${cause}: Actual is not opened`);
     assert.match(score.message, /^Midgard is not available/);
     assert.deepEqual(lines, ['actual-categoriser start mode=evaluate predictor=model', `actual-categoriser midgard-unavailable ${cause}`]);
+
+    // The model run contacts only the health endpoint and ends without an
+    // error: Actual, mail and the model client are never used.
+    const modelDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+    const offline = await modelRunWith({ dir: modelDir, health });
+    assert.equal(offline.healthCalls.length, 1, cause);
+    assert.deepEqual([offline.asked.length, offline.opened(), offline.mailRead()], [0, 0, 0], cause);
+    assert.equal(offline.result.available, false);
+    assert.deepEqual(offline.lines, ['actual-categoriser start mode=write predictor=model', `actual-categoriser midgard-unavailable ${cause}`]);
   }
 });
 
@@ -343,9 +480,21 @@ test('log output holds counts and transaction IDs only, no booking content', asy
   const byModel = await evaluateModelWith(ledger);
   assert.equal(byModel.requests.length, 6, 'the model saw the bookings');
   const offline = await evaluateModelWith(ledger, async () => Response.json({ state: 'busy' }));
+  const modelDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const modelRunLines = [
+    ...(await modelRunWith({ dir: modelDir, cfg: { ...allowAll, modelAllowedTargets: new Set(['electronics']) }, answers: { '-20.00': 'electronics', '-7.77': 503 } })).lines,
+    // The fakes don't keep the first run's write, so uuid(3) is asked again.
+    ...(await modelRunWith({ dir: modelDir, answers: { '-20.00': 'none', '-7.77': 'bananas' } })).lines,
+  ];
+  // Counts only, and the last line ends with the number still waiting.
+  assert.equal(
+    modelRunLines.at(-1),
+    'actual-categoriser model-summary uncategorised=8 incoming=1 answered_before=0 settled_by_rules=5 amazon=3 mails=4 asked=2 ' +
+      'set=0 suggested=1 suggested_none=1 kept_by_hand=0 model_error=1 model_error_invalid_answer=1 targets_model_allowed=0 waiting=1',
+  );
   for (const dryRun of [true, false]) {
     const { lines: runLines, result } = await runWith(dryRun);
-    const lines = [...runLines, ...evaluation.lines, ...byModel.lines, ...offline.lines];
+    const lines = [...runLines, ...evaluation.lines, ...byModel.lines, ...offline.lines, ...modelRunLines];
     const logged = lines.join('\n');
     const report = renderReport(result);
     // Every piece of booking or mail content the report holds stays out of the logs.

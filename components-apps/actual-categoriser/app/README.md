@@ -4,8 +4,9 @@ Gives uncategorised Actual Budget transactions a category and writes the
 products of matched Amazon orders into their notes. It runs as a dry run
 unless write mode is switched on. It runs daily on altus as the CronJob in
 `../cronjob.yaml`; the evaluation runs as the suspended CronJob in
-`../cronjob-evaluate.yaml`; operating it is described in
-`docs/runbooks/actual-categoriser.md`.
+`../cronjob-evaluate.yaml`; the model run (see "Model run") every 15
+minutes during the day as `../cronjob-model.yaml`; operating it is described
+in `docs/runbooks/actual-categoriser.md`.
 
 ## What it does
 
@@ -43,9 +44,10 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    the transaction ID, the changed fields (`["category"]`, `["notes"]` or
    both) and the run time, e.g.
    `{"id":"…","changed":["category","notes"],"run_at":"2026-12-01T05:00:00.000Z"}`.
-   No payee, text, amount or category name. The file is never truncated; a
-   dry run neither creates nor changes it. It lets a later evaluation tell
-   categories the program set from categories set by hand.
+   No payee, text, amount or category name. A category the model run set
+   adds `"source":"model"`. The file is never truncated; a dry run neither
+   creates nor changes it. It lets a later evaluation tell categories the
+   program set from categories set by hand.
 
 ## Report
 
@@ -143,7 +145,8 @@ On altus the suspended CronJob `actual-categoriser-evaluate` runs it; see
 
 `node main.mjs --evaluate --model` runs the same evaluation with the local
 model on Midgard as predictor in place of the rules. It writes nothing to
-Actual and never sets a category; `--model` works only with `--evaluate`.
+Actual and never sets a category. `--model` without `--evaluate` is the
+model run below.
 
 1. Asks Midgard's health endpoint first (`midgard.mjs`), by the rules of
    ingestbuddy's ADR-0005 (`docs/adr/0005-midgard-aware-ocr-queue.md` in
@@ -185,6 +188,59 @@ answers are never logged. The settings are `model` in `categories.json`:
 On altus the suspended CronJob `actual-categoriser-evaluate-model` runs it;
 see `docs/runbooks/actual-categoriser.md`.
 
+## Model run
+
+`node main.mjs --model` lets the local model on Midgard categorise the
+transactions the rules can't settle. On altus the CronJob
+`actual-categoriser-model` runs it in write mode every 15 minutes from 06:00
+to 23:45 Europe/Berlin. Midgard is switched on by hand; nothing here wakes
+it.
+
+1. Asks Midgard's health endpoint first, by the rules of "Model evaluation"
+   point 1. Unavailable: it logs `midgard-unavailable state=<state>
+   reason=<reason>` and ends successfully, having contacted nothing else:
+   no Actual, no Fastmail, no model request. `node main.mjs
+   --midgard-check` does only this check and exits 0 when Midgard is
+   available and 75 when not; it needs no npm package, so the CronJob runs
+   it before `npm ci` and skips the install while Midgard is unavailable.
+2. Selects the waiting transactions: uncategorised in the last
+   `lookbackDays` (same selection as a normal run), not incoming money,
+   not in the suggestion ledger, and given no category by the rule path,
+   Amazon mail match included. A rule that names a target counts as a
+   category even when that target is not released or missing in Actual.
+   Mail is read only when an Amazon transaction is among them.
+3. Asks the model once per waiting transaction, one after the other, with
+   the client and prompt of "Model evaluation". Each answer is acted on at
+   once:
+   - a target key listed in both `allowedTargets` and `modelAllowedTargets`
+     (`categories.json`) whose Actual category exists: write mode syncs the
+     budget, checks that the transaction still has no category, sets it and
+     appends a ledger line with `"source":"model"` (the evaluation leaves
+     every ledger ID out). A transaction that got a category by hand in the
+     meantime keeps it (`kept_by_hand`);
+   - any other answer, `none` included, is a suggestion. Write mode appends
+     `{"id":"…","run_at":"…"}` to `model-suggested-ids.jsonl` next to the
+     report (mode 0600, ID and run time only), so the transaction is not
+     asked again;
+   - a model error (kinds as in "Model evaluation") records nothing: the
+     transaction keeps waiting and the next run asks again.
+4. Appends the run's suggestions to the model report
+   (`actual-categoriser-report-model.md` next to the report, mode 0600): a
+   heading with the run time and model, one section per suggested category,
+   then `none`. The file keeps every run's suggestions, because a suggested
+   transaction is not asked again; a run without suggestions leaves it
+   unchanged.
+5. Logs counts only, in one `model-summary` line that ends with
+   `waiting=<n>`, the number of transactions still waiting after the run.
+
+A dry run (`CATEGORISER_WRITE` unset) asks the model but writes nothing to
+Actual or either ledger; it still appends to the model report.
+
+`modelAllowedTargets` is empty: the model sets no category, every answer is
+a suggestion. A PR adds a key once the model evaluation measured it at
+`threshold=met` (95 % precision over at least 30 predictions). A key that is
+not a target stops the program. Notes are never changed by the model run.
+
 ## Running
 
 ```sh
@@ -194,6 +250,8 @@ ACTUAL_PASSWORD=... ACTUAL_SYNC_ID=... FASTMAIL_API_TOKEN=... \
 node main.mjs --write                           # or CATEGORISER_WRITE=true
 node main.mjs --evaluate                        # counts only, writes nothing
 LITELLM_API_KEY=... node main.mjs --evaluate --model  # the same with the model
+LITELLM_API_KEY=... node main.mjs --model --write     # model run
+node main.mjs --midgard-check                   # health only: exit 0 or 75
 ```
 
 | Variable | Purpose |
@@ -202,7 +260,7 @@ LITELLM_API_KEY=... node main.mjs --evaluate --model  # the same with the model
 | `ACTUAL_SYNC_ID` | Sync ID of the budget file |
 | `ACTUAL_ENCRYPTION_PASSWORD` | Optional, only for an end-to-end encrypted budget |
 | `FASTMAIL_API_TOKEN` | Fastmail API token, read-only Mail scope |
-| `LITELLM_API_KEY` | LiteLLM key for the two Midgard models, only for `--model` |
+| `LITELLM_API_KEY` | LiteLLM key for the two Midgard models, for `--model` |
 | `CATEGORISER_WRITE` | `true` or `1` switches write mode on |
 | `CATEGORISER_REPORT_PATH` | Report file, overrides `report.path` |
 | `ACTUAL_DATA_DIR` | Local budget cache, defaults to a temp directory |

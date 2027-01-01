@@ -2,7 +2,7 @@
 # session, read only), ams.api.fastmail.com (the apiUrl that session returns;
 # all further JMAP calls go there) and registry.npmjs.org (npm ci in the init
 # container, checked against the integrity hashes in package-lock.json) and
-# Midgard's health endpoint on 18080 (model CronJob, networkpolicy-model.yaml).
+# Midgard's health endpoint on 18080 (model CronJobs, networkpolicy-model.yaml).
 # Everything else is dropped. OVN-Kubernetes allows one EgressFirewall per namespace, named
 # default. In-cluster traffic is not affected; networkpolicy.yaml covers it.
 apiVersion: k8s.ovn.org/v1

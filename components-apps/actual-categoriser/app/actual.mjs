@@ -18,6 +18,9 @@ export async function openActual({ serverURL, password, syncId, encryptionPasswo
     getAccounts: () => api.getAccounts(),
     getPayees: () => api.getPayees(),
     getTransactions: (accountId, start, end) => api.getTransactions(accountId, start, end),
+    // Pulls changes made elsewhere since the download, e.g. a category set by
+    // hand while the model run waited for answers.
+    sync: () => api.sync(),
     async updateTransaction(id, fields) {
       if (!write) throw new SafeError('refusing to write to Actual in a dry run');
       await api.updateTransaction(id, fields);

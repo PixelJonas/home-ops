@@ -1,4 +1,4 @@
-# Extra egress for the pods of the model CronJob (label
+# Extra egress for the pods of the model CronJobs (label
 # app.kubernetes.io/component: model): LiteLLM in the cluster on 4000 and
 # Midgard's health endpoint on the LAN (the address ingestbuddy uses,
 # MIDGARD_HEALTH_URL in components-apps/ingestbuddy/ingestbuddy-app.yaml).

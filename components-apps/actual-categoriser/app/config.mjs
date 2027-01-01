@@ -93,6 +93,16 @@ export function parseConfig(raw) {
     if (!keys.has(key)) throw new SafeError(`config.allowedTargets[${i}] is not a target key`);
   });
 
+  // The model run sets a category only for a key in both allowedTargets and
+  // this list, filled by a PR once the model evaluation measured the key at
+  // 95 % precision over at least 30 predictions. Every other answer stays a
+  // suggestion in the model report.
+  const modelAllowed = raw.modelAllowedTargets ?? [];
+  if (!Array.isArray(modelAllowed)) throw new SafeError('config.modelAllowedTargets must be a list');
+  modelAllowed.forEach((key, i) => {
+    if (!keys.has(key)) throw new SafeError(`config.modelAllowedTargets[${i}] is not a target key`);
+  });
+
   let amazonPattern;
   try {
     amazonPattern = compileRule(raw.amazonPattern ?? 'amazon|amzn');
@@ -111,6 +121,7 @@ export function parseConfig(raw) {
     amazonPattern,
     targets,
     allowedTargets: new Set(allowed),
+    modelAllowedTargets: new Set(modelAllowed),
     // The local model on Midgard (model.mjs, midgard.mjs). model.mjs
     // refuses a name outside its two allowed models.
     model: {
