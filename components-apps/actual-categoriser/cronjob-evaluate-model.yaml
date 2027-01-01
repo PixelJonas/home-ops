@@ -1,0 +1,146 @@
+# One-off evaluation of the local model on Midgard as predictor
+# (node main.mjs --evaluate --model, see app/README.md). Suspended: it never
+# runs on its schedule. An operator starts it with
+#   oc -n actual-categoriser create job --from=cronjob/actual-categoriser-evaluate-model <name>
+# It asks Midgard's health endpoint first and stops while Midgard is
+# unavailable. It reads Actual, sends payee, bank payee, notes and amount to
+# LiteLLM (only the two Midgard models), writes nothing to Actual and logs
+# counts only.
+#
+# Pod spec equal to cronjob-evaluate.yaml's apart from the command, the
+# LiteLLM key, the component label (networkpolicy-model.yaml opens LiteLLM
+# and Midgard for it) and the longer deadline: one request per transaction
+# of the last 365 days. Only this CronJob reads the Secret
+# actual-categoriser-litellm, so the daily run works while the key is missing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: actual-categoriser-evaluate-model
+  namespace: actual-categoriser
+  annotations:
+    argocd.argoproj.io/sync-wave: "200"
+spec:
+  suspend: true
+  # Never reached while suspended; a CronJob needs a schedule.
+  schedule: "0 5 1 1 *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 14400
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: actual-categoriser
+            app.kubernetes.io/component: model
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: install
+              # Node 22, the version @actual-app/api 26.12.0 requires.
+              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              workingDir: /app
+              command: ["sh", "-c"]
+              args:
+                - cp /src/* /app/ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: npm_config_cache
+                  value: /tmp/npm-cache
+                - name: npm_config_update_notifier
+                  value: "false"
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 512Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: src
+                  mountPath: /src
+                  readOnly: true
+                - name: app
+                  mountPath: /app
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: categoriser
+              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              workingDir: /app
+              command: ["node", "main.mjs", "--evaluate", "--model"]
+              env:
+                - name: TZ
+                  value: Europe/Berlin
+                - name: HOME
+                  value: /tmp
+                - name: CATEGORISER_REPORT_PATH
+                  value: /report/actual-categoriser-report.md
+                - name: ACTUAL_DATA_DIR
+                  value: /tmp/actual-data
+                - name: ACTUAL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_PASSWORD
+                - name: ACTUAL_SYNC_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: ACTUAL_SYNC_ID
+                - name: FASTMAIL_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-credentials
+                      key: FASTMAIL_API_TOKEN
+                - name: LITELLM_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-categoriser-litellm
+                      key: LITELLM_API_KEY
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: app
+                  mountPath: /app
+                - name: tmp
+                  mountPath: /tmp
+                - name: report
+                  mountPath: /report
+                  readOnly: true
+          volumes:
+            - name: src
+              configMap:
+                name: actual-categoriser-app
+            - name: app
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: report
+              persistentVolumeClaim:
+                claimName: actual-categoriser-report

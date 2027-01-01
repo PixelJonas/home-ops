@@ -139,6 +139,52 @@ prediction of it counts as wrong.
 On altus the suspended CronJob `actual-categoriser-evaluate` runs it; see
 `docs/runbooks/actual-categoriser.md`.
 
+## Model evaluation
+
+`node main.mjs --evaluate --model` runs the same evaluation with the local
+model on Midgard as predictor in place of the rules. It writes nothing to
+Actual and never sets a category; `--model` works only with `--evaluate`.
+
+1. Asks Midgard's health endpoint first (`midgard.mjs`), by the rules of
+   ingestbuddy's ADR-0005 (`docs/adr/0005-midgard-aware-ocr-queue.md` in
+   jonas/ingestbuddy, "Decision" point 1 and "Healthz shape"): `GET
+   /healthz`, 3 s timeout. Only the states `idle` and `ready` are available.
+   `busy` or HTTP 503 is `busy_gaming` (a game holds the GPU), `loading` is
+   not ready yet, and no answer or an answer not understood is
+   `unavailable`. Unless Midgard is available the run logs
+   `midgard-unavailable state=<state> reason=<reason>` and ends with an
+   error, before it reads the ledger or Actual and before any model request.
+2. Same selection, mapping and count lines as the rule evaluation. One
+   request per transaction, one after the other. Incoming money gets no
+   request and abstains, as with the rules. No mail is read, so `mails` and
+   `confirmations` are 0.
+3. The model answers with one target key or `none`. `none` is an abstain.
+   Any other answer, an HTTP error, a timeout, a network error, a body that
+   is not the expected JSON or a response naming another model is a model
+   error: it is neither hit, wrong nor abstain, and it is not counted in
+   `out_of_scope`. `evaluate-summary` adds `model_error` and one
+   `model_error_<kind>` count per kind (`http_error`, `timeout`, `network`,
+   `unparsable`, `model_mismatch`, `invalid_answer`).
+
+The model client (`model.mjs`) talks to LiteLLM in the cluster
+(OpenAI-compatible `/v1/chat/completions`, key from `LITELLM_API_KEY`). No
+transaction content may reach a cloud model, so the client:
+
+- accepts only `midgard-qwen3.6-27b` and `midgard-qwen3.6-35b-a3b` and stops
+  on any other name, `ocr-escalation-local` included, before a request;
+- sends `disable_fallbacks: true` with every request;
+- treats a response whose `model` field is not the requested name as an
+  error.
+
+The prompt holds the payee, the bank's raw payee, the notes, the amount and
+the twelve target keys with their Actual names, nothing else. Prompts and
+answers are never logged. The settings are `model` in `categories.json`:
+`name` (default `midgard-qwen3.6-27b`), `litellmURL`, `healthURL` and
+`timeoutSeconds` per request (default 60).
+
+On altus the suspended CronJob `actual-categoriser-evaluate-model` runs it;
+see `docs/runbooks/actual-categoriser.md`.
+
 ## Running
 
 ```sh
@@ -147,6 +193,7 @@ ACTUAL_PASSWORD=... ACTUAL_SYNC_ID=... FASTMAIL_API_TOKEN=... \
   node main.mjs --report ./report.md            # dry run
 node main.mjs --write                           # or CATEGORISER_WRITE=true
 node main.mjs --evaluate                        # counts only, writes nothing
+LITELLM_API_KEY=... node main.mjs --evaluate --model  # the same with the model
 ```
 
 | Variable | Purpose |
@@ -155,6 +202,7 @@ node main.mjs --evaluate                        # counts only, writes nothing
 | `ACTUAL_SYNC_ID` | Sync ID of the budget file |
 | `ACTUAL_ENCRYPTION_PASSWORD` | Optional, only for an end-to-end encrypted budget |
 | `FASTMAIL_API_TOKEN` | Fastmail API token, read-only Mail scope |
+| `LITELLM_API_KEY` | LiteLLM key for the two Midgard models, only for `--model` |
 | `CATEGORISER_WRITE` | `true` or `1` switches write mode on |
 | `CATEGORISER_REPORT_PATH` | Report file, overrides `report.path` |
 | `ACTUAL_DATA_DIR` | Local budget cache, defaults to a temp directory |

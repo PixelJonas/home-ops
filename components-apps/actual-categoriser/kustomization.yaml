@@ -4,11 +4,14 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - external-actual-categoriser-credentials.yaml
+  - external-actual-categoriser-litellm.yaml
   - pvc-report.yaml
   - networkpolicy.yaml
+  - networkpolicy-model.yaml
   - egressfirewall.yaml
   - cronjob.yaml
   - cronjob-evaluate.yaml
+  - cronjob-evaluate-model.yaml
 
 # The program's source, mounted into the CronJob. An edit to any file changes
 # the ConfigMap's hash suffix and so the CronJob's pod template. tests/ stays
@@ -32,6 +35,8 @@ configMapGenerator:
       - app/mailparse.mjs
       - app/main.mjs
       - app/matcher.mjs
+      - app/midgard.mjs
+      - app/model.mjs
       - app/notes.mjs
       - app/report.mjs
       - app/run.mjs

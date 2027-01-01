@@ -7,7 +7,8 @@
 #
 # Pod spec equal to cronjob.yaml's apart from the command and the read-only
 # report mount: same secrets, security context, init container and network
-# rules. Change both together.
+# rules. Change both together. cronjob-evaluate-model.yaml copies this pod
+# spec for the model evaluation; change it too.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

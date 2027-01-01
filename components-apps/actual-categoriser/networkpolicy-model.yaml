@@ -1,0 +1,34 @@
+# Extra egress for the pods of the model CronJob (label
+# app.kubernetes.io/component: model): LiteLLM in the cluster on 4000 and
+# Midgard's health endpoint on the LAN (the address ingestbuddy uses,
+# MIDGARD_HEALTH_URL in components-apps/ingestbuddy/ingestbuddy-app.yaml).
+# Policies add up: networkpolicy.yaml still applies to these pods, and the
+# daily run gets neither. egressfirewall.yaml allows Midgard before its Deny.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: actual-categoriser-model
+  namespace: actual-categoriser
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: model
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: litellm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: litellm-app
+      ports:
+        - protocol: TCP
+          port: 4000
+    - to:
+        - ipBlock:
+            cidr: 10.42.0.5/32
+      ports:
+        - protocol: TCP
+          port: 18080

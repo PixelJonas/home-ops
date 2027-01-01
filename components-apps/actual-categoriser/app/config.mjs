@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { SafeError } from './errors.mjs';
+import { DEFAULT_HEALTH_URL } from './midgard.mjs';
+import { DEFAULT_LITELLM_URL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECONDS, NONE } from './model.mjs';
 
 export const MAX_TARGETS = 12;
 
@@ -70,6 +72,7 @@ export function parseConfig(raw) {
     }
     if (keys.has(c.key)) throw new SafeError(`${where}.key is a duplicate`);
     if (c.key === 'out_of_scope') throw new SafeError(`${where}.key out_of_scope is reserved for the evaluation`);
+    if (c.key === NONE) throw new SafeError(`${where}.key none is reserved for the model's answer`);
     keys.add(c.key);
     if (typeof c.actualName !== 'string' || c.actualName.trim() === '') {
       throw new SafeError(`${where}.actualName must be a non-empty string`);
@@ -108,6 +111,14 @@ export function parseConfig(raw) {
     amazonPattern,
     targets,
     allowedTargets: new Set(allowed),
+    // The local model on Midgard (model.mjs, midgard.mjs). model.mjs
+    // refuses a name outside its two allowed models.
+    model: {
+      name: raw.model?.name ?? DEFAULT_MODEL,
+      litellmURL: raw.model?.litellmURL ?? DEFAULT_LITELLM_URL,
+      healthURL: raw.model?.healthURL ?? DEFAULT_HEALTH_URL,
+      timeoutSeconds: positiveInt(raw.model?.timeoutSeconds, DEFAULT_TIMEOUT_SECONDS, 'config.model.timeoutSeconds'),
+    },
   };
 }
 
