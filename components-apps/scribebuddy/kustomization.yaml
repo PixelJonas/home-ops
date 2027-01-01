@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - external-scribebuddy-config.yaml
+  - external-scribebuddy-apns.yaml
   - ci-rollout.yaml
   - scribebuddy-app.yaml
   - ./backup
