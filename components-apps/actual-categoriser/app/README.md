@@ -35,11 +35,8 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    products, but it gets a category only when every item of the order maps to
    the same one. Otherwise the report lists it as "order matched, items of
    this charge unknown".
-6. Writes the full report (category mapping, every proposed change, the
-   unclear list) as Markdown to the report path, mode 0600. Each suggested
-   category is marked "would set" (dry run) or "set" (write mode) for an
-   allowed target, otherwise "suggestion only, target not allowed". Logs on
-   stdout hold counts and transaction IDs only.
+6. Writes the full report as Markdown to the report path, mode 0600 (see
+   "Report" below). Logs on stdout hold counts and transaction IDs only.
 7. In write mode only: appends one line per changed transaction to
    `written-ids.jsonl` in the report's directory (`/report/written-ids.jsonl`
    on altus), mode 0600, right after the transaction's update. Each line holds
@@ -50,13 +47,35 @@ unless write mode is switched on. It runs daily on altus as the CronJob in
    dry run neither creates nor changes it. It lets a later evaluation tell
    categories the program set from categories set by hand.
 
-## Allowed targets
+## Report
 
-`allowedTargets` in `categories.json` lists the target keys whose category
-write mode may set. It is empty, so write mode sets no category: it writes
-notes only and the report lists every category as a suggestion. Jonas fills
-the list after he has seen the evaluation counts and a dry-run report. A key
-that is not a target stops the program.
+The report is built for Jonas to judge each category quickly. In order:
+
+1. Summary: one row per target with its Actual category, whether that
+   category exists, whether it is released and the number of proposals,
+   then the totals of the lists below.
+2. One section per category with proposals, headed by the category name,
+   the number of proposals and its state: "released, would set" (dry run),
+   "released, set" (write mode) or "not released, suggestion only". Each row
+   is one transaction with date, amount, booking text, the notes after the
+   run and how it matched.
+3. Amazon order matched, no category: the order is known, but its items give
+   no category, for example "order matched, items of this charge unknown".
+   The notes still get the products.
+4. Unclear, left uncategorised: a count per reason, then the transactions.
+5. Categories not released, with their number of suggestions.
+6. The run counts.
+
+## Releasing a category
+
+Jonas releases categories, nothing else does. He reads a dry-run report and
+names the categories he releases. A PR then adds their target keys to
+`allowedTargets` in `categories.json`; only keys in that list get a category
+in write mode. Removing a key in a later PR stops new categories for it.
+
+`allowedTargets` is empty, so write mode sets no category: it writes notes
+only and the report lists every category as not released. A key that is not
+a target stops the program. The evaluation below releases nothing.
 
 The program never creates a category. A target whose `actualName` does not
 exist in Actual is marked `missing` in the report and its transactions stay
@@ -76,7 +95,7 @@ It holds twelve, all in the Actual group "Ausgaben": groceries
 (Mobilität), leisure (Freizeit), kids (Kinder), housing (Wohnen), insurance
 (Versicherungen) and subscriptions (Abos & Telefon). Each `actualName` must
 equal an existing Actual category; check the first dry-run report's
-category table and adjust the names there.
+summary (column "In Actual") and adjust the names there.
 
 Booking rules never categorise incoming money: a transaction with a
 positive amount stays uncategorised with the reason `incoming`. Short
@@ -87,7 +106,9 @@ drugstore but not "Admiral".
 
 `node main.mjs --evaluate` measures the rules against the categories already
 in Actual. It writes nothing: no change to Actual, no report, no ledger
-entry. It cannot be combined with write mode.
+entry. It cannot be combined with write mode. It releases no category, and
+it needs categories set by hand to compare with: without them every target
+has zero hits.
 
 1. Selects transactions **with** a category from the last 365 days of every
    open, on-budget account. Transfers, split parents, starting balances,
@@ -99,18 +120,20 @@ entry. It cannot be combined with write mode.
    included.
 4. Logs counts only, through the logger:
    - `evaluate-summary`: selection counts, `out_of_scope`,
-     `out_of_scope_abstain`, `out_of_scope_assigned` and `out_of_scope_gate`.
+     `out_of_scope_abstain`, `out_of_scope_assigned` and
+     `out_of_scope_threshold`.
    - `evaluate-confusion`: `pred_<key>_true_<key>=n` for every predicted
      target, with `out_of_scope` as the true key outside the targets.
    - last, one `evaluate-target` line per target: `hit` (predicted and true
      T), `wrong` (predicted T, true something else, out of scope included),
      `abstain` (true T, no prediction), `predictions` (`hit + wrong`) and
-     `result=gate_pass` or `result=gate_fail`.
+     `threshold=met` or `threshold=not_met`.
 
-The gate: a target passes with at least 30 predictions and a precision
+The threshold is a reference for reading the counts and changes nothing: a
+target meets it with at least 30 predictions and a precision
 `hit / (hit + wrong)` of at least 95 %, and only while at most 2 % of the
-out-of-scope transactions got a target (`out_of_scope_gate=pass`). A target
-whose Actual category is missing has no true transactions, so every
+out-of-scope transactions got a target (`out_of_scope_threshold=met`). A
+target whose Actual category is missing has no true transactions, so every
 prediction of it counts as wrong.
 
 On altus the suspended CronJob `actual-categoriser-evaluate` runs it; see

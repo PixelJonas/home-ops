@@ -117,12 +117,14 @@ test('write mode changes only uncategorised transactions', async () => {
   assert.equal(result.counts.suggested_only, 4);
   assert.ok(lines.includes(`actual-categoriser written ids=${uuid(1)},${uuid(2)}`));
   const report = renderReport(result);
-  assert.equal(report.match(/suggestion only, target not allowed/g).length, 4);
+  assert.equal(report.match(/proposals?, not released, suggestion only/g).length, 2);
 
-  // One target allowed: the dry-run report marks which suggestions would be set.
+  // One target released: the dry-run report marks its group as would set.
   const { result: dry } = await runWith(true, undefined, { ...config, allowedTargets: new Set(['groceries']) });
   assert.deepEqual(dry.changes.map((c) => c.set), [false, true, true, true]);
-  assert.equal(renderReport(dry).match(/\| would set \|/g).length, 3);
+  const dryReport = renderReport(dry);
+  assert.ok(dryReport.includes('## Food (groceries): 3 proposals, released, would set'));
+  assert.ok(dryReport.includes('## Home (household): 1 proposal, not released, suggestion only'));
 });
 
 test('dry run is the default and writes nothing; write mode records the changed IDs', async () => {
@@ -169,7 +171,7 @@ test('dry run is the default and writes nothing; write mode records the changed 
     evaluation.lines.includes(
       'actual-categoriser evaluate-summary accounts=1 transactions=15 evaluated=5 amazon=1 mails=4 confirmations=4 ' +
         'ledger_ids=6 targets_missing=1 skipped_uncategorised=7 skipped_ledger=1 skipped_transfer=1 skipped_split_parent=1 ' +
-        'skipped_starting_balance=0 skipped_deleted=0 out_of_scope=2 out_of_scope_abstain=1 out_of_scope_assigned=1 out_of_scope_gate=fail',
+        'skipped_starting_balance=0 skipped_deleted=0 out_of_scope=2 out_of_scope_abstain=1 out_of_scope_assigned=1 out_of_scope_threshold=not_met',
     ),
     evaluation.lines.join('\n'),
   );
@@ -178,14 +180,42 @@ test('dry run is the default and writes nothing; write mode records the changed 
   // uuid(15) groceries without a rule: abstain. uuid(13) out of scope: abstain.
   assert.deepEqual(evaluation.lines.slice(-5), [
     'actual-categoriser evaluate-confusion pred_household_true_household=1 pred_groceries_true_electronics=1 pred_groceries_true_out_of_scope=1',
-    'actual-categoriser evaluate-target target=groceries hit=0 wrong=2 abstain=1 predictions=2 result=gate_fail',
-    'actual-categoriser evaluate-target target=electronics hit=0 wrong=0 abstain=0 predictions=0 result=gate_fail',
-    'actual-categoriser evaluate-target target=household hit=1 wrong=0 abstain=0 predictions=1 result=gate_fail',
-    'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 result=gate_fail',
+    'actual-categoriser evaluate-target target=groceries hit=0 wrong=2 abstain=1 predictions=2 threshold=not_met',
+    'actual-categoriser evaluate-target target=electronics hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
+    'actual-categoriser evaluate-target target=household hit=1 wrong=0 abstain=0 predictions=1 threshold=not_met',
+    'actual-categoriser evaluate-target target=clothing hit=0 wrong=0 abstain=0 predictions=0 threshold=not_met',
   ]);
 
   assert.equal(result.changes.length, 4);
   assert.equal(result.counts.written, 0);
+
+  // The dry-run report: a summary with the count per category, then one
+  // section per category holding its proposals, then the unclear list.
+  const report = renderReport(result);
+  const section = (heading) => {
+    const from = report.indexOf(`\n${heading}\n`);
+    assert.ok(from >= 0, heading);
+    const next = report.indexOf('\n## ', from + 1);
+    return report.slice(from, next < 0 ? undefined : next);
+  };
+  const rowIds = (text) => [...text.matchAll(/^\| ([0-9a-f-]{36}) \|/gm)].map((m) => m[1]);
+  assert.ok(section('## Summary').includes([
+    '| Category | Target | In Actual | Released | Proposals |',
+    '| --- | --- | --- | --- | --- |',
+    '| Food | groceries | found | yes | 3 |',
+    '| Gadgets | electronics | found | yes | 0 |',
+    '| Home | household | found | yes | 1 |',
+    '| Not In Actual | clothing | missing | yes | 0 |',
+  ].join('\n')));
+  assert.ok(report.indexOf('## Summary') < report.indexOf('## Food (groceries)'));
+  assert.deepEqual(rowIds(section('## Food (groceries): 3 proposals, released, would set')), [uuid(2), uuid(4), uuid(11)]);
+  assert.deepEqual(rowIds(section('## Home (household): 1 proposal, released, would set')), [uuid(1)]);
+  assert.ok(!report.includes('## Gadgets'), 'a category without proposals has no section');
+  assert.deepEqual(rowIds(section('## Amazon order matched, no category: 0')), []);
+  const unclearSection = section('## Unclear, left uncategorised: 3');
+  assert.ok(unclearSection.includes('| several-candidates | 1 |\n| target-missing | 1 |\n| no-rule | 1 |'));
+  assert.deepEqual(rowIds(unclearSection), [uuid(3), uuid(5), uuid(6)]);
+  assert.ok(report.indexOf('## Food (groceries)') < report.indexOf('## Unclear'));
   const unclear = Object.fromEntries(result.unclear.map((u) => [u.tx.id, u.reason]));
   assert.deepEqual(unclear, {
     [uuid(3)]: 'several-candidates',
@@ -198,25 +228,25 @@ test('dry run is the default and writes nothing; write mode records the changed 
   );
 });
 
-test('evaluation gate: 30 predictions, 95 % precision, out of scope assigned at most 2 %', () => {
+test('evaluation threshold: 30 predictions, 95 % precision, out of scope assigned at most 2 %', () => {
   const pairs = (n, truth, pred) => Array.from({ length: n }, () => ({ truth, pred }));
-  const gate = (list) => {
+  const meets = (list) => {
     const { targets, outOfScope } = scoreEvaluation(list, ['a', 'b']);
-    return { a: targets.a.pass, b: targets.b.pass, outOfScope: outOfScope.pass };
+    return { a: targets.a.met, b: targets.b.met, outOfScope: outOfScope.met };
   };
   // 29 hits are too few, 30 pass; abstentions do not count as predictions.
-  assert.equal(gate([...pairs(29, 'a', 'a'), ...pairs(50, 'a', null)]).a, false);
-  assert.equal(gate(pairs(30, 'a', 'a')).a, true);
+  assert.equal(meets([...pairs(29, 'a', 'a'), ...pairs(50, 'a', null)]).a, false);
+  assert.equal(meets(pairs(30, 'a', 'a')).a, true);
   // 57 of 60 is exactly 95 %, 56 of 59 is below. A wrong prediction counts
   // against the predicted target, not the true one.
-  assert.deepEqual(gate([...pairs(57, 'a', 'a'), ...pairs(3, 'b', 'a'), ...pairs(30, 'b', 'b')]), { a: true, b: true, outOfScope: true });
-  assert.equal(gate([...pairs(56, 'a', 'a'), ...pairs(3, 'b', 'a')]).a, false);
+  assert.deepEqual(meets([...pairs(57, 'a', 'a'), ...pairs(3, 'b', 'a'), ...pairs(30, 'b', 'b')]), { a: true, b: true, outOfScope: true });
+  assert.equal(meets([...pairs(56, 'a', 'a'), ...pairs(3, 'b', 'a')]).a, false);
   // Out of scope: 1 of 50 assigned (2 %) passes.
-  assert.deepEqual(gate([...pairs(30, 'a', 'a'), ...pairs(49, null, null), ...pairs(1, null, 'a')]), { a: true, b: false, outOfScope: true });
+  assert.deepEqual(meets([...pairs(30, 'a', 'a'), ...pairs(49, null, null), ...pairs(1, null, 'a')]), { a: true, b: false, outOfScope: true });
   // 2 of 100 out of scope assigned to b passes; 2 of 99 fails a as well.
   const good = [...pairs(30, 'a', 'a'), ...pairs(57, 'b', 'b'), ...pairs(2, null, 'b')];
-  assert.deepEqual(gate([...good, ...pairs(98, null, null)]), { a: true, b: true, outOfScope: true });
-  assert.deepEqual(gate([...good, ...pairs(97, null, null)]), { a: false, b: false, outOfScope: false });
+  assert.deepEqual(meets([...good, ...pairs(98, null, null)]), { a: true, b: true, outOfScope: true });
+  assert.deepEqual(meets([...good, ...pairs(97, null, null)]), { a: false, b: false, outOfScope: false });
 });
 
 test('log output holds counts and transaction IDs only, no booking content', async () => {

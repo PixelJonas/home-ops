@@ -23,9 +23,12 @@ oc -n actual-categoriser run report-reader --rm -i --restart=Never \
   > actual-categoriser-report.md
 ```
 
-The report has the category table (each target and whether its Actual
-category exists), every proposed change and the list of unclear matches. Fix
-category names or rules in `app/categories.json`.
+The report starts with a summary: one row per category with the number of
+proposals and whether it is released. Then come one section per category
+with its proposals, the Amazon orders matched without a category, the
+unclear transactions with a count per reason, and the categories not
+released (layout in `app/README.md`). Fix category names or rules in
+`app/categories.json`.
 
 ## Run it now
 
@@ -51,19 +54,22 @@ oc -n actual-categoriser delete job actual-categoriser-evaluate-manual
 ```
 
 The log holds counts only, so agents may read it. The last lines give
-`result=gate_pass` or `result=gate_fail` per target. Run it again after a
-change to the rules.
+`threshold=met` or `threshold=not_met` per target. The evaluation releases
+nothing. It compares with categories set by hand, and the budget has none
+yet, so it stays for later.
 
-## Allow targets
+## Release categories
 
-Write mode sets a category only for the target keys in `allowedTargets` in
-`app/categories.json`, empty by default. Jonas fills it after he has seen the
-evaluation counts and a dry-run report; a target that fails the gate stays
-out. Change it in a PR; removing a key stops new categories for it.
+Jonas releases categories. He reads a dry-run report and names the
+categories he releases. A PR adds exactly those target keys (the `Target`
+column of the report's summary) to `allowedTargets` in
+`app/categories.json`. Write mode sets a category only for keys in that
+list, which is empty by default. Removing a key in a later PR stops new
+categories for it.
 
 ## Switch on write mode (later)
 
-Only after Jonas has read a dry-run report and approved the category list.
+Only after Jonas has read a dry-run report and released categories.
 With an empty `allowedTargets` list, write mode writes notes only.
 In a PR, add to the `categoriser` container's `env` in
 `components-apps/actual-categoriser/cronjob.yaml`:
