@@ -99,7 +99,8 @@ transactions listed in `/report/written-ids.jsonl`. Keep that file.
 `@actual-app/api` in `app/package.json` and `app/package-lock.json` must equal
 the tag of the `actualbudget/actual-server` image in
 `components-apps/actual-budget/actual-budget-app.yaml`. A different version
-stops with `out-of-sync-migrations`. Bump both in one PR: change the version
+stops with `out-of-sync-migrations`. Renovate bumps both in one PR (group
+`actual-budget`); check that the PR holds both. By hand: change the version
 in `app/package.json`, run `npm install --package-lock-only` in `app/`, commit
 both files.
 
