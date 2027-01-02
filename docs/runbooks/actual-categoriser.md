@@ -75,16 +75,8 @@ removed, `CATEGORISER_REPORT_PATH=/tmp/report.md` and the command
 gives the counts above for that period. Delete the Job afterwards.
 `--since` with a value that is not `YYYY-MM-DD` stops before Actual is read.
 
-### Diagnosis Jobs
-
-ArgoCD creates two such Jobs from git, because agents can't create Jobs:
-`actual-categoriser-diagnosis-20260101` (`--since 2026-01-01`) and
-`actual-categoriser-diagnosis-20261001` (`--since 2026-10-01`), in
-`job-diagnosis-*.yaml`. They are dry runs with the report in `/tmp`. Agents
-read only their log (`oc -n actual-categoriser logs
-job/actual-categoriser-diagnosis-20260101 -c categoriser`). A change to
-the program's source recreates them, and the rerun again changes nothing. A
-later PR removes them once the counts are read.
+A dry run over a longer period is a one-off Job in git, like the two in
+PR #2117, and a later PR removes it once its log was read.
 
 ## Evaluate the rules
 
