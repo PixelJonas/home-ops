@@ -16,20 +16,58 @@ export function daysAgo(now, days) {
   return d;
 }
 
-// Maps each target to the Actual category of the same name (case-insensitive,
-// income categories excluded). The program never creates a category.
+// Maps each target to the Actual category of the same name
+// (case-insensitive): an income target to an income category, every other
+// target to a category that is not income.
 export function resolveTargets(targets, actualCategories) {
   const byName = new Map();
   for (const c of actualCategories) {
-    if (c.is_income) continue;
-    const name = c.name.trim().toLowerCase();
+    const name = `${c.is_income ? 'income' : 'spending'}:${c.name.trim().toLowerCase()}`;
     byName.set(name, [...(byName.get(name) ?? []), c]);
   }
   return targets.map((t) => {
-    const found = byName.get(t.actualName.trim().toLowerCase()) ?? [];
-    if (found.length === 1) return { key: t.key, actualName: t.actualName, categoryId: found[0].id, status: 'found' };
-    return { key: t.key, actualName: t.actualName, categoryId: null, status: found.length ? 'ambiguous' : 'missing' };
+    const found = byName.get(`${t.income ? 'income' : 'spending'}:${t.actualName.trim().toLowerCase()}`) ?? [];
+    const m = { key: t.key, actualName: t.actualName, income: t.income === true };
+    if (found.length === 1) return { ...m, categoryId: found[0].id, status: 'found' };
+    return { ...m, categoryId: null, status: found.length ? 'ambiguous' : 'missing' };
   });
+}
+
+// The program creates only the categories of targets with `create`. For each
+// such target whose category is missing, write mode creates the category in
+// its `group`, creating the group as well when no group of that name
+// (case-insensitive, not income) exists, and an income target's category in
+// the first income group. A dry run creates nothing and marks the category
+// `would create`. Each creation is logged by target key, never by name.
+export async function createMissingCategories({ actual, targets, mapping, dryRun, log }) {
+  const byKey = new Map(targets.map((t) => [t.key, t]));
+  const todo = mapping.filter((m) => m.status === 'missing' && byKey.get(m.key).create);
+  if (todo.length === 0) return mapping;
+  if (dryRun) return mapping.map((m) => (todo.includes(m) ? { ...m, status: 'would create' } : m));
+
+  const groups = [...(await actual.getCategoryGroups())];
+  const created = new Map();
+  for (const m of todo) {
+    const target = byKey.get(m.key);
+    let group;
+    if (target.income) {
+      group = groups.find((g) => g.is_income);
+      // A budget always has an income group; without one the target stays missing.
+      if (!group) continue;
+    } else {
+      const name = target.group.trim().toLowerCase();
+      group = groups.find((g) => !g.is_income && g.name.trim().toLowerCase() === name);
+      if (!group) {
+        group = { id: await actual.createCategoryGroup({ name: target.group }), name: target.group, is_income: false };
+        groups.push(group);
+        log.event('created-group', { key: m.key });
+      }
+    }
+    const categoryId = await actual.createCategory({ name: target.actualName, group_id: group.id, is_income: target.income });
+    log.event('created-category', { key: m.key });
+    created.set(m.key, { ...m, categoryId, status: 'created' });
+  }
+  return mapping.map((m) => created.get(m.key) ?? m);
 }
 
 // The transactions of every open, on-budget account from `start` to `end`.
@@ -48,7 +86,9 @@ export async function readTransactions(actual, start, end) {
 export async function predictAll({ txs, actual, mail, config, since }) {
   const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
   const texts = new Map(txs.map((tx) => [tx.id, bookingText(tx, payeeName.get(tx.payee))]));
-  const amazonTx = new Set(txs.filter((tx) => isAmazon(texts.get(tx.id), config.amazonPattern)));
+  // Incoming money takes the booking path: income, or `incoming` for an
+  // Amazon refund. Only outgoing Amazon bookings are matched against mail.
+  const amazonTx = new Set(txs.filter((tx) => tx.amount <= 0 && isAmazon(texts.get(tx.id), config.amazonPattern)));
 
   let records = [];
   let mailCount = 0;
@@ -60,7 +100,7 @@ export async function predictAll({ txs, actual, mail, config, since }) {
 
   const predictions = txs.map((tx) => {
     const text = texts.get(tx.id);
-    if (!amazonTx.has(tx)) return { tx, text, ...categoriseBooking(text, config.targets, tx.amount), notes: null, match: null };
+    if (!amazonTx.has(tx)) return { tx, text, ...categoriseBooking(text, config.targets, tx.amount, config.amazonPattern), notes: null, match: null };
     const match = matchTransaction(tx, text, records, config);
     if (match.status !== 'matched') return { tx, text, key: null, reason: match.reason, notes: null, match };
     const categorise = match.chargeItemsKnown ? categoriseItems : categoriseWholeOrder;
@@ -103,7 +143,8 @@ function countBy(list, keyOf, prefix) {
 export async function run({ actual, mail, config, dryRun, ledgerPath, log, now = new Date(), since }) {
   log.event('start', { mode: dryRun ? 'dry-run' : 'write' });
 
-  const mapping = resolveTargets(config.targets, await actual.getCategories());
+  const resolved = resolveTargets(config.targets, await actual.getCategories());
+  const mapping = await createMissingCategories({ actual, targets: config.targets, mapping: resolved, dryRun, log });
   const categoryOf = new Map(mapping.map((m) => [m.key, m]));
 
   const lookbackStart = isoDate(daysAgo(now, config.lookbackDays));
@@ -123,7 +164,8 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
     let suggestion = null;
     if (key) {
       const target = categoryOf.get(key);
-      if (target.categoryId) suggestion = target;
+      // A category a write run would create counts as there in a dry run.
+      if (target.categoryId || target.status === 'would create') suggestion = target;
       else reason = `target-${target.status}`;
     }
     if (match) amazonReasons.push(reason);
@@ -169,7 +211,7 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
     mails_unparsed: found.mails - found.confirmations,
     would_set_outside_lookback: changes.filter((c) => c.set && c.tx.date < lookbackStart).length,
     written: writtenIds.length,
-    targets_missing: mapping.filter((m) => m.status !== 'found').length,
+    targets_missing: mapping.filter((m) => m.status === 'missing' || m.status === 'ambiguous').length,
     targets_allowed: config.allowedTargets.size,
     ...Object.fromEntries(Object.entries(skipped).map(([k, v]) => [`skipped_${k}`, v])),
     ...countBy(unclear, (u) => u.reason, 'reason_'),

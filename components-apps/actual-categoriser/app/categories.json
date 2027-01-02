@@ -23,7 +23,8 @@
   },
   "allowedTargets": [
     "groceries", "dining", "household", "electronics", "clothing", "health",
-    "transport", "leisure", "kids", "housing", "insurance", "subscriptions"
+    "transport", "leisure", "kids", "housing", "insurance", "subscriptions",
+    "income", "loans", "savings", "cash", "taxes", "travel", "other"
   ],
   "modelAllowedTargets": [],
   "categories": [
@@ -105,15 +106,14 @@
         "\\bkino", "\\bcinemaxx\\b", "\\bcineplex\\b", "\\buci\\b", "\\beventim\\b", "\\bticketmaster\\b", "\\bmuseum", "\\bzoo\\b", "\\btierpark\\b", "freizeitpark", "schwimmbad", "hallenbad", "freibad", "\\btherme\\b",
         "\\bthalia\\b", "hugendubel", "\\bweltbild\\b", "buchhandlung",
         "\\bdecathlon\\b", "\\bintersport\\b", "sport ?scheck", "\\bglobetrotter\\b", "\\bmcfit\\b", "\\bfitx\\b", "\\bclever fit\\b", "\\burban sports\\b",
-        "\\bsteam\\b", "\\bnintendo\\b", "\\bplaystation\\b",
-        "\\bhotel\\b", "\\bairbnb\\b", "\\bbooking\\.com\\b"
+        "\\bsteam\\b", "\\bnintendo\\b", "\\bplaystation\\b"
       ],
       "itemRules": ["\\bbuch\\b", "roman", "brettspiel", "\\bpuzzle", "\\bspiel\\b", "\\bsport", "yoga", "camping"]
     },
     {
       "key": "kids",
       "actualName": "Kinder",
-      "bookingRules": ["spielwaren", "\\bmytoys\\b", "\\bjako-o\\b", "\\bsmyths\\b", "\\btoys ?r ?us\\b", "\\bbabyone\\b", "\\bbaby ?walz\\b", "\\bkita\\b", "kindergarten", "kinderbetreuung", "musikschule"],
+      "bookingRules": ["spielwaren", "\\bmytoys\\b", "\\bjako-o\\b", "\\bsmyths\\b", "\\btoys ?r ?us\\b", "\\bbabyone\\b", "\\bbaby ?walz\\b", "\\bkita\\b", "kindergarten", "kinderbetreuung", "musikschule", "taschengeld"],
       "itemRules": ["spielzeug", "\\blego\\b", "\\bwindeln", "\\bbaby", "\\bkinder", "schnuller", "\\bpl[üu]sch"]
     },
     {
@@ -144,6 +144,74 @@
         "\\bnetflix\\b", "\\bspotify\\b", "disney ?(\\+|plus)", "\\bdazn\\b", "\\bsky\\b", "\\bjoyn\\b", "\\brtl ?(\\+|plus)", "\\bdeezer\\b", "\\baudible\\b", "youtube ?(premium|music)", "\\bapple\\.com/bill\\b", "\\bitunes\\b", "\\bicloud\\b", "google (play|one)\\b",
         "\\bmicrosoft\\b", "\\badobe\\b", "\\bdropbox\\b", "\\b1password\\b", "\\bopenai\\b", "\\bchatgpt\\b", "\\bgithub\\b", "\\bnordvpn\\b"
       ],
+      "itemRules": []
+    },
+    {
+      "key": "income",
+      "actualName": "Einnahmen",
+      "income": true,
+      "create": true
+    },
+    {
+      "key": "loans",
+      "actualName": "Kredite",
+      "create": true,
+      "group": "Finanzen",
+      "bookingRules": [
+        "\\bdarlehen", "\\btilgung", "ratenkredit", "\\bkreditrate", "\\bannuit[äa]t", "\\bbaufinanzierung",
+        "\\bauxmoney\\b", "\\bsmava\\b", "\\bcredit ?plus\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "savings",
+      "actualName": "Sparen",
+      "create": true,
+      "group": "Finanzen",
+      "bookingRules": [
+        "sparplan", "\\bsparrate", "\\bsparbuch", "tagesgeld", "festgeld",
+        "\\blbs\\b", "schw[äa]bisch hall", "\\bbhw\\b",
+        "trade republic", "scalable capital", "\\bflatex", "\\bsmartbroker\\b", "\\bweltsparen\\b", "\\braisin\\b", "\\bzinspilot\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "cash",
+      "actualName": "Bargeld",
+      "create": true,
+      "group": "Finanzen",
+      "bookingRules": ["\\bbargeld", "geldautomat", "\\bgaa\\b", "barauszahlung", "\\bbarabhebung", "\\bcash ?group\\b"],
+      "itemRules": []
+    },
+    {
+      "key": "taxes",
+      "actualName": "Steuern & Abgaben",
+      "create": true,
+      "group": "Ausgaben",
+      "bookingRules": [
+        "finanzamt", "bundeszentralamt f[üu]r steuern", "einkommensteuer", "\\bhundesteuer", "^(?![\\s\\S]*(kfz[- ]steuer|kraftfahrzeugsteuer))[\\s\\S]*\\bbundeskasse\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "travel",
+      "actualName": "Reisen",
+      "create": true,
+      "group": "Ausgaben",
+      "bookingRules": [
+        "\\blufthansa\\b", "\\beurowings\\b", "\\bryanair\\b", "\\beasyjet\\b", "condor ?flug", "\\bcondor\\.com\\b", "\\btuifly\\b", "\\bsunexpress\\b", "\\bwizz ?air\\b", "\\bvueling\\b", "\\bklm\\b", "air france", "british airways", "turkish airlines",
+        "\\btui\\b", "\\bdertour\\b", "\\bfti\\b", "schauinsland[- ]reisen", "\\bl'?tur\\b", "\\balltours\\b", "\\bexpedia\\b", "\\bopodo\\b", "\\bholidaycheck\\b", "\\baida cruises\\b",
+        "ferienwohnung", "ferienhaus", "\\bfewo\\b", "\\bnovasol\\b", "\\binterhome\\b", "\\bbelvilla\\b", "\\bcenter ?parcs\\b", "\\bjugendherberge",
+        "\\bhotel\\b", "\\bairbnb\\b", "\\bbooking\\.com\\b"
+      ],
+      "itemRules": []
+    },
+    {
+      "key": "other",
+      "actualName": "Sonstiges",
+      "create": true,
+      "group": "Ausgaben",
+      "bookingRules": [],
       "itemRules": []
     }
   ]

@@ -19,10 +19,23 @@ the Fastmail folder "Amazon" and:
 - never changes a transaction that already has a category;
 - leaves unclear transactions uncategorised and lists them in the report.
 
-Jonas released all twelve keys: `groceries`, `dining`, `household`,
-`electronics`, `clothing`, `health`, `transport`, `leisure`, `kids`,
-`housing`, `insurance`, `subscriptions`. A new category, or a change to one
-of these promises, needs a new release from Jonas.
+Jonas released all twelve spending keys: `groceries`, `dining`,
+`household`, `electronics`, `clothing`, `health`, `transport`, `leisure`,
+`kids`, `housing`, `insurance`, `subscriptions`. In jonas/home-ops#2115 he
+released seven coarse keys for money that is not spending: `income`,
+`loans`, `savings`, `cash`, `taxes`, `travel`, `other` ("A few coarse
+categories may be added for what is not spending (income, loans, savings,
+other)"). A new category, or a change to one of these promises, needs a new
+release from Jonas.
+
+Incoming money gets `income`, except Amazon refunds, which stay unclear
+with the reason `incoming`. The seven coarse targets carry `"create": true`:
+the first write run creates their Actual categories that are missing
+(Einnahmen in the income group; Kredite, Sparen and Bargeld in "Finanzen",
+created when missing; Steuern & Abgaben, Reisen and Sonstiges in
+"Ausgaben") and logs `created-category key=<key>` for each, plus
+`created-group key=<key>` for a new group. A dry run creates nothing and
+shows them as `would create` in the report.
 
 Agents never read the report, because it holds booking and mail content.
 
@@ -62,7 +75,7 @@ reason (`amazon_<reason>`, adding up to `amazon`, those that got a category
 counted as `items` or `whole_order`), the mails that parsed as no
 confirmation (`mails_unparsed`) and the transactions given a category that
 are older than `lookbackDays` (`would_set_outside_lookback`). Reasons are
-listed in `app/README.md`, "What it does" point 6.
+listed in `app/README.md`, "What it does" point 7.
 
 ## Count causes over a longer period
 
@@ -209,6 +222,14 @@ Revert the PR that released the twelve categories and set
 `CATEGORISER_WRITE`. Runs after the revert change nothing in Actual. Categories
 and notes already set stay in Actual and need their own rollback, from the
 transactions listed in `/report/written-ids.jsonl`. Keep that file.
+
+To take back the seven coarse targets, revert the PR that added them. A
+category the program created stays in Actual after the revert: Jonas
+deletes it by hand in Actual (of Einnahmen, Kredite, Sparen, Bargeld,
+Steuern & Abgaben, Reisen and Sonstiges only those the job log names with
+`created-category`), and the group "Finanzen" when the log has
+`created-group`. Deleting a category in Actual asks where its transactions
+go.
 
 ## Keep the client on the server's version
 

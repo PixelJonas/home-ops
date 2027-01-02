@@ -1,3 +1,5 @@
+import { isAmazon } from './amazon.mjs';
+
 // Rules that turn booking text or Amazon item names into a target category.
 
 function matchingTargets(text, targets, field) {
@@ -17,9 +19,15 @@ export function bookingText(tx, payeeName) {
 
 // Booking → target key, or null when no rule or rules of more than one
 // category match. Incoming money (a positive amount) never gets a category
-// from these rules.
-export function categoriseBooking(text, targets, amount) {
-  if (amount > 0) return { key: null, reason: 'incoming' };
+// from these rules: it gets the income target unless the booking is Amazon
+// (`amazonPattern`, refunds), which stays unclear as `incoming`. Only
+// incoming money gets the income target, which has no rules.
+export function categoriseBooking(text, targets, amount, amazonPattern) {
+  if (amount > 0) {
+    const income = targets.find((t) => t.income);
+    if (!income || (amazonPattern && isAmazon(text, amazonPattern))) return { key: null, reason: 'incoming' };
+    return { key: income.key, reason: 'income' };
+  }
   const hits = matchingTargets(text, targets, 'bookingRules');
   if (hits.size === 1) return { key: [...hits][0], reason: 'rule' };
   return { key: null, reason: hits.size === 0 ? 'no-rule' : 'several-rules' };

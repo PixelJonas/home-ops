@@ -134,7 +134,10 @@ async function askModel({ actual, client, mail, config, dryRun, ledgerPath, sugg
         continue;
       }
       const target = result.key ? categoryOf.get(result.key) : null;
-      const release = target?.categoryId && config.allowedTargets.has(target.key) && config.modelAllowedTargets.has(target.key);
+      // The model is asked about outgoing money only, which never gets the
+      // income target: such an answer stays a suggestion.
+      const release =
+        target?.categoryId && !target.income && config.allowedTargets.has(target.key) && config.modelAllowedTargets.has(target.key);
       if (release) {
         if (dryRun) {
           counts.set += 1;
