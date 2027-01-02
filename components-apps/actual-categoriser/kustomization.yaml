@@ -13,8 +13,6 @@ resources:
   - cronjob-evaluate.yaml
   - cronjob-evaluate-model.yaml
   - cronjob-model.yaml
-  - job-diagnosis-20260101.yaml
-  - job-diagnosis-20261001.yaml
 
 # The program's source, mounted into the CronJob. An edit to any file changes
 # the ConfigMap's hash suffix and so the CronJob's pod template. tests/ stays
