@@ -169,7 +169,7 @@
       "create": true,
       "group": "Finanzen",
       "bookingRules": [
-        "sparplan", "\\bsparrate", "\\bsparbuch", "tagesgeld", "festgeld", "verm(ö|oe?)genswirksame", "\\bbauspar",
+        "sparplan", "\\bsparrate", "\\bsparbuch", "tagesgeld", "festgeld",
         "\\blbs\\b", "schw[äa]bisch hall", "\\bbhw\\b",
         "trade republic", "scalable capital", "\\bflatex", "\\bsmartbroker\\b", "\\bweltsparen\\b", "\\braisin\\b", "\\bzinspilot\\b"
       ],
@@ -189,8 +189,7 @@
       "create": true,
       "group": "Ausgaben",
       "bookingRules": [
-        "finanzamt", "bundeszentralamt f[üu]r steuern", "einkommensteuer", "\\bhundesteuer",
-        "^(?![\\s\\S]*(kfz[- ]steuer|kraftfahrzeugsteuer|grundsteuer|m[üu]llgeb[üu]hr|abfallgeb[üu]hr|\\bkita\\b|kindergarten|kinderbetreuung|musikschule))[\\s\\S]*\\b(bundes|landes|landeshaupt|staats|stadt|gemeinde|kreis|amts)kasse\\b"
+        "finanzamt", "bundeszentralamt f[üu]r steuern", "einkommensteuer", "\\bhundesteuer", "^(?![\\s\\S]*(kfz[- ]steuer|kraftfahrzeugsteuer))[\\s\\S]*\\bbundeskasse\\b"
       ],
       "itemRules": []
     },

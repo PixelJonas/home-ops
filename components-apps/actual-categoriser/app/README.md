@@ -159,10 +159,12 @@ by key only, never by name. A dry run creates nothing and marks the category
 
 Booking rules use general German banking terms and well-known companies,
 never payee names from the budget, the report or the logs. No rule of one
-target matches a booking another target's rule matches: the public-treasury
-rule of `taxes` skips bookings that name Kfz-Steuer, Grundsteuer, waste
-fees or childcare, so Kfz-Steuer stays `transport` and Grundsteuer stays
-`housing`, also when a treasury collects them.
+target matches a booking another target's rule matches. So `taxes` names
+the Bundeskasse but no city or district treasury, which also collects
+water, parking and pool fees, and its Bundeskasse rule skips Kfz-Steuer:
+Kfz-Steuer stays `transport` and Grundsteuer stays `housing`. `savings`
+names building societies by company and has no generic "Bauspar" rule,
+because insurers run building societies too.
 
 Short payees such as `\bdm\b` are written as whole words, so "dm" matches
 the drugstore but not "Admiral".
@@ -173,7 +175,9 @@ the drugstore but not "Admiral".
 in Actual. It writes nothing: no change to Actual, no report, no ledger
 entry. It cannot be combined with write mode. It releases no category, and
 it needs categories set by hand to compare with: without them every target
-has zero hits.
+has zero hits. Incoming money is predicted `income` as in a normal run, so
+an incoming transaction in an income category other than the `income`
+target's counts as out of scope assigned.
 
 1. Selects transactions **with** a category from the last 365 days of every
    open, on-budget account. Transfers, split parents, starting balances,
