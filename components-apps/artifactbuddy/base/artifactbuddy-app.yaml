@@ -19,7 +19,7 @@ spec:
   source:
     chart: app-template
     repoURL: https://bjw-s-labs.github.io/helm-charts
-    targetRevision: 5.4.0
+    targetRevision: 5.5.2
     helm:
       # Same release name in both namespaces, so every object (Services, PVC)
       # has the same name in each instance.
