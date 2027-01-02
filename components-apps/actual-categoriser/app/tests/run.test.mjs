@@ -242,6 +242,33 @@ test('write mode changes only uncategorised transactions', async () => {
   ]);
   assert.ok(!actual.calls.some((c) => c[1] === 'off'), 'off-budget account is not read');
 
+  // A charge of 25,00 with the number of order C equals no shipment and not
+  // the order total: it takes the order's main category, electronics with
+  // 30,00 of 40,00, and its notes get the order's products.
+  const orderC = '999-0000003-0000003';
+  const partial = fakeActual();
+  partial.transactions.push({ id: uuid(20), account: 'acc', date: '2026-11-09', amount: -2500, payee: 'p-amzn', imported_payee: `AMZN ${orderC}` });
+  const partialLines = [];
+  const orderMailC = email({
+    id: 'm5',
+    subject: `Your order ${orderC} confirmation`,
+    receivedAt: '2026-11-08T09:00:00Z',
+    text: [`Order #${orderC}`, 'Zephyr charging cable 3m EUR 30,00', 'Moonbean coffee beans 500g EUR 10,00', 'Order total: EUR 40,00'].join('\n'),
+  });
+  await run({
+    actual: partial,
+    mail: { fetchEmails: async () => [...(await fakeMail.fetchEmails()), orderMailC] },
+    config: allowAll,
+    dryRun: false,
+    ledgerPath: join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl'),
+    log: createLogger((l) => partialLines.push(l)),
+    now,
+  });
+  assert.deepEqual(partial.calls.find((c) => c[0] === 'updateTransaction' && c[1] === uuid(20)), [
+    'updateTransaction', uuid(20), { category: 'cat-gadgets', notes: 'Amazon: Zephyr charging cable 3m; Moonbean coffee beans 500g' },
+  ]);
+  assert.match(partialLines.find((l) => l.startsWith('actual-categoriser summary ')), / amazon_order_main=1( |$)/);
+
   // Empty allowed list (the shipped default): notes only, every category
   // stays a suggestion in the report.
   const { actual: none, result, lines } = await runWith(false, undefined, config);

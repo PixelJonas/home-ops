@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { extractOrderNumbers } from '../amazon.mjs';
 import { fileURLToPath } from 'node:url';
-import { categoriseBooking, categoriseItems, categoriseWholeOrder } from '../categorise.mjs';
+import { ORDER_MAIN, PARTIAL_UNKNOWN, WHOLE_ORDER, categoriseBooking, categoriseItems, categoriseWholeOrder } from '../categorise.mjs';
 import { MAX_TARGETS, loadConfig, parseConfig } from '../config.mjs';
 import { config } from './fixtures.mjs';
 
@@ -87,9 +87,27 @@ test('categoriser: items take the category with the largest share of the amount'
     categoriseItems([{ name: 'USB cable', amount: 500 }, { name: 'Coffee pods', amount: 500 }], targets).key,
     null,
   );
-  // Part of an order, own items unknown: a category only when every item shares it.
-  assert.equal(categoriseWholeOrder([{ name: 'USB cable' }, { name: 'Wall charger' }], targets).key, 'electronics');
-  assert.equal(categoriseWholeOrder([{ name: 'USB cable' }, { name: 'Mystery gizmo' }], targets).key, null);
+});
+
+test('categoriser: a charge of an order with unknown items takes the main category of the order', () => {
+  const whole = (items) => categoriseWholeOrder(items, targets);
+  const unknown = { key: null, reason: PARTIAL_UNKNOWN };
+  // Every item on one target.
+  assert.deepEqual(whole([{ name: 'USB cable' }, { name: 'Wall charger' }]), { key: 'electronics', reason: WHOLE_ORDER });
+  // By amount: more than half on one target; exactly half or less gives none.
+  assert.deepEqual(
+    whole([{ name: 'USB cable', amount: 3000 }, { name: 'Coffee pods', amount: 1000 }, { name: 'Mystery gizmo', amount: 1000 }]),
+    { key: 'electronics', reason: ORDER_MAIN },
+  );
+  assert.deepEqual(whole([{ name: 'USB cable', amount: 2000 }, { name: 'Coffee pods', amount: 1000 }, { name: 'Mystery gizmo', amount: 1000 }]), unknown);
+  assert.deepEqual(whole([{ name: 'USB cable', amount: 1500 }, { name: 'Coffee pods', amount: 1000 }, { name: 'Sponge', amount: 1000 }]), unknown);
+  // Two targets with equal shares.
+  assert.deepEqual(whole([{ name: 'USB cable', amount: 1000 }, { name: 'Coffee pods', amount: 1000 }]), unknown);
+  // Without amounts, by count: 2 of 3 items gives the target, 1 of 2 none.
+  assert.deepEqual(whole([{ name: 'USB cable' }, { name: 'Wall charger', amount: 100 }, { name: 'Coffee pods' }]), { key: 'electronics', reason: ORDER_MAIN });
+  assert.deepEqual(whole([{ name: 'USB cable' }, { name: 'Mystery gizmo' }]), unknown);
+  // Unmatched items count towards the total.
+  assert.deepEqual(whole([{ name: 'USB cable', amount: 500 }, { name: 'Mystery gizmo', amount: 500 }, { name: 'Odd widget', amount: 500 }]), unknown);
 });
 
 test('order number extraction finds dashed Amazon order numbers only', () => {
