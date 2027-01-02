@@ -1,0 +1,136 @@
+# One-off write run of actual-categoriser over the transactions from
+# 2026-01-01 (docs/runbooks/actual-categoriser.md, "Backfill 2026"). It
+# writes to Actual: it sets categories on uncategorised transactions and adds
+# products to notes, like the daily run. A later PR removes this Job.
+#
+# Pod template of cronjob.yaml, except: --since 2026-01-01, and its own
+# report file, so the daily run does not overwrite it. The report PVC is
+# mounted, so every change goes into /report/written-ids.jsonl and "Way back"
+# covers it. The volume is ReadWriteOnce and the model CronJob mounts it every
+# 15 minutes, so the pod may wait for it: activeDeadlineSeconds is 3600 and
+# backoffLimit 0. No ttlSecondsAfterFinished, so ArgoCD does not recreate the
+# finished Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: actual-categoriser-backfill-2026
+  namespace: actual-categoriser
+  annotations:
+    argocd.argoproj.io/sync-wave: "200"
+    # Job pod templates are immutable: a new hash of the app ConfigMap would
+    # fail the sync. Replace=true,Force=true deletes and recreates the Job
+    # instead, as in components-apps/paperless/workflows-job.yaml. A rerun
+    # sets only what is still uncategorised, and merges notes only when the
+    # products are not in them yet.
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
+spec:
+  activeDeadlineSeconds: 3600
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: actual-categoriser
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install
+          # Node 22, the version @actual-app/api 26.12.0 requires.
+          image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+          workingDir: /app
+          command: ["sh", "-c"]
+          args:
+            - cp /src/* /app/ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
+          env:
+            - name: HOME
+              value: /tmp
+            - name: npm_config_cache
+              value: /tmp/npm-cache
+            - name: npm_config_update_notifier
+              value: "false"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: src
+              mountPath: /src
+              readOnly: true
+            - name: app
+              mountPath: /app
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: categoriser
+          image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+          workingDir: /app
+          command: ["node", "main.mjs"]
+          args: ["--since", "2026-01-01"]
+          env:
+            - name: TZ
+              value: Europe/Berlin
+            - name: HOME
+              value: /tmp
+            - name: CATEGORISER_WRITE
+              value: "true"
+            - name: CATEGORISER_REPORT_PATH
+              value: /report/actual-categoriser-report-backfill-2026.md
+            - name: ACTUAL_DATA_DIR
+              value: /tmp/actual-data
+            - name: ACTUAL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: actual-categoriser-credentials
+                  key: ACTUAL_PASSWORD
+            - name: ACTUAL_SYNC_ID
+              valueFrom:
+                secretKeyRef:
+                  name: actual-categoriser-credentials
+                  key: ACTUAL_SYNC_ID
+            - name: FASTMAIL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: actual-categoriser-credentials
+                  key: FASTMAIL_API_TOKEN
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: tmp
+              mountPath: /tmp
+            - name: report
+              mountPath: /report
+      volumes:
+        - name: src
+          configMap:
+            name: actual-categoriser-app
+        - name: app
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: report
+          persistentVolumeClaim:
+            claimName: actual-categoriser-report

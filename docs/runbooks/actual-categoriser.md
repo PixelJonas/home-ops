@@ -91,6 +91,20 @@ gives the counts above for that period. Delete the Job afterwards.
 A dry run over a longer period is a one-off Job in git, like the two in
 PR #2117, and a later PR removes it once its log was read.
 
+## Backfill 2026
+
+The one-off Job `actual-categoriser-backfill-2026` (`job-backfill-2026.yaml`)
+runs `node main.mjs --since 2026-01-01` in write mode, once, as ArgoCD
+creates it. It sets categories on the uncategorised transactions of 2026 and
+adds products to notes, like the daily run, and never changes a transaction
+that has a category. Its report, which lists what stayed uncategorised, goes
+to `/report/actual-categoriser-report-backfill-2026.md`: read it like the
+report, with that file name in the reader's command. Agents read only its
+log (`oc -n actual-categoriser logs job/actual-categoriser-backfill-2026 -c
+categoriser`). Every change goes into `/report/written-ids.jsonl`, so "Way
+back" covers it. A change to `app/` recreates the Job, and the rerun sets
+only what is still uncategorised. A later PR removes the Job.
+
 ## Evaluate the rules
 
 The suspended CronJob `actual-categoriser-evaluate` runs
