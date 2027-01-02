@@ -115,9 +115,8 @@ export function parseConfig(raw) {
   });
 
   // The model run sets a category only for a key in both allowedTargets and
-  // this list, filled by a PR once the model evaluation measured the key at
-  // 95 % precision over at least 30 predictions. Every other answer stays a
-  // suggestion in the model report.
+  // this list, filled by a PR once Jonas released the key for the model.
+  // Every other answer stays a suggestion in the model report.
   const modelAllowed = raw.modelAllowedTargets ?? [];
   if (!Array.isArray(modelAllowed)) throw new SafeError('config.modelAllowedTargets must be a list');
   modelAllowed.forEach((key, i) => {

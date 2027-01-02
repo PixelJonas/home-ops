@@ -8,9 +8,8 @@ import { selectCategorised, selectForModelEvaluation } from './select.mjs';
 // - `--evaluate`: the rules against the categories already in Actual.
 // - `--evaluate --model`: the local model on Midgard against the rules.
 // Neither releases a category. Jonas releases the rules per category after
-// reading a dry-run report, and the model per category after reading its
-// suggestions in the model report; a PR then adds the key to allowedTargets
-// or modelAllowedTargets.
+// reading a dry-run report, and the model per category; a PR then adds the
+// key to allowedTargets or modelAllowedTargets.
 
 export const EVALUATION_DAYS = 365;
 // The model evaluation asks about at most this many transactions per rules

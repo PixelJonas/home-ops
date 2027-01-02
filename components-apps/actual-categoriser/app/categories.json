@@ -26,7 +26,11 @@
     "transport", "leisure", "kids", "housing", "insurance", "subscriptions",
     "income", "loans", "savings", "cash", "taxes", "travel", "other"
   ],
-  "modelAllowedTargets": [],
+  "modelAllowedTargets": [
+    "groceries", "dining", "household", "electronics", "clothing", "health",
+    "transport", "leisure", "kids", "housing", "insurance", "subscriptions",
+    "loans", "savings", "cash", "taxes", "travel", "other"
+  ],
   "categories": [
     {
       "key": "groceries",

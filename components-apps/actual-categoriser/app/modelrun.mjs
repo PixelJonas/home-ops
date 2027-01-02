@@ -1,5 +1,5 @@
 import { basename, dirname, join } from 'node:path';
-import { openAppendOnly, openLedger, openSuggestionLedger, readLedgerIds } from './ledger.mjs';
+import { openAppendOnly, openLedger, openSuggestionLedger, readLedgerIds, releasedKey } from './ledger.mjs';
 import { daysAgo, isoDate, predictAll, readTransactions, resolveTargets } from './run.mjs';
 import { selectUncategorised } from './select.mjs';
 
@@ -24,8 +24,8 @@ export function modelReportPathFor(reportPath) {
 
 // A transaction waits for the model when it is uncategorised in the
 // lookback or since the --since date (`eligible`, see selectUncategorised),
-// is not incoming money, has no model result yet (`answeredIds`, the
-// suggestion ledger) and the rule path, Amazon mail match included, gives it
+// is not incoming money, has no model result under the current released set
+// yet (`answeredIds`, the suggestion ledger) and the rule path, Amazon mail match included, gives it
 // no category. Mail is read only for the Amazon transactions among the
 // candidates.
 export async function selectWaiting({ eligible, answeredIds, actual, mail, config, since }) {
@@ -72,7 +72,8 @@ async function currentCategory(actual, tx, start, end) {
 // category exists is set in write mode, unless the transaction got a
 // category since it was read, and the ledger line carries source=model.
 // Every other answer is a suggestion: listed in the model report and, in
-// write mode, recorded in the suggestion ledger so it is not asked again. An
+// write mode, recorded in the suggestion ledger with the current released
+// set so it is not asked again until modelAllowedTargets changes. An
 // error records nothing: the transaction keeps waiting.
 //
 // `since` ('YYYY-MM-DD', optional) reads transactions from that date instead
@@ -99,7 +100,7 @@ export async function modelRun({
   }
   log.event('midgard-available', { state: health.state });
 
-  const answeredIds = await readLedgerIds(suggestionLedgerPath);
+  const answeredIds = await readLedgerIds(suggestionLedgerPath, { released: releasedKey(config.modelAllowedTargets) });
   const actual = await openActual();
   try {
     return await askModel({ actual, client, mail, config, dryRun, ledgerPath, suggestionLedgerPath, modelReportPath, answeredIds, log, now, since });
@@ -125,7 +126,7 @@ async function askModel({ actual, client, mail, config, dryRun, ledgerPath, sugg
   const suggestions = [];
   let recorded = 0;
   const ledger = dryRun ? null : await openLedger(ledgerPath);
-  const suggestionLedger = dryRun ? null : await openSuggestionLedger(suggestionLedgerPath);
+  const suggestionLedger = dryRun ? null : await openSuggestionLedger(suggestionLedgerPath, releasedKey(config.modelAllowedTargets));
   try {
     for (const { tx, text } of selection.waiting) {
       const result = await client.predict({
