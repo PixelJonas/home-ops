@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../config.mjs';
 import { createModelClient } from '../model.mjs';
 import { config } from './fixtures.mjs';
 
@@ -46,6 +48,14 @@ test('every request carries disable_fallbacks and the configured model', async (
       assert.ok(prompt.includes(piece), piece);
     }
   }
+
+  // The shipped config: the prompt lists all 19 targets with their names.
+  const shipped = (await loadConfig(fileURLToPath(new URL('../categories.json', import.meta.url)))).targets;
+  assert.equal(shipped.length, 19);
+  const listed = fakeFetch(answer('none'));
+  await client(listed.fetch, { targets: shipped }).predict(booking);
+  const listedPrompt = listed.calls[0].body.messages[0].content;
+  for (const t of shipped) assert.ok(listedPrompt.includes(`\n${t.key}: ${t.actualName}\n`), t.key);
 
   // No amount and no IBAN leave the cluster, in the model run and the model
   // evaluation alike: both build their requests here. Made-up IBANs with a

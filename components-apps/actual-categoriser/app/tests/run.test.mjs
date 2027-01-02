@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { evaluate, scoreEvaluation } from '../evaluate.mjs';
+import { parseConfig } from '../config.mjs';
 import { createLogger } from '../log.mjs';
 import { isWriteMode, parseSince } from '../main.mjs';
 import { checkMidgard } from '../midgard.mjs';
@@ -310,6 +311,80 @@ test('write mode changes only uncategorised transactions', async () => {
   assert.deepEqual(byHand.updates, []);
   assert.ok(byHand.actual.calls.some((c) => c[0] === 'sync'), 'the budget is synced before the write');
   assert.equal(byHand.result.counts.kept_by_hand, 1);
+});
+
+// Fixtures plus an income target and a savings target, both with `create`.
+// uuid(30) is incoming pay, uuid(31) an incoming Amazon refund, uuid(32) a
+// savings plan.
+async function coarseRun(dryRun, groups) {
+  const extra = parseConfig({
+    categories: [
+      { key: 'income', actualName: 'Einnahmen', income: true, create: true },
+      { key: 'savings', actualName: 'Sparen', create: true, group: 'Finanzen', bookingRules: ['\\bsparplan\\b'] },
+    ],
+  }).targets;
+  const cfg = { ...allowAll, targets: [...allowAll.targets, ...extra], allowedTargets: new Set([...allowAll.allowedTargets, 'income', 'savings']) };
+  const actual = fakeActual();
+  actual.transactions.push(
+    { id: uuid(30), account: 'acc', date: '2026-11-10', amount: 250000, payee: 'p-other', notes: 'pay november' },
+    { id: uuid(31), account: 'acc', date: '2026-11-10', amount: 1999, payee: 'p-amzn', imported_payee: 'AMZN Mktp DE refund' },
+    { id: uuid(32), account: 'acc', date: '2026-11-10', amount: -5000, payee: 'p-other', notes: 'Sparplan 7' },
+  );
+  let n = 0;
+  actual.getCategoryGroups = async () => groups;
+  actual.createCategoryGroup = async (group) => {
+    actual.calls.push(['createCategoryGroup', group]);
+    return `grp-new-${(n += 1)}`;
+  };
+  actual.createCategory = async (category) => {
+    actual.calls.push(['createCategory', category]);
+    return `cat-new-${(n += 1)}`;
+  };
+  const ledgerPath = join(await mkdtemp(join(tmpdir(), 'categoriser-')), 'written-ids.jsonl');
+  const lines = [];
+  const result = await run({ actual, mail: fakeMail, config: cfg, dryRun, ledgerPath, log: createLogger((l) => lines.push(l)), now });
+  const creates = actual.calls.filter((c) => c[0].startsWith('create'));
+  const updates = actual.calls.filter((c) => c[0] === 'updateTransaction' && c[1] >= uuid(30));
+  return { lines, result, creates, updates, ledgerPath };
+}
+
+test('incoming money gets income, an Amazon refund stays incoming; write mode creates the missing categories of create targets', async () => {
+  const groups = [{ id: 'grp-out', name: 'Ausgaben' }, { id: 'grp-in', name: 'Income', is_income: true }];
+  const write = await coarseRun(false, groups);
+  // Einnahmen goes into the income group; Finanzen is created first, then Sparen in it.
+  assert.deepEqual(write.creates, [
+    ['createCategory', { name: 'Einnahmen', group_id: 'grp-in', is_income: true }],
+    ['createCategoryGroup', { name: 'Finanzen' }],
+    ['createCategory', { name: 'Sparen', group_id: 'grp-new-2', is_income: false }],
+  ]);
+  assert.deepEqual(write.updates, [
+    ['updateTransaction', uuid(30), { category: 'cat-new-1' }],
+    ['updateTransaction', uuid(32), { category: 'cat-new-3' }],
+  ]);
+  assert.ok((await readFile(write.ledgerPath, 'utf8')).includes(`{"id":"${uuid(30)}","changed":["category"]`));
+  for (const line of ['created-category key=income', 'created-group key=savings', 'created-category key=savings']) {
+    assert.ok(write.lines.includes(`actual-categoriser ${line}`), line);
+  }
+  for (const name of ['Einnahmen', 'Finanzen', 'Sparen']) assert.ok(!write.lines.join('\n').includes(name), name);
+  const summary = write.lines.find((l) => l.startsWith('actual-categoriser summary '));
+  assert.match(summary, / reason_incoming=1 /);
+  assert.deepEqual(write.result.unclear.filter((u) => u.reason === 'incoming').map((u) => u.tx.id), [uuid(31)]);
+  // A target without `create` is never created: it stays missing.
+  assert.deepEqual(
+    write.result.mapping.map((m) => [m.key, m.status]),
+    [['groceries', 'found'], ['electronics', 'found'], ['household', 'found'], ['clothing', 'missing'], ['income', 'created'], ['savings', 'created']],
+  );
+
+  // An existing group of that name (any case) is used, not created again.
+  const existing = await coarseRun(false, [...groups, { id: 'grp-fin', name: 'finanzen' }]);
+  assert.deepEqual(existing.creates.slice(1), [['createCategory', { name: 'Sparen', group_id: 'grp-fin', is_income: false }]]);
+
+  // A dry run creates nothing and reports the categories as would create.
+  const dry = await coarseRun(true, groups);
+  assert.deepEqual(dry.creates, []);
+  assert.deepEqual(dry.updates, []);
+  assert.deepEqual(dry.result.mapping.slice(-2).map((m) => m.status), ['would create', 'would create']);
+  assert.ok(renderReport(dry.result).includes('| Sparen | savings | would create | yes | 1 |'));
 });
 
 test('dry run is the default and writes nothing; write mode records the changed IDs', async () => {

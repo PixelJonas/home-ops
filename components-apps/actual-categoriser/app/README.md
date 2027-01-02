@@ -21,18 +21,22 @@ in `docs/runbooks/actual-categoriser.md`.
 2. Keeps only transactions without a category. Transfers, split parents,
    starting balances and transactions with a category are never changed,
    notes included.
-3. Non-Amazon transactions: the `bookingRules` in `categories.json` are
-   matched against payee, the bank's raw payee and the notes. Exactly one
-   matching target gives the suggested category; none or several leave the
-   transaction uncategorised and list it.
-4. Amazon transactions (`amazonPattern`): the program reads the Fastmail
+3. Incoming money (a positive amount) gets the income target (`income`),
+   unless the booking is Amazon (`amazonPattern`): an Amazon refund stays
+   uncategorised with the reason `incoming`. No other target takes incoming
+   money, and outgoing money never gets `income`.
+4. Outgoing non-Amazon transactions: the `bookingRules` in
+   `categories.json` are matched against payee, the bank's raw payee and the
+   notes. Exactly one matching target gives the suggested category; none or
+   several leave the transaction uncategorised and list it.
+5. Outgoing Amazon transactions (`amazonPattern`): the program reads the Fastmail
    mailbox named `mail.mailbox` ("Amazon") over JMAP, read only, and parses
    order and shipping confirmations. An order number like `302-1234567-1234567`
    in the booking text matches that order. Without one, the charged amount
    must equal one shipment or order dated `daysBefore` to `daysAfter` days
    around the booking. No or several candidates: unclear, left uncategorised
    and listed.
-5. A matched order's products go into the notes, appended after the existing
+6. A matched order's products go into the notes, appended after the existing
    text and only when not already there. The category comes from the
    `itemRules`; mixed orders take the category with the largest share of the
    amount, and no fitting item leaves the category empty. A charge with an
@@ -41,7 +45,7 @@ in `docs/runbooks/actual-categoriser.md`.
    products, but it gets a category only when every item of the order maps to
    the same one. Otherwise the report lists it as "order matched, items of
    this charge unknown".
-6. Writes the full report as Markdown to the report path, mode 0600 (see
+7. Writes the full report as Markdown to the report path, mode 0600 (see
    "Report" below). Logs on stdout hold counts and transaction IDs only.
    Besides the run counts, the `summary` line holds:
    - `reason_<reason>=n` per reason of the unclear transactions, Amazon or
@@ -51,7 +55,8 @@ in `docs/runbooks/actual-categoriser.md`.
      `no_candidate`, `several_candidates`, `no_item_rule`, `item_tie` and
      `partial_unknown` ("order matched, items of this charge unknown");
    - `amazon_<reason>=n`, the same split for every Amazon transaction; they
-     add up to `amazon`. Amazon transactions that got a category or notes
+     add up to `amazon`, the outgoing Amazon transactions. Amazon
+     transactions that got a category or notes
      count too: `items` (category from the charge's items), `whole_order`
      (every item of the order maps to one category), or the reason they
      got notes but no category;
@@ -61,7 +66,7 @@ in `docs/runbooks/actual-categoriser.md`.
      this run and are older than `lookbackDays` before today, which the
      daily run never reads.
    A reason appears only when it counts at least one transaction.
-7. In write mode only: appends one line per changed transaction to
+8. In write mode only: appends one line per changed transaction to
    `written-ids.jsonl` in the report's directory (`/report/written-ids.jsonl`
    on altus), mode 0600, right after the transaction's update. Each line holds
    the transaction ID, the changed fields (`["category"]`, `["notes"]` or
@@ -71,6 +76,9 @@ in `docs/runbooks/actual-categoriser.md`.
    adds `"source":"model"`. The file is never truncated; a dry run neither
    creates nor changes it. It lets a later evaluation tell categories the
    program set from categories set by hand.
+
+Before it sets anything, a write run creates the Actual category of each
+target with `"create": true` whose category is missing (see "Targets").
 
 ## Report
 
@@ -94,7 +102,10 @@ The report is built for Jonas to judge each category quickly. In order:
 ## Releasing a category
 
 Jonas releases categories, nothing else does. He reads a dry-run report and
-names the categories he releases. A PR then adds their target keys to
+names the categories he releases. For the seven targets of money that is not
+spending (`income`, `loans`, `savings`, `cash`, `taxes`, `travel`, `other`)
+the release is his sentence in jonas/home-ops#2115: "A few coarse categories
+may be added for what is not spending (income, loans, savings, other)". A PR then adds their target keys to
 `allowedTargets` in `categories.json`; only keys in that list get a category
 in write mode. Removing a key in a later PR stops new categories for it.
 
@@ -102,8 +113,9 @@ With an empty `allowedTargets`, write mode sets no category: it writes notes
 only and the report lists every category as not released. A key that is not
 a target stops the program. The evaluation below releases nothing.
 
-The program never creates a category. A target whose `actualName` does not
-exist in Actual is marked `missing` in the report and its transactions stay
+The program creates a category only for a target with `"create": true`
+(see "Targets"). Any other target whose `actualName` does not exist in
+Actual is marked `missing` in the report and its transactions stay
 uncategorised. No mail or booking content goes anywhere other than Actual,
 Fastmail and the report file.
 
@@ -113,19 +125,47 @@ characters (plain JavaScript counts only ASCII), so `\bcaf[eé]\b` matches
 
 ## Targets
 
-`categories.json` names at most 12 targets (the program refuses more).
-It holds twelve, all in the Actual group "Ausgaben": groceries
+`categories.json` names at most 20 targets (the program refuses more).
+It holds 19. Twelve are spending, in the Actual group "Ausgaben": groceries
 (Lebensmittel), dining (Restaurants), household (Haushalt), electronics
 (Elektronik), clothing (Kleidung), health (Gesundheit), transport
 (Mobilität), leisure (Freizeit), kids (Kinder), housing (Wohnen), insurance
-(Versicherungen) and subscriptions (Abos & Telefon). Each `actualName` must
-equal an existing Actual category; check the first dry-run report's
-summary (column "In Actual") and adjust the names there.
+(Versicherungen) and subscriptions (Abos & Telefon). Each of their
+`actualName`s must equal an existing Actual category; check the first
+dry-run report's summary (column "In Actual") and adjust the names there.
 
-Booking rules never categorise incoming money: a transaction with a
-positive amount stays uncategorised with the reason `incoming`. Short
-payees such as `\bdm\b` are written as whole words, so "dm" matches the
-drugstore but not "Admiral".
+Seven are for money that is not spending, and carry `"create": true`:
+
+| Key | Actual category | Actual group | Booking rules |
+| --- | --- | --- | --- |
+| income | Einnahmen | the first income group | none, every incoming non-Amazon booking |
+| loans | Kredite | Finanzen | loan instalments: darlehen, tilgung, ratenkredit |
+| savings | Sparen | Finanzen | savings plans, overnight and fixed-term deposits, brokers, building societies |
+| cash | Bargeld | Finanzen | cash withdrawals: bargeld, geldautomat, GAA |
+| taxes | Steuern & Abgaben | Ausgaben | tax office and public treasuries |
+| travel | Reisen | Ausgaben | airlines, tour operators, holiday homes, hotels, Airbnb, Booking.com |
+| other | Sonstiges | Ausgaben | none: for the model and for categories set by hand |
+
+A target with `"income": true` maps only to an Actual income category and
+takes no rules and no group; at most one target has it. Every other target
+maps only to a category that is not income. A target with `"create": true`
+names its group in `"group"` (not for income). When its category is
+missing, a write run creates it: in the group of that name, creating the
+group as well when it is missing, and the income target's category in the
+first income group. Each creation is logged as
+`created-category key=<key>` (and `created-group key=<key>` for a new group),
+by key only, never by name. A dry run creates nothing and marks the category
+`would create` in the report; its proposals show as they would be set.
+
+Booking rules use general German banking terms and well-known companies,
+never payee names from the budget, the report or the logs. No rule of one
+target matches a booking another target's rule matches: the public-treasury
+rule of `taxes` skips bookings that name Kfz-Steuer, Grundsteuer, waste
+fees or childcare, so Kfz-Steuer stays `transport` and Grundsteuer stays
+`housing`, also when a treasury collects them.
+
+Short payees such as `\bdm\b` are written as whole words, so "dm" matches
+the drugstore but not "Admiral".
 
 ## Evaluation
 
@@ -224,7 +264,7 @@ transaction content may reach a cloud model, so the client:
   error.
 
 The prompt holds the payee, the bank's raw payee and the notes, and the
-twelve target keys with their Actual names, nothing else. No amount and no
+target keys with their Actual names, all 19, nothing else. No amount and no
 account goes to the model, and every IBAN in payee, bank payee and notes is
 removed first, written together or in groups of four. The model run and
 the model evaluation use the same prompt. Prompts and
@@ -265,7 +305,8 @@ it.
      appends a ledger line with `"source":"model"` (the rule evaluation leaves
      every ledger ID out). A transaction that got a category by hand in the
      meantime keeps it (`kept_by_hand`);
-   - any other answer, `none` included, is a suggestion. Write mode appends
+   - any other answer, `none` and `income` included, is a suggestion: the
+     model is asked about outgoing money only, which never gets `income`; Write mode appends
      `{"id":"…","run_at":"…"}` to `model-suggested-ids.jsonl` next to the
      report (mode 0600, ID and run time only), so the transaction is not
      asked again;

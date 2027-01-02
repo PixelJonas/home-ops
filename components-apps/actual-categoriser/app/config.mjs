@@ -3,7 +3,7 @@ import { SafeError } from './errors.mjs';
 import { DEFAULT_HEALTH_URL } from './midgard.mjs';
 import { DEFAULT_LITELLM_URL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECONDS, NONE } from './model.mjs';
 
-export const MAX_TARGETS = 12;
+export const MAX_TARGETS = 20;
 
 // JS `\b` knows only ASCII word characters, even with the `u` flag: it finds
 // no boundary after the "é" of "Café" and a false one inside "Autoöl". Rules
@@ -53,8 +53,10 @@ function positiveInt(value, fallback, where) {
 }
 
 // Validates the parsed config file and compiles its rules. The file names at
-// most MAX_TARGETS target categories, each mapped by name to an existing
-// Actual category.
+// most MAX_TARGETS target categories, each mapped by name to an Actual
+// category. A target with `create` names the Actual group (`group`) that a
+// write run creates its category in when it is missing; an `income` target
+// maps to an income category and is created in the first income group.
 export function parseConfig(raw) {
   if (!raw || typeof raw !== 'object') throw new SafeError('config must be an object');
   const categories = raw.categories;
@@ -77,13 +79,32 @@ export function parseConfig(raw) {
     if (typeof c.actualName !== 'string' || c.actualName.trim() === '') {
       throw new SafeError(`${where}.actualName must be a non-empty string`);
     }
+    for (const flag of ['income', 'create']) {
+      if (c[flag] !== undefined && typeof c[flag] !== 'boolean') throw new SafeError(`${where}.${flag} must be true or false`);
+    }
+    const income = c.income === true;
+    const create = c.create === true;
+    // The income target is given by the sign of the amount alone, so it has
+    // no rules, and it goes into the budget's income group.
+    if (income && ((c.bookingRules ?? []).length || (c.itemRules ?? []).length)) {
+      throw new SafeError(`${where} is an income target and takes no rules`);
+    }
+    if (income && c.group !== undefined) throw new SafeError(`${where} is an income target and takes no group`);
+    if (!income && c.group !== undefined && (typeof c.group !== 'string' || c.group.trim() === '')) {
+      throw new SafeError(`${where}.group must be a non-empty string`);
+    }
+    if (create && !income && c.group === undefined) throw new SafeError(`${where}.create needs a group`);
     return {
       key: c.key,
       actualName: c.actualName,
+      income,
+      create,
+      group: income ? null : c.group ?? null,
       bookingRules: compileRules(c.bookingRules, `${where}.bookingRules`),
       itemRules: compileRules(c.itemRules, `${where}.itemRules`),
     };
   });
+  if (targets.filter((t) => t.income).length > 1) throw new SafeError('config.categories has more than one income target');
 
   // Write mode sets a category only for these target keys; the others stay
   // suggestions in the report. Empty unless Jonas fills it.

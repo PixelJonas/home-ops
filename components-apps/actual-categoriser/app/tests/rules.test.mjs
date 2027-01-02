@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { extractOrderNumbers } from '../amazon.mjs';
 import { fileURLToPath } from 'node:url';
 import { categoriseBooking, categoriseItems, categoriseWholeOrder } from '../categorise.mjs';
-import { loadConfig } from '../config.mjs';
+import { MAX_TARGETS, loadConfig, parseConfig } from '../config.mjs';
 import { config } from './fixtures.mjs';
 
 const { targets } = config;
@@ -36,11 +36,37 @@ test('categoriser: word boundaries in the shipped rules hold next to non-ASCII l
     'Miete Wohnung Musterstrasse 1': 'housing',
     'Musterstadt Versicherung AG Beitrag': 'insurance',
     'VODAFONE GMBH Rechnung': 'subscriptions',
+    'Darlehen 4711 Tilgung': 'loans',
+    'ETF-Sparplan Depot 12': 'savings',
+    'GAA Bargeldauszahlung Hauptstr': 'cash',
+    'Finanzamt Musterstadt Einkommensteuer': 'taxes',
+    'Hotel am See Musterstadt': 'travel',
+    'Taschengeld Oktober': 'kids',
+    // Kfz-Steuer and Grundsteuer stay with their targets, also when a
+    // public treasury collects them.
+    'Kfz-Steuer': 'transport',
+    'Bundeskasse Kfz-Steuer 01.2026': 'transport',
+    'Grundsteuer': 'housing',
+    'Stadtkasse Musterstadt Grundsteuer B': 'housing',
   };
+  const amazon = /amazon|amzn/iu;
   for (const [payee, key] of Object.entries(newTargets)) {
-    assert.equal(categoriseBooking(payee, shipped, -5000).key, key, payee);
-    assert.deepEqual(categoriseBooking(payee, shipped, 5000), { key: null, reason: 'incoming' }, payee);
+    assert.equal(categoriseBooking(payee, shipped, -5000, amazon).key, key, payee);
+    // Incoming money gets income, whatever its text; only incoming money does.
+    assert.deepEqual(categoriseBooking(payee, shipped, 5000, amazon), { key: 'income', reason: 'income' }, payee);
   }
+  for (const text of ['Einnahmen', 'Gehalt Lohn Einnahmen', 'income']) {
+    assert.notEqual(categoriseBooking(text, shipped, -5000, amazon).key, 'income', text);
+  }
+  // An Amazon refund stays unclear.
+  assert.deepEqual(categoriseBooking('AMZN Mktp DE Erstattung', shipped, 5000, amazon), { key: null, reason: 'incoming' });
+});
+
+test('config: at most MAX_TARGETS (20) targets', () => {
+  const categories = (n) => Array.from({ length: n }, (_, i) => ({ key: `t${i}`, actualName: `T${i}` }));
+  assert.equal(MAX_TARGETS, 20);
+  assert.equal(parseConfig({ categories: categories(20) }).targets.length, 20);
+  assert.throws(() => parseConfig({ categories: categories(21) }), /config\.categories has 21 targets, at most 20 allowed/);
 });
 
 test('categoriser: items take the category with the largest share of the amount', () => {
