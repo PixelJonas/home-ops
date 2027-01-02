@@ -1,5 +1,5 @@
 import { isAmazon } from './amazon.mjs';
-import { bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
+import { PARTIAL_UNKNOWN, WHOLE_ORDER, bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
 import { parseConfirmation } from './mailparse.mjs';
 import { matchTransaction } from './matcher.mjs';
 import { openLedger } from './ledger.mjs';
@@ -70,6 +70,25 @@ export async function predictAll({ txs, actual, mail, config, since }) {
   return { predictions, amazon: amazonTx.size, mails: mailCount, confirmations: records.length };
 }
 
+// The reason of a prediction as a log field name: `several-rules` becomes
+// `several_rules`, the two sentences of a partial order get short names.
+const REASON_NAMES = new Map([
+  [PARTIAL_UNKNOWN, 'partial_unknown'],
+  [WHOLE_ORDER, 'whole_order'],
+]);
+export function reasonName(reason) {
+  return REASON_NAMES.get(reason) ?? reason.replace(/-/g, '_');
+}
+
+function countBy(list, keyOf, prefix) {
+  const counts = {};
+  for (const item of list) {
+    const key = `${prefix}${reasonName(keyOf(item))}`;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 // One pass over Actual. `actual` and `mail` are adapters (see actual.mjs and
 // jmap.mjs); tests pass fakes. In a dry run nothing is written to Actual and
 // the ledger at `ledgerPath` is not touched. In write mode every changed
@@ -77,13 +96,18 @@ export async function predictAll({ txs, actual, mail, config, since }) {
 //
 // A category is set only for a target in `config.allowedTargets`; any other
 // target stays a suggestion in the report. Notes are written either way.
-export async function run({ actual, mail, config, dryRun, ledgerPath, log, now = new Date() }) {
+//
+// `since` ('YYYY-MM-DD', optional) reads transactions from that date instead
+// of `lookbackDays` before `now`; mail is read from `mailLookbackDays` before
+// the start either way.
+export async function run({ actual, mail, config, dryRun, ledgerPath, log, now = new Date(), since }) {
   log.event('start', { mode: dryRun ? 'dry-run' : 'write' });
 
   const mapping = resolveTargets(config.targets, await actual.getCategories());
   const categoryOf = new Map(mapping.map((m) => [m.key, m]));
 
-  const startDate = daysAgo(now, config.lookbackDays);
+  const lookbackStart = isoDate(daysAgo(now, config.lookbackDays));
+  const startDate = since ? new Date(`${since}T00:00:00Z`) : daysAgo(now, config.lookbackDays);
   const start = isoDate(startDate);
   const end = isoDate(now);
   const { accounts, transactions } = await readTransactions(actual, start, end);
@@ -92,6 +116,8 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
 
   const changes = [];
   const unclear = [];
+  // The final reason of every Amazon transaction, whatever happened to it.
+  const amazonReasons = [];
   for (const { tx, text, key, notes, match, reason: predicted } of found.predictions) {
     let reason = predicted;
     let suggestion = null;
@@ -100,6 +126,7 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
       if (target.categoryId) suggestion = target;
       else reason = `target-${target.status}`;
     }
+    if (match) amazonReasons.push(reason);
     if (!suggestion && !notes) {
       unclear.push({ tx, text, reason, match });
       continue;
@@ -139,10 +166,14 @@ export async function run({ actual, mail, config, dryRun, ledgerPath, log, now =
     suggested_only: changes.filter((c) => c.suggestion && !c.set).length,
     proposed_notes: changes.filter((c) => c.notes !== null).length,
     unclear: unclear.length,
+    mails_unparsed: found.mails - found.confirmations,
+    would_set_outside_lookback: changes.filter((c) => c.set && c.tx.date < lookbackStart).length,
     written: writtenIds.length,
     targets_missing: mapping.filter((m) => m.status !== 'found').length,
     targets_allowed: config.allowedTargets.size,
     ...Object.fromEntries(Object.entries(skipped).map(([k, v]) => [`skipped_${k}`, v])),
+    ...countBy(unclear, (u) => u.reason, 'reason_'),
+    ...countBy(amazonReasons, (r) => r, 'amazon_'),
   };
   log.event('summary', counts);
   log.ids(dryRun ? 'proposed' : 'written', dryRun ? changes.map((c) => c.tx.id) : writtenIds);

@@ -56,6 +56,25 @@ oc -n actual-categoriser logs -f job/actual-categoriser-manual -c categoriser
 Logs show counts and transaction IDs only. Delete the job afterwards:
 `oc -n actual-categoriser delete job actual-categoriser-manual`.
 
+The `summary` line counts the unclear transactions per reason
+(`reason_<reason>`, adding up to `unclear`), every Amazon transaction per
+reason (`amazon_<reason>`, adding up to `amazon`, those that got a category
+counted as `items` or `whole_order`), the mails that parsed as no
+confirmation (`mails_unparsed`) and the transactions given a category that
+are older than `lookbackDays` (`would_set_outside_lookback`). Reasons are
+listed in `app/README.md`, "What it does" point 6.
+
+## Count causes over a longer period
+
+`node main.mjs --since <YYYY-MM-DD>` reads the transactions from that date
+instead of the last `lookbackDays` (90). Run it as a dry run, so it changes
+nothing in Actual, and with the report in `/tmp`, so it leaves the report
+on the PVC alone: a Job with the CronJob's pod spec, `CATEGORISER_WRITE`
+removed, `CATEGORISER_REPORT_PATH=/tmp/report.md` and the command
+`node main.mjs --since 2026-01-01`. Read only its log; the `summary` line
+gives the counts above for that period. Delete the Job afterwards.
+`--since` with a value that is not `YYYY-MM-DD` stops before Actual is read.
+
 ## Evaluate the rules
 
 The suspended CronJob `actual-categoriser-evaluate` runs
