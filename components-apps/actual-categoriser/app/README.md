@@ -120,6 +120,10 @@ With an empty `allowedTargets`, write mode sets no category: it writes notes
 only and the report lists every category as not released. A key that is not
 a target stops the program. The evaluation below releases nothing.
 
+The model run has its own list, `modelAllowedTargets`: it sets a category
+only for a key in both lists. Jonas released 18 keys there, every target but
+`income` (jonas/home-ops#2115, Wong's comment 27878; see "Model run").
+
 The program creates a category only for a target with `"create": true`
 (see "Targets"). Any other target whose `actualName` does not exist in
 Actual is marked `missing` in the report and its transactions stay
@@ -261,9 +265,8 @@ The log holds counts only:
   `other`, `none`, `model_error`, `not_asked` (left after Midgard went
   away) and `chose_<key>=n` for each category the model chose instead.
 
-There is no threshold. Jonas releases the model per category after reading
-its suggestions in the model report (see "Model run"); until then
-`modelAllowedTargets` stays empty.
+There is no threshold. Jonas released the model for 18 categories on the
+measurement in #2082; `modelAllowedTargets` lists them (see "Model run").
 
 The model client (`model.mjs`) talks to LiteLLM in the cluster
 (OpenAI-compatible `/v1/chat/completions`, key from `LITELLM_API_KEY`). No
@@ -294,8 +297,9 @@ transactions the rules can't settle. On altus the CronJob
 `actual-categoriser-model` runs it in write mode every 15 minutes from 06:00
 to 23:45 Europe/Berlin, with `--since 2026-01-01`, so it asks about every
 waiting transaction of 2026 onwards. The suggestion ledger keeps a
-transaction from being asked twice, so the wider window costs one model
-request per transaction, once. Midgard is switched on by hand; nothing here
+transaction from being asked twice under the same released set, so the wider
+window costs one model request per transaction, once per change to
+`modelAllowedTargets`. Midgard is switched on by hand; nothing here
 wakes it.
 
 1. Asks Midgard's health endpoint first, by the rules of "Model evaluation"
@@ -308,7 +312,8 @@ wakes it.
 2. Selects the waiting transactions: uncategorised in the last
    `lookbackDays`, or from the `--since` date when it is given (same
    selection as a normal run), not incoming money,
-   not in the suggestion ledger, and given no category by the rule path,
+   not in the suggestion ledger under the current released set (point 3),
+   and given no category by the rule path,
    Amazon mail match included. A rule that names a target counts as a
    category even when that target is not released or missing in Actual.
    Mail is read only when an Amazon transaction is among them.
@@ -322,30 +327,38 @@ wakes it.
      every ledger ID out). A transaction that got a category by hand in the
      meantime keeps it (`kept_by_hand`);
    - any other answer, `none` and `income` included, is a suggestion: the
-     model is asked about outgoing money only, which never gets `income`; Write mode appends
-     `{"id":"…","run_at":"…"}` to `model-suggested-ids.jsonl` next to the
-     report (mode 0600, ID and run time only), so the transaction is not
-     asked again;
+     model is asked about outgoing money only, which never gets `income`.
+     Write mode appends `{"id":"…","run_at":"…","released":"…"}` to
+     `model-suggested-ids.jsonl` next to the report (mode 0600, ID, run
+     time and released set only). `released` is the keys of
+     `modelAllowedTargets`, sorted and comma-joined. A transaction counts as
+     answered only when one of its lines has a `released` equal to the
+     current set; a line without `released` counts as the empty set. So a
+     change to `modelAllowedTargets` makes the model ask again about
+     everything it answered under the earlier set, and a run still going
+     with the old config writes the old set, which the new config ignores;
    - a model error (kinds as in "Model evaluation") records nothing: the
      transaction keeps waiting and the next run asks again.
 4. Appends the run's suggestions to the model report
    (`actual-categoriser-report-model.md` next to the report, mode 0600): a
    heading with the run time and model, one section per suggested category,
    then `none`. The file keeps every run's suggestions, because a suggested
-   transaction is not asked again; a run without suggestions leaves it
-   unchanged.
+   transaction is not asked again under the same released set; a run
+   without suggestions leaves it unchanged.
 5. Logs counts only, in one `model-summary` line that ends with
    `waiting=<n>`, the number of transactions still waiting after the run.
 
 A dry run (`CATEGORISER_WRITE` unset) asks the model but writes nothing to
 Actual or either ledger; it still appends to the model report.
 
-`modelAllowedTargets` is empty: the model sets no category, every answer is
-a suggestion. Jonas releases the model per category after reading its
-suggestions in the model report; only then does a PR add that key (steps in
-`docs/runbooks/actual-categoriser.md`, "Releasing model categories"). The
-model evaluation's agreement with the rules is an indication for him, not
-a release. A key that is not a target stops the program. Notes are never changed by the model run.
+`modelAllowedTargets` holds the 18 keys Jonas released for the model:
+`groceries`, `dining`, `household`, `electronics`, `clothing`, `health`,
+`transport`, `leisure`, `kids`, `housing`, `insurance`, `subscriptions`,
+`loans`, `savings`, `cash`, `taxes`, `travel` and `other` (jonas/home-ops#2115,
+Wong's comment 27878). `income` stays out: the model never sets it. Jonas
+releases a key, nothing else does (steps in
+`docs/runbooks/actual-categoriser.md`, "Releasing model categories"). A key
+that is not a target stops the program. Notes are never changed by the model run.
 
 ## Running
 

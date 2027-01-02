@@ -50,8 +50,11 @@ test('every request carries disable_fallbacks and the configured model', async (
   }
 
   // The shipped config: the prompt lists all 19 targets with their names.
-  const shipped = (await loadConfig(fileURLToPath(new URL('../categories.json', import.meta.url)))).targets;
+  const shippedConfig = await loadConfig(fileURLToPath(new URL('../categories.json', import.meta.url)));
+  const shipped = shippedConfig.targets;
   assert.equal(shipped.length, 19);
+  // Jonas released every target but income for the model (#2115).
+  assert.deepEqual([...shippedConfig.modelAllowedTargets], shipped.map((t) => t.key).filter((k) => k !== 'income'));
   const listed = fakeFetch(answer('none'));
   await client(listed.fetch, { targets: shipped }).predict(booking);
   const listedPrompt = listed.calls[0].body.messages[0].content;

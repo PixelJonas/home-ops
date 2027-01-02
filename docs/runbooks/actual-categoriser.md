@@ -162,8 +162,7 @@ and `chose_<key>=n` for each category the model chose instead. Many
 `model_error_model_mismatch` in the summary mean LiteLLM names another
 model in its answers than the one requested. There is no threshold, and
 the counts release nothing: the rules can be wrong too. Jonas releases the
-model per category after reading its suggestions in the model report;
-`modelAllowedTargets` stays empty until then.
+model per category; see "Releasing model categories".
 
 ## Model run on Midgard
 
@@ -172,7 +171,8 @@ The CronJob `actual-categoriser-model` runs `node main.mjs --model --since
 Europe/Berlin (`cronjob-model.yaml`, details in `app/README.md`). `--since`
 selects the waiting transactions from that date instead of the last
 `lookbackDays`, so the model report covers all of 2026. Each transaction is
-asked once; the suggestion ledger keeps it from being asked again. Nothing wakes Midgard:
+asked once per released set; the suggestion ledger keeps it from being asked
+again until `modelAllowedTargets` changes. Nothing wakes Midgard:
 switching it on by hand is enough, the next run within 15 minutes finds it.
 
 - Midgard unavailable: the pod logs
@@ -182,21 +182,22 @@ switching it on by hand is enough, the next run within 15 minutes finds it.
 - Midgard available: it installs the packages, asks Midgard again and then
   asks the model for each waiting transaction since 2026-01-01:
   uncategorised, not incoming money, not settled by the rules and not
-  answered before. The log ends
+  answered before under the current `modelAllowedTargets`. The log ends
   with `model-summary ... waiting=<n>`, the number still waiting (model
   errors; they are asked again at the next run).
 - It sets a category only for keys in both `allowedTargets` and
   `modelAllowedTargets` (`app/categories.json`), and never on a transaction
   that has one, also when it was set by hand during the run
-  (`kept_by_hand`). `modelAllowedTargets` is empty, so today it only
-  suggests. A PR adds a key only after Jonas released the model for that
-  category, having read its suggestions in the model report.
+  (`kept_by_hand`). `modelAllowedTargets` holds 18 keys, every target but
+  `income` (see "Releasing model categories"); the model never sets
+  `income`.
 - Suggestions, `none` included, go to
   `/report/actual-categoriser-report-model.md` (read it like the report,
   with that file name in the reader's command; agents never read it) and
-  their IDs to `/report/model-suggested-ids.jsonl`, so they are not asked
-  again. The model report keeps every run's suggestions; Jonas may delete
-  it after reading.
+  their IDs to `/report/model-suggested-ids.jsonl`, each line with the
+  released set it was answered under, so they are not asked again while
+  that set holds. The model report keeps every run's suggestions; Jonas may
+  delete it after reading.
 - Without the Secret `actual-categoriser-litellm` the pod still starts (the
   key is optional there): runs with Midgard unavailable end successfully,
   a run with Midgard available fails with `LITELLM_API_KEY is not set`.
@@ -217,25 +218,29 @@ model set are the ledger lines with `"source":"model"`.
 ## Releasing model categories
 
 Jonas releases the model per category; `modelAllowedTargets` in
-`app/categories.json` holds the released keys and is empty until he does.
+`app/categories.json` holds the released keys. He released 18 on
+2027-01-02 (jonas/home-ops#2115, Wong's comment 27878): `groceries`,
+`dining`, `household`, `electronics`, `clothing`, `health`, `transport`,
+`leisure`, `kids`, `housing`, `insurance`, `subscriptions`, `loans`,
+`savings`, `cash`, `taxes`, `travel` and `other`. `income` stays out. The
+release covers new transactions as well.
 
-1. Switch Midgard on and let the model run work through the waiting
-   transactions, until a run logs `model-summary ... waiting=0` (see
-   "Model run on Midgard" to read the log or start a run at once).
-2. Read `/report/actual-categoriser-report-model.md`. It lists each
-   suggestion under its category with the target key in brackets.
-3. Name the target keys whose suggestions you accept.
-4. A PR adds exactly those keys to `modelAllowedTargets`. A key must also be
-   in `allowedTargets`. From the merge on, the model run sets these
+To change the list:
+
+1. Jonas names the target keys to add or remove.
+2. A PR changes exactly those keys in `modelAllowedTargets`. A key must also
+   be in `allowedTargets`. From the merge on, the model run sets these
    categories on the transactions it is asked about.
 
-Transactions already in the suggestion ledger
-(`/report/model-suggested-ids.jsonl`) are not asked again, so a released key
-reaches them only after that file is emptied. The PR that adds keys to
-`modelAllowedTargets` also adds a one-off Job that empties
-`model-suggested-ids.jsonl`, so the model is asked again about every waiting
-transaction. The Job is removed once its log shows it ran. Jonas doesn't edit
-the file by hand.
+Each line of the suggestion ledger (`/report/model-suggested-ids.jsonl`)
+records the released set it was answered under (`"released"`, the keys of
+`modelAllowedTargets`, sorted and comma-joined; a line without it counts as
+the empty set). The model run treats a transaction as answered only under
+the current set. So a change to `modelAllowedTargets` makes the model ask
+again about everything it answered under the earlier set, once. A run still
+going with the old config writes the old set, which the new config ignores.
+Nothing deletes the file, and no Job is needed. Jonas doesn't edit the file
+by hand.
 
 ## Release categories
 

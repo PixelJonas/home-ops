@@ -308,9 +308,11 @@ test('write mode changes only uncategorised transactions', async () => {
   assert.deepEqual(suggestOnly.asked, ['Amazon', 'Corner Kiosk']);
   assert.deepEqual(suggestOnly.updates, []);
   assert.equal(await readFile(join(dir, 'written-ids.jsonl'), 'utf8'), '');
+  // Each suggestion ledger line records the released set it was answered
+  // under, here the empty set.
   assert.deepEqual(await readJsonl(join(dir, 'model-suggested-ids.jsonl')), [
-    { id: uuid(3), run_at: now.toISOString() },
-    { id: uuid(6), run_at: now.toISOString() },
+    { id: uuid(3), run_at: now.toISOString(), released: '' },
+    { id: uuid(6), run_at: now.toISOString(), released: '' },
   ]);
   const modelReport = await readFile(join(dir, 'report-model.md'), 'utf8');
   assert.equal((await stat(join(dir, 'report-model.md'))).mode & 0o777, 0o600);
@@ -326,7 +328,15 @@ test('write mode changes only uncategorised transactions', async () => {
   assert.deepEqual(await readJsonl(join(setDir, 'written-ids.jsonl')), [
     { id: uuid(3), changed: ['category'], run_at: now.toISOString(), source: 'model' },
   ]);
-  assert.deepEqual(await readJsonl(join(setDir, 'model-suggested-ids.jsonl')), [{ id: uuid(6), run_at: now.toISOString() }]);
+  assert.deepEqual(await readJsonl(join(setDir, 'model-suggested-ids.jsonl')), [{ id: uuid(6), run_at: now.toISOString(), released: 'electronics' }]);
+  // The answer income sets no category, even with income in allowedTargets:
+  // it is recorded as a suggestion.
+  const incomeTarget = parseConfig({ categories: [{ key: 'income', actualName: 'Food', income: true }] }).targets;
+  const withIncome = { ...modelAllowed, targets: [...allowAll.targets, ...incomeTarget], allowedTargets: new Set([...allowAll.allowedTargets, 'income']) };
+  const incomeDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+  const incomeAnswer = await modelRunWith({ dir: incomeDir, cfg: withIncome, answers: { 'Amazon': 'income', 'Corner Kiosk': 'income' } });
+  assert.deepEqual(incomeAnswer.updates, []);
+  assert.deepEqual((await readJsonl(join(incomeDir, 'model-suggested-ids.jsonl'))).map((l) => l.id), [uuid(3), uuid(6)]);
   // In modelAllowedTargets but not in allowedTargets: a suggestion only.
   const notReleased = await modelRunWith({ dir: await mkdtemp(join(tmpdir(), 'categoriser-')), cfg: { ...config, modelAllowedTargets: new Set(['electronics']) }, answers });
   assert.deepEqual(notReleased.updates, []);
@@ -494,6 +504,16 @@ test('dry run is the default and writes nothing; write mode records the changed 
   assert.equal(errored.lines.at(-1).split(' ').at(-1), 'waiting=1');
   const again = await modelRunWith({ dir: modelDir, cfg: modelAllowed, answers: { 'Amazon': 'electronics' } });
   assert.deepEqual(again.asked, ['Amazon']);
+  // An ID counts as answered only under the released set it was answered
+  // under. A line without `released` counts as the empty set, so it is asked
+  // again once modelAllowedTargets is not empty; so is a line of an old-config
+  // run with a different set.
+  for (const line of [{}, { released: 'clothing,electronics' }]) {
+    const releaseDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
+    await writeFile(join(releaseDir, 'model-suggested-ids.jsonl'), `${JSON.stringify({ id: uuid(6), run_at: now.toISOString(), ...line })}\n`);
+    const asked = await modelRunWith({ dir: releaseDir, cfg: modelAllowed, answers: { 'Amazon': 500 } });
+    assert.deepEqual(asked.asked, ['Amazon', 'Corner Kiosk'], JSON.stringify(line));
+  }
   assert.deepEqual(again.updates, [['updateTransaction', uuid(3), { category: 'cat-gadgets' }]]);
   assert.equal(again.lines.at(-1).split(' ').at(-1), 'waiting=0');
   assert.deepEqual(await readJsonl(join(modelDir, 'written-ids.jsonl')), [
