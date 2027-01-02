@@ -168,8 +168,9 @@ Booking rules use general German banking terms and well-known companies,
 never payee names from the budget, the report or the logs. No rule of one
 target matches a booking another target's rule matches. So `taxes` names
 the Bundeskasse but no city or district treasury, which also collects
-water, parking and pool fees, and its Bundeskasse rule skips Kfz-Steuer:
-Kfz-Steuer stays `transport` and Grundsteuer stays `housing`. `savings`
+water, parking and pool fees. Its Finanzamt and Bundeskasse rules skip a
+booking that names Kfz-Steuer or Grundsteuer: Kfz-Steuer stays `transport`
+and Grundsteuer stays `housing`. `savings`
 names building societies by company and has no generic "Bauspar" rule,
 because insurers run building societies too.
 
