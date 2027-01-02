@@ -75,6 +75,17 @@ removed, `CATEGORISER_REPORT_PATH=/tmp/report.md` and the command
 gives the counts above for that period. Delete the Job afterwards.
 `--since` with a value that is not `YYYY-MM-DD` stops before Actual is read.
 
+### Diagnosis Jobs
+
+ArgoCD creates two such Jobs from git, because agents can't create Jobs:
+`actual-categoriser-diagnosis-20260101` (`--since 2026-01-01`) and
+`actual-categoriser-diagnosis-20261001` (`--since 2026-10-01`), in
+`job-diagnosis-*.yaml`. They are dry runs with the report in `/tmp`. Agents
+read only their log (`oc -n actual-categoriser logs
+job/actual-categoriser-diagnosis-20260101 -c categoriser`). A change to
+the program's source recreates them, and the rerun again changes nothing. A
+later PR removes them once the counts are read.
+
 ## Evaluate the rules
 
 The suspended CronJob `actual-categoriser-evaluate` runs
