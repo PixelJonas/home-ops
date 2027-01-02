@@ -1,6 +1,8 @@
 # The model run (node main.mjs --model, see app/README.md) every 15 minutes
 # from 06:00 to 23:45, in write mode. The local model on Midgard categorises
-# the transactions the rules can't settle; it sets a category only for keys
+# the transactions of 2026 onwards (--since 2026-01-01) the rules can't
+# settle; the suggestion ledger asks about each of them once. It sets a
+# category only for keys
 # in both allowedTargets and modelAllowedTargets (app/categories.json),
 # every other answer goes to the model report.
 #
@@ -58,7 +60,7 @@ spec:
                   cp /src/* /app/
                   node main.mjs --midgard-check || { rc=$?; [ "$rc" -eq 75 ] && exit 0; exit "$rc"; }
                   npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn
-                  exec node main.mjs --model
+                  exec node main.mjs --model --since 2026-01-01
               env:
                 - name: TZ
                   value: Europe/Berlin
