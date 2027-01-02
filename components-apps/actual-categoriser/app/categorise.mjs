@@ -52,18 +52,33 @@ export function categoriseItems(items, targets) {
   return { key: ranked[0][0], reason: 'items' };
 }
 
-// For a charge whose own items are unknown (part of an order): the category
-// only when every item of the order maps to the same single target.
+// For a charge whose own items are unknown (part of an order): the target with
+// the largest share of the whole order, when that share is more than half of
+// it. The share is by item amount when every item has one, otherwise by item
+// count. Items that fit no single target count towards the total without a
+// target. An order whose items all fit one target keeps its own reason.
 export const PARTIAL_UNKNOWN = 'order matched, items of this charge unknown';
 export const WHOLE_ORDER = 'order matched, all items one category';
+export const ORDER_MAIN = 'order matched, main category of the order';
 
 export function categoriseWholeOrder(items, targets) {
-  const keys = new Set();
+  const useAmounts = items.length > 0 && items.every((it) => Number.isInteger(it.amount));
+  const weights = new Map();
+  let total = 0;
+  let unmatched = 0;
   for (const item of items) {
+    const weight = useAmounts ? Math.abs(item.amount) : 1;
+    total += weight;
     const hits = matchingTargets(item.name, targets, 'itemRules');
-    if (hits.size !== 1) return { key: null, reason: PARTIAL_UNKNOWN };
-    keys.add([...hits][0]);
+    if (hits.size !== 1) {
+      unmatched += 1;
+      continue;
+    }
+    const key = [...hits][0];
+    weights.set(key, (weights.get(key) ?? 0) + weight);
   }
-  if (keys.size !== 1) return { key: null, reason: PARTIAL_UNKNOWN };
-  return { key: [...keys][0], reason: WHOLE_ORDER };
+  if (weights.size === 1 && unmatched === 0) return { key: [...weights.keys()][0], reason: WHOLE_ORDER };
+  const [top] = [...weights.entries()].sort((a, b) => b[1] - a[1]);
+  if (top && top[1] * 2 > total) return { key: top[0], reason: ORDER_MAIN };
+  return { key: null, reason: PARTIAL_UNKNOWN };
 }

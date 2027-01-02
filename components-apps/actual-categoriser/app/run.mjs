@@ -1,5 +1,5 @@
 import { isAmazon } from './amazon.mjs';
-import { PARTIAL_UNKNOWN, WHOLE_ORDER, bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
+import { ORDER_MAIN, PARTIAL_UNKNOWN, WHOLE_ORDER, bookingText, categoriseBooking, categoriseItems, categoriseWholeOrder } from './categorise.mjs';
 import { parseConfirmation } from './mailparse.mjs';
 import { matchTransaction } from './matcher.mjs';
 import { openLedger } from './ledger.mjs';
@@ -111,10 +111,11 @@ export async function predictAll({ txs, actual, mail, config, since }) {
 }
 
 // The reason of a prediction as a log field name: `several-rules` becomes
-// `several_rules`, the two sentences of a partial order get short names.
+// `several_rules`, the sentences of a partial order get short names.
 const REASON_NAMES = new Map([
   [PARTIAL_UNKNOWN, 'partial_unknown'],
   [WHOLE_ORDER, 'whole_order'],
+  [ORDER_MAIN, 'order_main'],
 ]);
 export function reasonName(reason) {
   return REASON_NAMES.get(reason) ?? reason.replace(/-/g, '_');

@@ -59,7 +59,7 @@ test('matcher: a split charge matches its shipment, not the order total', () => 
   assert.deepEqual(withNumber.items.map((i) => i.name), ['Bubbly kitchen sponge 10-pack']);
 
   // 12,00 with the order number equals no shipment and not the order total:
-  // the order's products, but its mixed items give no category.
+  // the order's products, but no target holds more than half of the order.
   const partial = matchTransaction({ amount: -1200, date: '2026-11-06' }, `AMZN ${ORDER_A}`, records);
   assert.equal(partial.status, 'matched');
   assert.equal(partial.chargeItemsKnown, false);

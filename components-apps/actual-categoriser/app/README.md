@@ -42,9 +42,15 @@ in `docs/runbooks/actual-categoriser.md`.
    amount, and no fitting item leaves the category empty. A charge with an
    order number whose amount equals neither a shipment nor the order total is
    part of the order with unknown items: its notes get all the order's
-   products, but it gets a category only when every item of the order maps to
-   the same one. Otherwise the report lists it as "order matched, items of
-   this charge unknown".
+   products, and it gets the order's main category: the target with the
+   largest share of the whole order, when that share is more than half of the
+   order. The share is by item amount when every item has one, otherwise by
+   item count; items that match no item rule count towards the total without
+   a target. An order whose items all map to one target gives that target
+   ("order matched, all items one category"), a main category gives "order
+   matched, main category of the order". A tie or a largest share of half or
+   less leaves the category empty, and the report lists the charge as "order
+   matched, items of this charge unknown".
 7. Writes the full report as Markdown to the report path, mode 0600 (see
    "Report" below). Logs on stdout hold counts and transaction IDs only.
    Besides the run counts, the `summary` line holds:
@@ -58,8 +64,9 @@ in `docs/runbooks/actual-categoriser.md`.
      add up to `amazon`, the outgoing Amazon transactions. Amazon
      transactions that got a category or notes
      count too: `items` (category from the charge's items), `whole_order`
-     (every item of the order maps to one category), or the reason they
-     got notes but no category;
+     (every item of the order maps to one category), `order_main` (the
+     order's main category, for a charge whose own items are unknown), or
+     the reason they got notes but no category;
    - `mails_unparsed=n`: mails in the folder that are no order or shipping
      confirmation with an order number;
    - `would_set_outside_lookback=n`: transactions that get a category in
