@@ -48,12 +48,18 @@ test('categoriser: word boundaries in the shipped rules hold next to non-ASCII l
     'Bundeskasse Kfz-Steuer 01.2026': 'transport',
     'Grundsteuer': 'housing',
     'Stadtkasse Musterstadt Grundsteuer B': 'housing',
+    // The Finanzamt rule skips them like the Bundeskasse rule: a booking
+    // naming one of them once gave several-rules.
+    'Finanzamt Kfz-Steuer': 'transport',
+    'Finanzamt Grundsteuer': 'housing',
     // Other fees paid to a public treasury, and a building society run by
     // an insurer, keep their old target too.
     'Gemeindekasse Abwasser Q1': 'housing',
     'Stadtkasse Verwarngeld Parken': 'transport',
     'Stadtkasse Hallenbad': 'leisure',
     'Debeka Bausparkasse': 'insurance',
+    // Bank texts often spell the umlaut as "ae".
+    'Bausparkasse Schwaebisch Hall': 'savings',
   };
   const amazon = /amazon|amzn/iu;
   for (const [payee, key] of Object.entries(newTargets)) {
