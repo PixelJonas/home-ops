@@ -41,7 +41,7 @@ spec:
           initContainers:
             - name: install
               # Node 22, the version @actual-app/api 26.12.0 requires.
-              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              image: docker.io/library/node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
               workingDir: /app
               command: ["sh", "-c"]
               args:
@@ -74,7 +74,7 @@ spec:
                   mountPath: /tmp
           containers:
             - name: categoriser
-              image: docker.io/library/node:22.24.0-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+              image: docker.io/library/node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
               workingDir: /app
               command: ["node", "main.mjs"]
               env:
