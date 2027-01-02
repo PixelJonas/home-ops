@@ -185,8 +185,7 @@ switching it on by hand is enough, the next run within 15 minutes finds it.
   with that file name in the reader's command; agents never read it) and
   their IDs to `/report/model-suggested-ids.jsonl`, so they are not asked
   again. The model report keeps every run's suggestions; Jonas may delete
-  it after reading. Delete a line from the suggestion ledger to have the
-  model asked again for that transaction.
+  it after reading.
 - Without the Secret `actual-categoriser-litellm` the pod still starts (the
   key is optional there): runs with Midgard unavailable end successfully,
   a run with Midgard available fails with `LITELLM_API_KEY is not set`.
@@ -221,8 +220,10 @@ Jonas releases the model per category; `modelAllowedTargets` in
 
 Transactions already in the suggestion ledger
 (`/report/model-suggested-ids.jsonl`) are not asked again, so a released key
-reaches them only after their lines are removed from that file. A later
-step of jonas/home-ops#2115 does that with a one-off Job; Jonas doesn't edit
+reaches them only after that file is emptied. The PR that adds keys to
+`modelAllowedTargets` also adds a one-off Job that empties
+`model-suggested-ids.jsonl`, so the model is asked again about every waiting
+transaction. The Job is removed once its log shows it ran. Jonas doesn't edit
 the file by hand.
 
 ## Release categories
