@@ -329,10 +329,15 @@ test('write mode changes only uncategorised transactions', async () => {
     { id: uuid(3), changed: ['category'], run_at: now.toISOString(), source: 'model' },
   ]);
   assert.deepEqual(await readJsonl(join(setDir, 'model-suggested-ids.jsonl')), [{ id: uuid(6), run_at: now.toISOString(), released: 'electronics' }]);
-  // The answer income sets no category, even with income in allowedTargets:
-  // it is recorded as a suggestion.
+  // The answer income sets no category, even with income in allowedTargets
+  // and modelAllowedTargets: it is recorded as a suggestion.
   const incomeTarget = parseConfig({ categories: [{ key: 'income', actualName: 'Food', income: true }] }).targets;
-  const withIncome = { ...modelAllowed, targets: [...allowAll.targets, ...incomeTarget], allowedTargets: new Set([...allowAll.allowedTargets, 'income']) };
+  const withIncome = {
+    ...modelAllowed,
+    targets: [...allowAll.targets, ...incomeTarget],
+    allowedTargets: new Set([...allowAll.allowedTargets, 'income']),
+    modelAllowedTargets: new Set(['electronics', 'income']),
+  };
   const incomeDir = await mkdtemp(join(tmpdir(), 'categoriser-'));
   const incomeAnswer = await modelRunWith({ dir: incomeDir, cfg: withIncome, answers: { 'Amazon': 'income', 'Corner Kiosk': 'income' } });
   assert.deepEqual(incomeAnswer.updates, []);
