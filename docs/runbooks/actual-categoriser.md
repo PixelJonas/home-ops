@@ -156,9 +156,12 @@ model per category after reading its suggestions in the model report;
 
 ## Model run on Midgard
 
-The CronJob `actual-categoriser-model` runs `node main.mjs --model` in
-write mode every 15 minutes from 06:00 to 23:45 Europe/Berlin
-(`cronjob-model.yaml`, details in `app/README.md`). Nothing wakes Midgard:
+The CronJob `actual-categoriser-model` runs `node main.mjs --model --since
+2026-01-01` in write mode every 15 minutes from 06:00 to 23:45
+Europe/Berlin (`cronjob-model.yaml`, details in `app/README.md`). `--since`
+selects the waiting transactions from that date instead of the last
+`lookbackDays`, so the model report covers all of 2026. Each transaction is
+asked once; the suggestion ledger keeps it from being asked again. Nothing wakes Midgard:
 switching it on by hand is enough, the next run within 15 minutes finds it.
 
 - Midgard unavailable: the pod logs
@@ -166,8 +169,9 @@ switching it on by hand is enough, the next run within 15 minutes finds it.
   within seconds, without `npm ci`, Actual or Fastmail. Most runs look like
   this; the causes read as in "Evaluate the model on Midgard".
 - Midgard available: it installs the packages, asks Midgard again and then
-  asks the model for each waiting transaction: uncategorised, not incoming
-  money, not settled by the rules and not answered before. The log ends
+  asks the model for each waiting transaction since 2026-01-01:
+  uncategorised, not incoming money, not settled by the rules and not
+  answered before. The log ends
   with `model-summary ... waiting=<n>`, the number still waiting (model
   errors; they are asked again at the next run).
 - It sets a category only for keys in both `allowedTargets` and
@@ -199,6 +203,27 @@ Stop it: `oc -n actual-categoriser patch cronjob actual-categoriser-model
 -p '{"spec":{"suspend":true}}'` holds it until the next ArgoCD sync; to stop
 it for good, revert the PR that added `cronjob-model.yaml`. Categories the
 model set are the ledger lines with `"source":"model"`.
+
+## Releasing model categories
+
+Jonas releases the model per category; `modelAllowedTargets` in
+`app/categories.json` holds the released keys and is empty until he does.
+
+1. Switch Midgard on and let the model run work through the waiting
+   transactions, until a run logs `model-summary ... waiting=0` (see
+   "Model run on Midgard" to read the log or start a run at once).
+2. Read `/report/actual-categoriser-report-model.md`. It lists each
+   suggestion under its category with the target key in brackets.
+3. Name the target keys whose suggestions you accept.
+4. A PR adds exactly those keys to `modelAllowedTargets`. A key must also be
+   in `allowedTargets`. From the merge on, the model run sets these
+   categories on the transactions it is asked about.
+
+Transactions already in the suggestion ledger
+(`/report/model-suggested-ids.jsonl`) are not asked again, so a released key
+reaches them only after their lines are removed from that file. A later
+step of jonas/home-ops#2115 does that with a one-off Job; Jonas doesn't edit
+the file by hand.
 
 ## Release categories
 

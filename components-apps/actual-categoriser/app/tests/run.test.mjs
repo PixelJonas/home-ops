@@ -170,9 +170,13 @@ async function evaluateModelWith(health = ready) {
 // model; `answers` and `asked` are keyed by the payee in the prompt.
 // uuid(16) is incoming money. `onAsk` runs inside each model request, i.e.
 // after the transaction was selected.
-async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {}, health, onAsk = () => {} }) {
+// `older` holds transactions to add before the lookback; Actual is read by
+// date, so only `since` reaches them.
+async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {}, health, onAsk = () => {}, older = [], since }) {
   const actual = fakeActual();
-  actual.transactions.push({ id: uuid(16), account: 'acc', date: '2026-11-09', amount: 2500, payee: 'p-other' });
+  actual.transactions.push({ id: uuid(16), account: 'acc', date: '2026-11-09', amount: 2500, payee: 'p-other' }, ...older);
+  actual.getTransactions = async (accountId, start, end) =>
+    accountId === 'acc' ? actual.transactions.filter((t) => t.date >= start && t.date <= end) : [];
   actual.sync = async () => actual.calls.push(['sync']);
   const lines = [];
   const asked = [];
@@ -218,6 +222,7 @@ async function modelRunWith({ dir, cfg = allowAll, dryRun = false, answers = {},
     modelReportPath: join(dir, 'report-model.md'),
     log: createLogger((l) => lines.push(l)),
     now,
+    since,
   });
   const updates = actual.calls.filter((c) => c[0] === 'updateTransaction');
   return { actual, lines, asked, healthCalls, updates, result, opened: () => opened, mailRead: () => mailRead };
@@ -679,8 +684,9 @@ test('--since reads transactions older than lookbackDays; the summary counts rea
   for (const bad of ['2026-1-1', '01.01.2026', '2026-02-30', '2026-01-01T00:00', '']) {
     assert.throws(() => parseSince(bad), /--since needs a date as YYYY-MM-DD/);
   }
-  assert.throws(() => parseSince('2026-01-01', { evaluate: true }), /only for a normal run/);
-  assert.throws(() => parseSince('2026-01-01', { model: true }), /only for a normal run/);
+  assert.throws(() => parseSince('2026-01-01', { evaluate: true }), /not with --evaluate/);
+  assert.throws(() => parseSince('2026-01-01', { evaluate: true, model: true }), /not with --evaluate/);
+  assert.equal(parseSince('2026-01-01', { model: true }), '2026-01-01');
 });
 
 test('log output holds counts and transaction IDs only, no booking content', async () => {
@@ -700,6 +706,17 @@ test('log output holds counts and transaction IDs only, no booking content', asy
     modelRunLines.at(-1),
     'actual-categoriser model-summary uncategorised=8 incoming=1 answered_before=0 settled_by_rules=5 amazon=3 mails=4 asked=2 ' +
       'set=0 suggested=1 suggested_none=1 kept_by_hand=0 model_error=1 model_error_invalid_answer=1 targets_model_allowed=0 waiting=1',
+  );
+  // --since: an uncategorised transaction older than lookbackDays (90) is asked
+  // about only with it.
+  const older = [{ id: uuid(21), account: 'acc', date: '2026-03-02', amount: -400, payee: 'p-other' }];
+  const withoutSince = await modelRunWith({ dir: await mkdtemp(join(tmpdir(), 'categoriser-')), older });
+  const withSince = await modelRunWith({ dir: await mkdtemp(join(tmpdir(), 'categoriser-')), older, since: '2026-01-01' });
+  assert.deepEqual([withoutSince.asked.length, withSince.asked.length], [2, 3]);
+  assert.equal(
+    withSince.lines.at(-1),
+    'actual-categoriser model-summary uncategorised=9 incoming=1 answered_before=0 settled_by_rules=5 amazon=3 mails=4 asked=3 ' +
+      'set=0 suggested=3 suggested_none=3 kept_by_hand=0 model_error=0 targets_model_allowed=0 waiting=0',
   );
   for (const dryRun of [true, false]) {
     const { lines: runLines, result } = await runWith(dryRun);

@@ -23,10 +23,11 @@ export function modelReportPathFor(reportPath) {
 }
 
 // A transaction waits for the model when it is uncategorised in the
-// lookback (`eligible`, see selectUncategorised), is not incoming money, has
-// no model result yet (`answeredIds`, the suggestion ledger) and the rule
-// path, Amazon mail match included, gives it no category. Mail is read only
-// for the Amazon transactions among the candidates.
+// lookback or since the --since date (`eligible`, see selectUncategorised),
+// is not incoming money, has no model result yet (`answeredIds`, the
+// suggestion ledger) and the rule path, Amazon mail match included, gives it
+// no category. Mail is read only for the Amazon transactions among the
+// candidates.
 export async function selectWaiting({ eligible, answeredIds, actual, mail, config, since }) {
   const counts = { incoming: 0, answered_before: 0, settled_by_rules: 0 };
   const candidates = [];
@@ -73,6 +74,9 @@ async function currentCategory(actual, tx, start, end) {
 // Every other answer is a suggestion: listed in the model report and, in
 // write mode, recorded in the suggestion ledger so it is not asked again. An
 // error records nothing: the transaction keeps waiting.
+//
+// `since` ('YYYY-MM-DD', optional) reads transactions from that date instead
+// of `lookbackDays` before `now`.
 export async function modelRun({
   checkHealth,
   client,
@@ -85,6 +89,7 @@ export async function modelRun({
   modelReportPath,
   log,
   now = new Date(),
+  since,
 }) {
   log.event('start', { mode: dryRun ? 'dry-run' : 'write', predictor: 'model' });
   const health = await checkHealth();
@@ -97,18 +102,18 @@ export async function modelRun({
   const answeredIds = await readLedgerIds(suggestionLedgerPath);
   const actual = await openActual();
   try {
-    return await askModel({ actual, client, mail, config, dryRun, ledgerPath, suggestionLedgerPath, modelReportPath, answeredIds, log, now });
+    return await askModel({ actual, client, mail, config, dryRun, ledgerPath, suggestionLedgerPath, modelReportPath, answeredIds, log, now, since });
   } finally {
     await actual.close?.();
   }
 }
 
-async function askModel({ actual, client, mail, config, dryRun, ledgerPath, suggestionLedgerPath, modelReportPath, answeredIds, log, now }) {
+async function askModel({ actual, client, mail, config, dryRun, ledgerPath, suggestionLedgerPath, modelReportPath, answeredIds, log, now, since }) {
   const mapping = resolveTargets(config.targets, await actual.getCategories());
   const categoryOf = new Map(mapping.map((m) => [m.key, m]));
   const payeeName = new Map((await actual.getPayees()).map((p) => [p.id, p.name]));
 
-  const startDate = daysAgo(now, config.lookbackDays);
+  const startDate = since ? new Date(`${since}T00:00:00Z`) : daysAgo(now, config.lookbackDays);
   const start = isoDate(startDate);
   const end = isoDate(now);
   const { transactions } = await readTransactions(actual, start, end);

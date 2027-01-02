@@ -15,9 +15,9 @@ in `docs/runbooks/actual-categoriser.md`.
    `package-lock.json`). `--since <YYYY-MM-DD>` reads them from that date
    instead, for example to count why older transactions stay uncategorised.
    Mail is then read from `mail.lookbackDays` before that date. `--since`
-   works only for a normal run, not with `--evaluate` or `--model`, and a
-   value that is not a calendar date as `YYYY-MM-DD` stops the program
-   before it reads Actual.
+   works for a normal run and the model run (see "Model run"), not with
+   `--evaluate`, and a value that is not a calendar date as `YYYY-MM-DD`
+   stops the program before it reads Actual.
 2. Keeps only transactions without a category. Transfers, split parents,
    starting balances and transactions with a category are never changed,
    notes included.
@@ -291,8 +291,11 @@ see `docs/runbooks/actual-categoriser.md`.
 `node main.mjs --model` lets the local model on Midgard categorise the
 transactions the rules can't settle. On altus the CronJob
 `actual-categoriser-model` runs it in write mode every 15 minutes from 06:00
-to 23:45 Europe/Berlin. Midgard is switched on by hand; nothing here wakes
-it.
+to 23:45 Europe/Berlin, with `--since 2026-01-01`, so it asks about every
+waiting transaction of 2026 onwards. The suggestion ledger keeps a
+transaction from being asked twice, so the wider window costs one model
+request per transaction, once. Midgard is switched on by hand; nothing here
+wakes it.
 
 1. Asks Midgard's health endpoint first, by the rules of "Model evaluation"
    point 1. Unavailable: it logs `midgard-unavailable state=<state>
@@ -302,7 +305,8 @@ it.
    available and 75 when not; it needs no npm package, so the CronJob runs
    it before `npm ci` and skips the install while Midgard is unavailable.
 2. Selects the waiting transactions: uncategorised in the last
-   `lookbackDays` (same selection as a normal run), not incoming money,
+   `lookbackDays`, or from the `--since` date when it is given (same
+   selection as a normal run), not incoming money,
    not in the suggestion ledger, and given no category by the rule path,
    Amazon mail match included. A rule that names a target counts as a
    category even when that target is not released or missing in Actual.
@@ -337,7 +341,8 @@ Actual or either ledger; it still appends to the model report.
 
 `modelAllowedTargets` is empty: the model sets no category, every answer is
 a suggestion. Jonas releases the model per category after reading its
-suggestions in the model report; only then does a PR add that key. The
+suggestions in the model report; only then does a PR add that key (steps in
+`docs/runbooks/actual-categoriser.md`, "Releasing model categories"). The
 model evaluation's agreement with the rules is an indication for him, not
 a release. A key that is not a target stops the program. Notes are never changed by the model run.
 
@@ -352,6 +357,7 @@ node main.mjs --since 2026-01-01                # dry run from that date
 node main.mjs --evaluate                        # counts only, writes nothing
 LITELLM_API_KEY=... node main.mjs --evaluate --model  # the model against the rules
 LITELLM_API_KEY=... node main.mjs --model --write     # model run
+LITELLM_API_KEY=... node main.mjs --model --since 2026-01-01  # model run from that date
 node main.mjs --midgard-check                   # health only: exit 0 or 75
 ```
 
