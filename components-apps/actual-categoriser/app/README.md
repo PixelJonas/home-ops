@@ -12,7 +12,12 @@ in `docs/runbooks/actual-categoriser.md`.
 
 1. Reads the transactions of the last `lookbackDays` from every open,
    on-budget account through `@actual-app/api` (pinned in `package.json` and
-   `package-lock.json`).
+   `package-lock.json`). `--since <YYYY-MM-DD>` reads them from that date
+   instead, for example to count why older transactions stay uncategorised.
+   Mail is then read from `mail.lookbackDays` before that date. `--since`
+   works only for a normal run, not with `--evaluate` or `--model`, and a
+   value that is not a calendar date as `YYYY-MM-DD` stops the program
+   before it reads Actual.
 2. Keeps only transactions without a category. Transfers, split parents,
    starting balances and transactions with a category are never changed,
    notes included.
@@ -38,6 +43,24 @@ in `docs/runbooks/actual-categoriser.md`.
    this charge unknown".
 6. Writes the full report as Markdown to the report path, mode 0600 (see
    "Report" below). Logs on stdout hold counts and transaction IDs only.
+   Besides the run counts, the `summary` line holds:
+   - `reason_<reason>=n` per reason of the unclear transactions, Amazon or
+     not; they add up to `unclear`. Reasons: `incoming`, `no_rule`,
+     `several_rules`, `target_missing`, `target_ambiguous`,
+     `several_order_numbers`, `order_not_in_mail`, `no_order_number`,
+     `no_candidate`, `several_candidates`, `no_item_rule`, `item_tie` and
+     `partial_unknown` ("order matched, items of this charge unknown");
+   - `amazon_<reason>=n`, the same split for every Amazon transaction; they
+     add up to `amazon`. Amazon transactions that got a category or notes
+     count too: `items` (category from the charge's items), `whole_order`
+     (every item of the order maps to one category), or the reason they
+     got notes but no category;
+   - `mails_unparsed=n`: mails in the folder that are no order or shipping
+     confirmation with an order number;
+   - `would_set_outside_lookback=n`: transactions that get a category in
+     this run and are older than `lookbackDays` before today, which the
+     daily run never reads.
+   A reason appears only when it counts at least one transaction.
 7. In write mode only: appends one line per changed transaction to
    `written-ids.jsonl` in the report's directory (`/report/written-ids.jsonl`
    on altus), mode 0600, right after the transaction's update. Each line holds
@@ -273,6 +296,7 @@ npm ci
 ACTUAL_PASSWORD=... ACTUAL_SYNC_ID=... FASTMAIL_API_TOKEN=... \
   node main.mjs --report ./report.md            # dry run
 node main.mjs --write                           # or CATEGORISER_WRITE=true
+node main.mjs --since 2026-01-01                # dry run from that date
 node main.mjs --evaluate                        # counts only, writes nothing
 LITELLM_API_KEY=... node main.mjs --evaluate --model  # the model against the rules
 LITELLM_API_KEY=... node main.mjs --model --write     # model run

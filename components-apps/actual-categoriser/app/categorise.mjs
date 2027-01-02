@@ -47,6 +47,7 @@ export function categoriseItems(items, targets) {
 // For a charge whose own items are unknown (part of an order): the category
 // only when every item of the order maps to the same single target.
 export const PARTIAL_UNKNOWN = 'order matched, items of this charge unknown';
+export const WHOLE_ORDER = 'order matched, all items one category';
 
 export function categoriseWholeOrder(items, targets) {
   const keys = new Set();
@@ -56,5 +57,5 @@ export function categoriseWholeOrder(items, targets) {
     keys.add([...hits][0]);
   }
   if (keys.size !== 1) return { key: null, reason: PARTIAL_UNKNOWN };
-  return { key: [...keys][0], reason: 'order matched, all items one category' };
+  return { key: [...keys][0], reason: WHOLE_ORDER };
 }

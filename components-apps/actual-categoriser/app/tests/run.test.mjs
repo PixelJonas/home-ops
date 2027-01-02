@@ -6,14 +6,14 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { evaluate, scoreEvaluation } from '../evaluate.mjs';
 import { createLogger } from '../log.mjs';
-import { isWriteMode } from '../main.mjs';
+import { isWriteMode, parseSince } from '../main.mjs';
 import { checkMidgard } from '../midgard.mjs';
 import { createModelClient } from '../model.mjs';
 import { modelRun } from '../modelrun.mjs';
 import { renderReport } from '../report.mjs';
 import { isoDate, run } from '../run.mjs';
 import { selectUncategorised } from '../select.mjs';
-import { ORDER_A, allowAll, config, orderMailA, orderMailB, shipmentMailA1, shipmentMailA2 } from './fixtures.mjs';
+import { ORDER_A, allowAll, config, email, orderMailA, orderMailB, shipmentMailA1, shipmentMailA2 } from './fixtures.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -531,6 +531,54 @@ test('the model evaluation sends no model request and reads nothing while Midgar
     'actual-categoriser evaluate-model-target target=household selected=3 agree=0 other=0 none=0 model_error=0 not_asked=3',
     'actual-categoriser evaluate-model-target target=clothing selected=1 agree=0 other=0 none=0 model_error=0 not_asked=1',
   ]);
+});
+
+test('--since reads transactions older than lookbackDays; the summary counts reasons, unparsed mail and categories outside the lookback', async () => {
+  // Older than lookbackDays (90) before now: groceries by the rules, and no rule.
+  const old = [
+    { id: uuid(20), account: 'acc', date: '2026-03-01', amount: -500, payee: 'p-fresh' },
+    { id: uuid(21), account: 'acc', date: '2026-03-02', amount: -400, payee: 'p-other' },
+  ];
+  const mailWithoutOrder = email({ id: 'm5', subject: 'Your order news', receivedAt: '2026-11-01T09:00:00Z', text: 'No number here' });
+  const mailSince = [];
+  async function sinceRun(since) {
+    const actual = fakeActual();
+    actual.transactions.push(...old);
+    actual.getTransactions = async (accountId, start, end) =>
+      accountId === 'acc' ? actual.transactions.filter((t) => t.date >= start && t.date <= end) : [];
+    const mail = {
+      fetchEmails: async ({ since: from }) => {
+        mailSince.push(isoDate(from));
+        return [...(await fakeMail.fetchEmails()), mailWithoutOrder];
+      },
+    };
+    const lines = [];
+    await run({ actual, mail, config: allowAll, dryRun: true, ledgerPath: '/nonexistent/written-ids.jsonl', log: createLogger((l) => lines.push(l)), now, since });
+    return lines.find((l) => l.startsWith('actual-categoriser summary '));
+  }
+  const tail = 'targets_missing=1 targets_allowed=4 skipped_categorised=6 skipped_transfer=1 skipped_split_parent=1 skipped_starting_balance=0 skipped_deleted=0';
+  assert.equal(
+    await sinceRun('2026-01-01'),
+    'actual-categoriser summary accounts=1 transactions=17 uncategorised=9 amazon=3 mails=5 confirmations=4 proposed=5 proposed_category=5 ' +
+      `suggested_only=0 proposed_notes=2 unclear=4 mails_unparsed=1 would_set_outside_lookback=1 written=0 ${tail} ` +
+      'reason_no_rule=2 reason_several_candidates=1 reason_target_missing=1 amazon_items=2 amazon_several_candidates=1',
+  );
+  assert.equal(
+    await sinceRun(undefined),
+    'actual-categoriser summary accounts=1 transactions=15 uncategorised=7 amazon=3 mails=5 confirmations=4 proposed=4 proposed_category=4 ' +
+      `suggested_only=0 proposed_notes=2 unclear=3 mails_unparsed=1 would_set_outside_lookback=0 written=0 ${tail} ` +
+      'reason_no_rule=1 reason_several_candidates=1 reason_target_missing=1 amazon_items=2 amazon_several_candidates=1',
+  );
+  // Mail is read from mail.lookbackDays (180) before the start, as without --since.
+  assert.deepEqual(mailSince, ['2025-07-05', '2026-02-23']);
+
+  assert.equal(parseSince(undefined), undefined);
+  assert.equal(parseSince('2026-01-01'), '2026-01-01');
+  for (const bad of ['2026-1-1', '01.01.2026', '2026-02-30', '2026-01-01T00:00', '']) {
+    assert.throws(() => parseSince(bad), /--since needs a date as YYYY-MM-DD/);
+  }
+  assert.throws(() => parseSince('2026-01-01', { evaluate: true }), /only for a normal run/);
+  assert.throws(() => parseSince('2026-01-01', { model: true }), /only for a normal run/);
 });
 
 test('log output holds counts and transaction IDs only, no booking content', async () => {

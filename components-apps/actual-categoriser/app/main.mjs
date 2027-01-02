@@ -2,11 +2,13 @@
 // actual-categoriser: categorises uncategorised Actual Budget transactions
 // and adds Amazon products from the Fastmail folder "Amazon" to their notes.
 //
-//   node main.mjs [--write] [--model] [--config <file>] [--report <file>]
+//   node main.mjs [--write] [--model] [--since <YYYY-MM-DD>] [--config <file>] [--report <file>]
 //   node main.mjs --evaluate [--model]
 //   node main.mjs --midgard-check
 //
 // Dry run unless --write is given or CATEGORISER_WRITE is "true" or "1".
+// --since reads the transactions of a normal run from that date instead of
+// lookbackDays before today.
 // --model alone is the model run (modelrun.mjs): the local model on Midgard
 // categorises the transactions the rules can't settle; it needs
 // LITELLM_API_KEY and ends successfully, having contacted nothing but
@@ -44,6 +46,18 @@ export function isWriteMode(flag, env) {
   return flag === true || env.CATEGORISER_WRITE === 'true' || env.CATEGORISER_WRITE === '1';
 }
 
+// --since: a real calendar date as YYYY-MM-DD, or undefined when not given.
+// Only a normal run takes it.
+export function parseSince(value, { evaluate = false, model = false } = {}) {
+  if (value === undefined) return undefined;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new SafeError('--since needs a date as YYYY-MM-DD');
+  }
+  if (evaluate || model) throw new SafeError('--since works only for a normal run, not with --evaluate or --model');
+  return value;
+}
+
 // The Actual API and other libraries log through console; their messages may
 // hold budget content, so they are dropped. Only log.mjs writes to stdout.
 function silenceConsole() {
@@ -60,8 +74,10 @@ async function main() {
       'midgard-check': { type: 'boolean', default: false },
       config: { type: 'string', default: fileURLToPath(new URL('./categories.json', import.meta.url)) },
       report: { type: 'string' },
+      since: { type: 'string' },
     },
   });
+  const since = parseSince(values.since, values);
   const env = process.env;
   const dryRun = !isWriteMode(values.write, env);
   if (values.evaluate && !dryRun) throw new SafeError('--evaluate cannot run in write mode');
@@ -123,7 +139,7 @@ async function main() {
   }
   const actual = await open();
   try {
-    const result = await run({ actual, mail, config, dryRun, ledgerPath: ledgerPathFor(reportPath), log });
+    const result = await run({ actual, mail, config, dryRun, ledgerPath: ledgerPathFor(reportPath), log, since });
     await writeReport(reportPath, renderReport(result));
     log.event('report-written');
   } finally {
